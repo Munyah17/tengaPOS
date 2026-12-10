@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { getDownloadInfo } from '@/lib/desktopLicense'
+import { getSetting } from '@/lib/platformSettings'
 import Navbar from '@/components/landing/Navbar'
 import Footer from '@/components/landing/Footer'
 
@@ -33,9 +34,13 @@ export default function Download() {
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
-    getDownloadInfo('win32-x64', 'stable')
-      .then((d) => { setInfo(d); setState('ready') })
-      .catch(() => setState('none'))
+    // Super-admin can pull the Windows button platform-wide.
+    getSetting('app_downloads', null).then((cfg) => {
+      if (cfg?.windows?.enabled === false) { setState('none'); return null }
+      return getDownloadInfo('win32-x64', 'stable')
+        .then((d) => { setInfo(d); setState('ready') })
+        .catch(() => setState('none'))
+    })
   }, [])
 
   const copySha = async () => {

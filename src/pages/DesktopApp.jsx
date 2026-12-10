@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   Monitor, Download, KeyRound, Copy, Check, CheckCircle2,
-  HardDrive, ShoppingCart, Smartphone, LifeBuoy,
+  HardDrive, ShoppingCart, Smartphone, LifeBuoy, Apple, Laptop,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import Modal from '@/components/common/Modal'
@@ -9,6 +9,7 @@ import {
   getDownloadInfo, purchaseLicense, listLicenses,
   linkPurchasePayment, purchaseStripeCheckout,
 } from '@/lib/desktopLicense'
+import { useAppDownloads } from '@/lib/platformSettings'
 import { initiatePaynowCheckout } from '@/lib/paynow'
 import toast from 'react-hot-toast'
 
@@ -26,9 +27,21 @@ function fmt(d) {
   return new Date(d).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
+// Windows without a configured url resolves to the signed-release 302,
+// which mints a fresh link per click instead of an expiring signed URL.
+const WIN_DL_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/desktop-license/v1/download?os=win32-x64&channel=stable`
+
+const OS_BUTTONS = [
+  { key: 'windows', label: 'Windows', icon: Monitor },
+  { key: 'android', label: 'Android', icon: Smartphone },
+  { key: 'ios',     label: 'iOS',     icon: Apple },
+  { key: 'macos',   label: 'macOS',   icon: Laptop },
+]
+
 export default function DesktopApp() {
   const { role, tenant } = useAuthStore()
   const canManage = CAN_MANAGE.includes(role)
+  const downloads = useAppDownloads()
 
   const [loading, setLoading] = useState(true)
   const [purchases, setPurchases] = useState([])
@@ -119,15 +132,34 @@ export default function DesktopApp() {
           Pay once no monthly fees.
         </p>
         <div className="mt-6 flex flex-wrap items-center gap-3">
-          {download && (
-            <a
-              href={download.url}
-              className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-slate-900 hover:bg-slate-100"
-            >
-              <Download className="h-4 w-4" />
-              Download for Windows v{download.version}
-            </a>
-          )}
+          {OS_BUTTONS.map(({ key, label, icon: Icon }) => {
+            const cfg = downloads[key] || {}
+            const url = key === 'windows' ? (cfg.url || (download ? WIN_DL_URL : null)) : cfg.url
+            const available = !!cfg.enabled && !!url
+            return available ? (
+              <a
+                key={key}
+                href={url}
+                target={url.startsWith('http') ? '_blank' : undefined}
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-slate-900 hover:bg-slate-100"
+              >
+                <Icon className="h-4 w-4" />
+                {label}
+                {key === 'windows' && download?.version ? ` v${download.version}` : ''}
+              </a>
+            ) : (
+              <span
+                key={key}
+                className="inline-flex cursor-not-allowed items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-bold text-slate-400"
+                title={`${label} download is not available yet`}
+              >
+                <Icon className="h-4 w-4" />
+                {label}
+                <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide">Soon</span>
+              </span>
+            )
+          })}
           {canManage ? (
             <button
               onClick={() => setBuyOpen(true)}
@@ -167,9 +199,9 @@ export default function DesktopApp() {
             <h2 className="font-bold text-slate-900 dark:text-white">1. Install</h2>
           </div>
           <p className="text-sm text-slate-500">
-            Download the Windows installer and set up on any till or office PC in minutes.
+            Download the installer for your device and set up on any till or office PC in minutes.
           </p>
-          {!download && !loading && (
+          {!download && !loading && !downloads.windows?.url && (
             <p className="mt-2 text-xs text-slate-400">No installer published yet. Check back soon.</p>
           )}
         </div>

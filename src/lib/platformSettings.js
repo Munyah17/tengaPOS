@@ -77,6 +77,27 @@ export function useBranchPricing() {
   return pricing
 }
 
+// Download buttons on the Desktop App / Download pages. All OSs are
+// displayed; only `enabled` ones are clickable. Windows with an empty url
+// resolves to the latest signed release; the others need an explicit url
+// (Play Store, App Store, or a direct .apk/.dmg link).
+export const DEFAULT_APP_DOWNLOADS = {
+  windows: { enabled: true,  url: '' },
+  android: { enabled: false, url: '' },
+  ios:     { enabled: false, url: '' },
+  macos:   { enabled: false, url: '' },
+}
+
+/** Live app-download button config merged over defaults. */
+export function useAppDownloads() {
+  const [downloads, setDownloads] = useState(DEFAULT_APP_DOWNLOADS)
+  useEffect(() => {
+    getSetting('app_downloads', DEFAULT_APP_DOWNLOADS).then((v) =>
+      setDownloads({ ...DEFAULT_APP_DOWNLOADS, ...(v || {}) }))
+  }, [])
+  return downloads
+}
+
 /** Public site banner (landing page), toggled by Super Admin. */
 export function useSiteBanner() {
   const [banner, setBanner] = useState(null)

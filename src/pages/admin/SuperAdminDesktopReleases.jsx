@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   Rocket, UploadCloud, RefreshCw, Ban, GitBranch, Percent,
-  FileDown, CheckCircle2, MonitorDown,
+  FileDown, CheckCircle2, MonitorDown, Save,
 } from 'lucide-react'
 import Modal from '@/components/common/Modal'
 import {
   listReleases, createRelease, patchRelease, uploadInstaller,
 } from '@/lib/desktopLicense'
+import { getSetting, updateSetting, DEFAULT_APP_DOWNLOADS } from '@/lib/platformSettings'
+import { useAuthStore } from '@/stores/authStore'
 import toast from 'react-hot-toast'
 
 const CHANNEL_STYLES = {
@@ -18,6 +20,15 @@ const BLANK = {
   rollout_pct: 100, release_notes_url: '',
 }
 
+// OS download buttons shown on the Desktop App / public Download pages.
+// All are always displayed; `enabled` controls whether the button links.
+const OS_FIELDS = [
+  { key: 'windows', label: 'Windows', hint: 'Leave url empty to serve the latest published release automatically' },
+  { key: 'android', label: 'Android', hint: 'Play Store link or direct .apk url' },
+  { key: 'ios',     label: 'iOS',     hint: 'App Store link' },
+  { key: 'macos',   label: 'macOS',   hint: 'App Store link or direct .dmg url' },
+]
+
 export default function SuperAdminDesktopReleases() {
   const [releases, setReleases] = useState([])
   const [loading, setLoading] = useState(true)
@@ -27,6 +38,9 @@ export default function SuperAdminDesktopReleases() {
   const [publishing, setPublishing] = useState(false)
   const [rolloutEdit, setRolloutEdit] = useState(null) // { id, pct }
   const [withdrawing, setWithdrawing] = useState(null)
+  const { user } = useAuthStore()
+  const [appDownloads, setAppDownloads] = useState(DEFAULT_APP_DOWNLOADS)
+  const [savingDownloads, setSavingDownloads] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -42,8 +56,25 @@ export default function SuperAdminDesktopReleases() {
 
   useEffect(() => {
     const t = setTimeout(load, 0)
+    getSetting('app_downloads', DEFAULT_APP_DOWNLOADS).then((v) =>
+      setAppDownloads({ ...DEFAULT_APP_DOWNLOADS, ...(v || {}) }))
     return () => clearTimeout(t)
   }, [load])
+
+  const setOs = (key, field, value) =>
+    setAppDownloads((d) => ({ ...d, [key]: { ...d[key], [field]: value } }))
+
+  const saveDownloads = async () => {
+    setSavingDownloads(true)
+    try {
+      await updateSetting('app_downloads', appDownloads, user?.id)
+      toast.success('Download buttons updated')
+    } catch (err) {
+      toast.error(err.message || 'Save failed')
+    } finally {
+      setSavingDownloads(false)
+    }
+  }
 
   const publish = async (e) => {
     e.preventDefault()
@@ -122,6 +153,49 @@ export default function SuperAdminDesktopReleases() {
         machine (activation + update + relaunch), then promote to stable and raise the
         percentage. A withdrawn release is never offered again but doesn't uninstall from
         machines that already have it.
+      </div>
+
+      {/* App download buttons */}
+      <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <div className="mb-1 flex items-center justify-between gap-3">
+          <h2 className="font-bold text-slate-900 dark:text-white">App Download Buttons</h2>
+          <button
+            onClick={saveDownloads}
+            disabled={savingDownloads}
+            className="flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-2 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-50"
+          >
+            <Save className="h-3.5 w-3.5" /> {savingDownloads ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+        <p className="mb-4 text-xs text-slate-500">
+          All platforms always show on the Desktop App page, only the toggled ones are
+          downloadable. Untoggled platforms display as "Soon".
+        </p>
+        <div className="space-y-3">
+          {OS_FIELDS.map(({ key, label, hint }) => (
+            <div key={key} className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-100 p-3 dark:border-white/5">
+              <button
+                onClick={() => setOs(key, 'enabled', !appDownloads[key]?.enabled)}
+                className={`relative flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                  appDownloads[key]?.enabled ? 'bg-green-600' : 'bg-slate-300 dark:bg-slate-700'
+                }`}
+              >
+                <span className={`h-4 w-4 rounded-full bg-white shadow transition-transform ${appDownloads[key]?.enabled ? 'translate-x-6' : 'translate-x-1'}`} />
+              </button>
+              <span className="w-20 text-sm font-bold text-slate-900 dark:text-white">{label}</span>
+              <div className="min-w-0 flex-1">
+                <input
+                  value={appDownloads[key]?.url || ''}
+                  onChange={(e) => setOs(key, 'url', e.target.value)}
+                  placeholder="https://…"
+                  type="url"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder-slate-400 focus:border-brand-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+                <p className="mt-1 text-[10px] text-slate-400">{hint}</p>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
 
       {releases.length === 0 ? (
