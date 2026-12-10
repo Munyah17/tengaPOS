@@ -311,7 +311,7 @@ serve(async (req) => {
     // deduped hourly, always answers ok — it never reveals whether the
     // device exists.
     if (path === '/v1/beacon' && req.method === 'POST') {
-      const ALLOWED = new Set(['cloned_boot', 'unlicensed_launch', 'tamper_detected', 'license_key_missing'])
+      const ALLOWED = new Set(['cloned_boot', 'unlicensed_launch', 'tampered_boot', 'tamper_detected', 'license_key_missing'])
       const kind = String(body.kind || '').slice(0, 64)
       if (ALLOWED.has(kind)) {
         const deviceId = typeof body.device_id === 'string' && /^[0-9a-f-]{36}$/i.test(body.device_id)

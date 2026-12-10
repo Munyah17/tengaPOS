@@ -51,6 +51,7 @@ const EVENT_STYLES = {
   license_issued: 'text-brand-600 bg-brand-50 dark:bg-brand-900/30',
   manual_report: 'text-purple-600 bg-purple-50 dark:bg-purple-900/30',
   client_beacon: 'text-red-600 bg-red-50 dark:bg-red-900/30',
+  client_beacon: 'text-red-600 bg-red-50 dark:bg-red-900/30',
   seat_override: 'text-brand-600 bg-brand-50 dark:bg-brand-900/30',
 }
 
