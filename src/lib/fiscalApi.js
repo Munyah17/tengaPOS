@@ -15,8 +15,12 @@ async function callEdgeFunction(name, body) {
   return data
 }
 
-export async function verifyTaxpayer({ tenantId, tin, vatNumber }) {
-  return callEdgeFunction('zimra-verify-taxpayer', { tenant_id: tenantId, tin, vatNumber })
+export async function verifyTaxpayer({ tenantId, activationKey, deviceSerialNo }) {
+  return callEdgeFunction('zimra-verify-taxpayer', {
+    tenant_id: tenantId,
+    activation_key: activationKey,
+    device_serial_no: deviceSerialNo,
+  })
 }
 
 export async function issueCertificate({ tenantId, deviceID }) {
@@ -47,11 +51,9 @@ export async function closeFiscalDay({ tenantId, deviceID, fiscalDayNo, counters
   return callEdgeFunction('zimra-close-day', { tenant_id: tenantId, deviceID, fiscalDayNo, counters })
 }
 
-export async function registerDevice({ tenantId, activationKey, tin, vatNumber }) {
+export async function registerDevice({ tenantId, activationKey }) {
   return callEdgeFunction('zimra-register-device', {
     tenant_id: tenantId,
     activation_key: activationKey,
-    tin,
-    vat_number: vatNumber
   })
 }

@@ -1,43 +1,32 @@
 /**
- * ZIMRA FDMS v7.2 — Register New Device
+ * ZIMRA FDMS v7.2 — Register Device
  *
- * Workflow:
- * 1. User has activation key from ZIMRA
- * 2. Sends activation key to this function
- * 3. Function calls ZIMRA to register device
- * 4. ZIMRA returns device certificate
- * 5. Certificate stored in DB for future mTLS
- * 6. Device marked as registered and ready to use
+ * Spec: POST /Public/v1/{deviceID}/RegisterDevice
+ *   Headers: DeviceModelName, DeviceModelVersion
+ *   Body:    { activationKey, certificateRequest }
+ *
+ * certificateRequest is a PEM PKCS#10 CSR whose Subject CN must be
+ *   ZIMRA-<deviceSerialNo>-<deviceID zero-padded to 10 digits>
+ * e.g. ZIMRA-ZIMRAVD-4295-0000049426.
+ *
+ * ZIMRA returns { operationID, certificate } — the PEM cert is stored
+ * server-side for mTLS on all subsequent /Device/v1 calls; the private
+ * key never leaves the server and signs every receipt/day signature.
  */
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { generateDeviceCsr, fdmsBaseUrl, fdmsHeaders, fdmsFetch } from '../_shared/fdms.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-/** Generate the device's RSA-2048 keypair and return a PKCS#8 PEM of the
- *  private key for storage. The private key never leaves the server. */
-async function generateDeviceKeyPem(): Promise<string> {
-  const keyPair = await crypto.subtle.generateKey(
-    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
-    true,
-    ['sign', 'verify'],
-  )
-  const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', keyPair.privateKey))
-  let b64 = ''
-  for (let i = 0; i < pkcs8.length; i++) b64 += String.fromCharCode(pkcs8[i])
-  const b64full = btoa(b64)
-  const lines = b64full.match(/.{1,64}/g) || []
-  return `-----BEGIN PRIVATE KEY-----\n${lines.join('\n')}\n-----END PRIVATE KEY-----`
-}
-
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
 
   try {
-    const { tenant_id, activation_key, tin, vat_number } = await req.json()
+    const { tenant_id, activation_key } = await req.json()
 
     if (!tenant_id || !activation_key) {
       return new Response(
@@ -70,7 +59,7 @@ Deno.serve(async (req) => {
       )
     }
 
-    // 1. Get tenant fiscal config
+    // 1. Get tenant fiscal config — device ID + serial must be saved first
     const { data: cfg, error: cfgErr } = await supabase
       .from('tenant_fiscal_configs')
       .select('*')
@@ -80,12 +69,12 @@ Deno.serve(async (req) => {
     if (cfgErr) throw cfgErr
     if (!cfg) {
       return new Response(
-        JSON.stringify({ error: 'Fiscal configuration not found. Set up ZIMRA config first.' }),
+        JSON.stringify({ error: 'Fiscal configuration not found. Save the device details first.' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
 
-    if (cfg.is_registered) {
+    if (cfg.is_registered && cfg.device_certificate) {
       return new Response(
         JSON.stringify({
           warning: 'Device already registered. Use test connection to verify status.',
@@ -96,55 +85,59 @@ Deno.serve(async (req) => {
       )
     }
 
-    // 2. Ensure the device has a signing keypair — generated once, kept in DB.
-    //    Production receipts are signed with this private key; ZIMRA verifies
-    //    against the certificate they issue at registration.
-    let privateKeyPem = cfg.device_private_key as string | null
-    if (!privateKeyPem) {
-      try {
-        privateKeyPem = await generateDeviceKeyPem()
-      } catch (e: unknown) {
-        return new Response(
-          JSON.stringify({ error: `Could not generate device keypair: ${(e as Error).message}` }),
-          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        )
-      }
+    if (!cfg.device_id) {
+      return new Response(
+        JSON.stringify({ error: 'Device ID not configured. Save the ZIMRA device details first.' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+    if (!cfg.device_serial_no) {
+      return new Response(
+        JSON.stringify({ error: 'Device serial number not configured — it is required for the CSR subject.' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
     }
 
-    // 3. Call ZIMRA device registration endpoint
-    const baseUrl = Deno.env.get('ZIMRA_BASE_URL') || 'https://fdms.zimra.co.zw'
+    // 2. Fresh RSA-2048 keypair + PKCS#10 CSR (CN per FDMS spec). A new pair
+    //    is generated on each registration attempt — keys are only ever
+    //    persisted together with the certificate ZIMRA returns.
+    const deviceId = String(cfg.device_id)
+    const cn = `ZIMRA-${cfg.device_serial_no}-${deviceId.padStart(10, '0')}`
 
-    // ZIMRA register endpoint requires:
-    // - POST /Device/v1/register
-    // - Body: { activationKey, tin, vatNumber }
-    // - Headers: DeviceID (if known), DeviceModelName, DeviceModelVersion
+    let privateKeyPem: string, csrPem: string
+    try {
+      ({ privateKeyPem, csrPem } = await generateDeviceCsr(cn))
+    } catch (e: unknown) {
+      return new Response(
+        JSON.stringify({ error: `Could not generate device keypair/CSR: ${(e as Error).message}` }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    // 3. Register with ZIMRA
+    const zimraUrl = `${fdmsBaseUrl()}/Public/v1/${deviceId}/RegisterDevice`
 
     let zimraSuccess = false
     let zimraError: string | null = null
     let deviceCertificate: string | null = null
-    let registeredDeviceId: string | null = null
 
     try {
-      const res = await fetch(`${baseUrl}/Device/v1/register`, {
+      const res = await fdmsFetch(zimraUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'DeviceModelName': cfg.device_model_name || 'tengaPOS-v2',
-          'DeviceModelVersion': cfg.device_model_version_no || '2.0.0',
+          ...fdmsHeaders(cfg),
         },
         body: JSON.stringify({
           activationKey: activation_key,
-          tin: tin || cfg.tin,
-          vatNumber: vat_number || cfg.vat_number,
+          certificateRequest: csrPem,
         }),
       })
 
       if (res.ok) {
         const responseData = await res.json() as Record<string, unknown>
         zimraSuccess = true
-        // ZIMRA typically returns device cert and device ID
-        deviceCertificate = (responseData.deviceCertificate || responseData.certificate) as string
-        registeredDeviceId = cfg.device_id // Device ID was already assigned, now registered
+        deviceCertificate = (responseData.certificate || responseData.deviceCertificate) as string
       } else {
         const text = await res.text()
         zimraError = `ZIMRA returned ${res.status}: ${text}`
@@ -157,7 +150,7 @@ Deno.serve(async (req) => {
       return new Response(
         JSON.stringify({
           error: zimraError || 'Device registration failed',
-          suggestion: 'Check activation key and try again. Contact ZIMRA support if issue persists.',
+          suggestion: 'Check activation key, device ID and serial number, then try again. Activation keys expire — re-order on the ZIMRA portal if it has lapsed.',
         }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
@@ -169,8 +162,6 @@ Deno.serve(async (req) => {
       .update({
         is_registered: true,
         activation_key: activation_key,
-        tin: tin || cfg.tin,
-        vat_number: vat_number || cfg.vat_number,
         device_private_key: privateKeyPem,
         device_certificate: deviceCertificate || cfg.device_certificate || null,
         updated_at: new Date().toISOString(),
@@ -183,9 +174,9 @@ Deno.serve(async (req) => {
       JSON.stringify({
         success: true,
         message: 'Device registered successfully with ZIMRA',
-        device_id: registeredDeviceId,
+        device_id: cfg.device_id,
         is_registered: true,
-        next_step: 'Open a fiscal day to start processing sales',
+        next_step: 'Fetch device config (getConfig), then open a fiscal day to start processing sales',
       }),
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )

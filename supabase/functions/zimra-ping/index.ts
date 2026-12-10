@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { fdmsBaseUrl, fdmsHeaders, fdmsFetch } from '../_shared/fdms.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -36,20 +37,16 @@ Deno.serve(async (req) => {
     }
 
     let device_id = deviceID
-    let model_name = 'tengaPOS-v2'
-    let model_version = '2.0.0'
+    let cfg: Record<string, unknown> | null = null
 
     if (tenant_id) {
-      const { data: cfg } = await supabase
+      const { data } = await supabase
         .from('tenant_fiscal_configs')
-        .select('device_id, device_model_name, device_model_version_no')
+        .select('device_id, device_model_name, device_model_version_no, device_certificate, device_private_key')
         .eq('tenant_id', tenant_id)
         .maybeSingle()
-      if (cfg) {
-        device_id = cfg.device_id || device_id
-        model_name = cfg.device_model_name || model_name
-        model_version = cfg.device_model_version_no || model_version
-      }
+      cfg = data
+      if (cfg) device_id = (cfg.device_id as string) || device_id
     }
 
     if (!device_id) {
@@ -58,20 +55,19 @@ Deno.serve(async (req) => {
       })
     }
 
-    const baseUrl = Deno.env.get('ZIMRA_BASE_URL') || 'https://fdms.zimra.co.zw'
-    const res = await fetch(`${baseUrl}/Device/v1/${device_id}/ping`, {
-      method: 'GET',
-      headers: {
-        'DeviceID': String(device_id),
-        'DeviceModelName': model_name,
-        'DeviceModelVersion': model_version,
-      },
-    })
+    // Spec: POST /Device/v1/{deviceID}/Ping — no body.
+    const res = await fdmsFetch(
+      `${fdmsBaseUrl()}/Device/v1/${device_id}/Ping`,
+      { method: 'POST', headers: fdmsHeaders(cfg || {}) },
+      cfg ? { certificate: cfg.device_certificate, privateKey: cfg.device_private_key } as { certificate?: string | null; privateKey?: string | null } : undefined,
+    )
 
     if (res.ok) {
-      return new Response(JSON.stringify({ success: true, status: 'reachable' }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
+      const data = await res.json().catch(() => ({}))
+      return new Response(
+        JSON.stringify({ success: true, status: 'reachable', ...data }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+      )
     }
 
     const body = await res.text()
@@ -80,7 +76,7 @@ Deno.serve(async (req) => {
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     )
   } catch (err) {
-    return new Response(JSON.stringify({ error: err.message }), {
+    return new Response(JSON.stringify({ error: (err as Error).message }), {
       status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   }

@@ -1,20 +1,30 @@
 /**
  * ZIMRA FDMS v7.2 — Close Fiscal Day
  *
- * Builds a compliant closeDay body with fiscalDayCounters grouped by
- * payment method × tax rate, as required by the FDMS spec.
- * Zero-value counters are excluded (spec requirement).
+ * Spec: POST /Device/v1/{deviceID}/CloseDay
+ *   Body: { fiscalDayNo, fiscalDayCounters[], fiscalDayDeviceSignature,
+ *           receiptCounter, fiscalDayClosed }
+ *
+ * fiscalDayCounters are built per spec: for each (currency, taxID) a
+ * SaleByTax counter (gross incl. tax) and a SaleTaxByTax counter (the tax
+ * portion), plus one BalanceByMoneyType counter per payment method.
+ * Zero-value counters are excluded. fiscalDayDeviceSignature follows
+ * spec §13.3.1 (deviceID + fiscalDayNo + fiscalDayDate + counter lines).
  */
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { signFiscalData, fdmsDate } from '../_shared/fdms.ts'
+import {
+  signFiscalData, fdmsDate, fdmsBaseUrl, fdmsHeaders, fdmsFetch,
+  buildFiscalDaySignatureData, sortFiscalCounters,
+  type FdmsCounter,
+} from '../_shared/fdms.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-// FDMS v7.2 money type codes (must match submitReceipt moneyTypeCode values)
+// FDMS v7.2 MoneyType enum (must match submitReceipt moneyTypeCode values)
 const MONEY_TYPE_MAP: Record<string, string> = {
   cash:         'Cash',
   ecocash:      'MobileWallet',
@@ -91,7 +101,6 @@ Deno.serve(async (req) => {
     const currency = tenantRow?.currency || 'USD'
 
     // ── Load today's completed transactions for fiscal counters ─────────────
-    // Use fiscal_day_opened_at if available, else fall back to today midnight
     const dayStart = cfg.fiscal_day_opened_at
       ? new Date(cfg.fiscal_day_opened_at)
       : (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d })()
@@ -104,76 +113,96 @@ Deno.serve(async (req) => {
       .gte('created_at', dayStart.toISOString())
 
     const transactions = txData || []
-    const receiptCounter = transactions.length
 
-    // ── Build fiscalDayCounters (grouped by moneyType, at the tenant's actual
-    //    VAT rate) ─────────────────────────────────────────────────────────
-    // FDMS spec: one counter per (currency × taxPercent × taxID × moneyType).
+    // ── Build fiscalDayCounters ──────────────────────────────────────────────
+    // Spec requires three counter families:
+    //   SaleByTax          — gross sales incl. tax, per (currency, tax)
+    //   SaleTaxByTax       — tax portion, per (currency, tax)
+    //   BalanceByMoneyType — payments received, per (currency, moneyType)
     // Zero-value counters must NOT be submitted.
-    const groupMap: Record<string, number> = {}
+    const byMoneyType: Record<string, number> = {}
+    let grossSales = 0
     for (const tx of transactions) {
       const moneyType = MONEY_TYPE_MAP[tx.method] || 'Cash'
       const key = `${currency}|${moneyType}`
-      groupMap[key] = (groupMap[key] || 0) + parseFloat(tx.amount)
+      const amount = parseFloat(tx.amount)
+      byMoneyType[key] = (byMoneyType[key] || 0) + amount
+      grossSales += amount
     }
 
-    const fiscalDayCounters = Object.entries(groupMap)
-      .filter(([, value]) => value > 0)
-      .map(([key, value]) => {
-        const [ctrCurrency, moneyType] = key.split('|')
-        return {
-          fiscalCounterType:     'saleByTax',
-          fiscalCounterCurrency: ctrCurrency,
-          fiscalCounterTaxPercent: vatRate,
-          fiscalCounterTaxID:    2, // matches submitReceipt's verified standard-rate taxID
-          fiscalCounterMoneyType: moneyType,
-          fiscalCounterValue:    Math.round(value * 100) / 100,
-        }
+    // Prices are VAT-inclusive → tax portion = gross × rate/(100+rate)
+    const taxPortion = vatRate > 0 ? grossSales * vatRate / (100 + vatRate) : 0
+
+    const fiscalDayCounters: FdmsCounter[] = []
+    if (grossSales > 0) {
+      fiscalDayCounters.push({
+        fiscalCounterType:       'SaleByTax',
+        fiscalCounterCurrency:   currency,
+        fiscalCounterTaxPercent: vatRate,
+        fiscalCounterTaxID:      2, // matches submitReceipt's verified standard-rate taxID
+        fiscalCounterValue:      Math.round(grossSales * 100) / 100,
       })
+      fiscalDayCounters.push({
+        fiscalCounterType:       'SaleTaxByTax',
+        fiscalCounterCurrency:   currency,
+        fiscalCounterTaxPercent: vatRate,
+        fiscalCounterTaxID:      2,
+        fiscalCounterValue:      Math.round(taxPortion * 100) / 100,
+      })
+    }
+    for (const [key, value] of Object.entries(byMoneyType)) {
+      if (value <= 0) continue
+      const [ctrCurrency, moneyType] = key.split('|')
+      fiscalDayCounters.push({
+        fiscalCounterType:      'BalanceByMoneyType',
+        fiscalCounterCurrency:  ctrCurrency,
+        fiscalCounterMoneyType: moneyType,
+        fiscalCounterValue:     Math.round(value * 100) / 100,
+      })
+    }
+    // Spec ordering (§13.3): type enum order → taxID/moneyType → currency
+    const sortedCounters = sortFiscalCounters(fiscalDayCounters)
 
-    // ── Device signature — real RSA signature when a key is stored ──────────
-    const closedAt  = new Date()
-    const { hash, signature } = await signFiscalData(
-      `${cfg.device_id}|${cfg.fiscal_day_no}|${fdmsDate(closedAt)}|${receiptCounter}`,
-      cfg.device_private_key,
-    )
+    // ── Device signature (spec §13.3.1) ─────────────────────────────────────
+    // deviceID + fiscalDayNo + fiscalDayDate(YYYY-MM-DD of opening) +
+    // counter lines — concatenated with no separators.
+    const closedAt   = new Date()
+    const openedAt   = cfg.fiscal_day_opened_at
+      ? new Date(cfg.fiscal_day_opened_at)
+      : dayStart
+    const fiscalDayDate = fdmsDate(openedAt).slice(0, 10)
 
-    const fiscalDayOpened = cfg.fiscal_day_opened_at
-      ? fdmsDate(new Date(cfg.fiscal_day_opened_at))
-      : fdmsDate(dayStart)
+    const signatureData = buildFiscalDaySignatureData({
+      deviceID:           cfg.device_id,
+      fiscalDayNo:        cfg.fiscal_day_no,
+      fiscalDayDate,
+      fiscalDayCounters:  sortedCounters,
+    })
+    const { hash, signature } = await signFiscalData(signatureData, cfg.device_private_key)
 
-    // ── FDMS v7.2 closeDay body ──────────────────────────────────────────────
+    // ── FDMS v7.2 CloseDayRequest (flat) ─────────────────────────────────────
     const closeDayBody = {
-      header: {
-        fiscalDayNo:    cfg.fiscal_day_no,
-        fiscalDayOpened,
-        fiscalDayDeviceSignature: { hash, signature },
-      },
-      footer: {
-        fiscalDayCounters,
-        fiscalDayDeviceSignature: { hash, signature },
-        receiptCounter,
-        fiscalDayClosed: fdmsDate(closedAt),
-      },
+      fiscalDayNo:              cfg.fiscal_day_no,
+      fiscalDayCounters:        sortedCounters,
+      fiscalDayDeviceSignature: { hash, signature },
+      receiptCounter:           cfg.fiscal_day_receipt_counter || 0,
+      fiscalDayClosed:          fdmsDate(closedAt),
     }
 
-    const baseUrl  = Deno.env.get('ZIMRA_BASE_URL') || 'https://fdms.zimra.co.zw'
-    const zimraUrl = `${baseUrl}/Device/v1/${cfg.device_id}/closeday`
+    const zimraUrl = `${fdmsBaseUrl()}/Device/v1/${cfg.device_id}/CloseDay`
 
     let zimraSuccess = false
     let zimraError: string | null = null
 
     try {
-      const res = await fetch(zimraUrl, {
+      const res = await fdmsFetch(zimraUrl, {
         method:  'POST',
         headers: {
-          'Content-Type':       'application/json',
-          'DeviceID':           String(cfg.device_id),
-          'DeviceModelName':    cfg.device_model_name       || 'tengaPOS-v2',
-          'DeviceModelVersion': cfg.device_model_version_no || '2.0.0',
+          'Content-Type': 'application/json',
+          ...fdmsHeaders(cfg),
         },
         body: JSON.stringify(closeDayBody),
-      })
+      }, { certificate: cfg.device_certificate, privateKey: cfg.device_private_key })
       if (res.ok) {
         zimraSuccess = true
       } else {
@@ -184,7 +213,7 @@ Deno.serve(async (req) => {
       zimraError = `Network error reaching ZIMRA FDMS: ${(e as Error).message}`
     }
 
-    const totalSales = transactions.reduce((s, t) => s + parseFloat(t.amount), 0)
+    const receiptCounter = cfg.fiscal_day_receipt_counter || 0
 
     // Always close locally
     const { error: updateErr } = await supabase
@@ -198,22 +227,23 @@ Deno.serve(async (req) => {
 
     if (updateErr) throw updateErr
 
-    if (!zimraSuccess) {
-      return new Response(JSON.stringify({
-        warning:      zimraError,
-        fiscalDayNo:  cfg.fiscal_day_no,
-        receiptCount: receiptCounter,
-        totalSales:   Math.round(totalSales * 100) / 100,
-      }), { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
-    }
-
-    return new Response(JSON.stringify({
-      success:      true,
+    const result = {
       fiscalDayNo:  cfg.fiscal_day_no,
       receiptCount: receiptCounter,
-      totalSales:   Math.round(totalSales * 100) / 100,
-    }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
+      totalSales:   Math.round(grossSales * 100) / 100,
+    }
 
+    if (!zimraSuccess) {
+      // Note: FDMS processes closeDay asynchronously — even a 200 means
+      // "accepted"; the real result comes from a later getStatus poll.
+      return new Response(JSON.stringify({ warning: zimraError, ...result }), {
+        status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
+    return new Response(JSON.stringify({ success: true, ...result }), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    })
   } catch (err: unknown) {
     return new Response(JSON.stringify({ error: (err as Error).message }), {
       status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },

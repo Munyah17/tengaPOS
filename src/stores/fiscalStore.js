@@ -5,7 +5,7 @@
  */
 import { create } from 'zustand'
 
-export const useFiscalStore = create((set, get) => ({
+export const useFiscalStore = create((set) => ({
   // Credentials — populated by loadFromDB()
   deviceID:             '',
   activationKey:        '',
@@ -56,7 +56,8 @@ export const useFiscalStore = create((set, get) => ({
 
   setConfig: (config) => set(config),
   setEnabled: (isEnabled) => set({ isEnabled }),
-  setRegistered: ({ isRegistered, certificateValidTill }) => set({ isRegistered, certificateValidTill }),
+  setRegistered: (isRegistered, certificateValidTill) =>
+    set({ isRegistered, ...(certificateValidTill !== undefined ? { certificateValidTill } : {}) }),
   setFiscalDayStatus: (fiscalDayStatus, fiscalDayNo) =>
     set({ fiscalDayStatus, ...(fiscalDayNo !== undefined ? { fiscalDayNo } : {}) }),
   incrementReceiptNo: () =>

@@ -1,13 +1,9 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { fdmsDate, fdmsBaseUrl, fdmsHeaders, fdmsFetch } from '../_shared/fdms.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
-
-// Format for FDMS: local datetime without timezone suffix
-function fdmsDate(d: Date): string {
-  return d.toISOString().replace(/\.\d+Z$/, '')
 }
 
 Deno.serve(async (req) => {
@@ -71,24 +67,25 @@ Deno.serve(async (req) => {
     const fiscalDayOpened  = fdmsDate(openedAt)
 
     // FDMS v7.2 OpenDay body: fiscalDayNo (optional) + fiscalDayOpened timestamp
-    const baseUrl  = Deno.env.get('ZIMRA_BASE_URL') || 'https://fdms.zimra.co.zw'
-    const zimraUrl = `${baseUrl}/Device/v1/${cfg.device_id}/openday`
+    const zimraUrl = `${fdmsBaseUrl()}/Device/v1/${cfg.device_id}/OpenDay`
 
     let zimraSuccess = false
     let zimraError: string | null = null
+    let fdmsDayNo: number | null = null
 
     try {
-      const res = await fetch(zimraUrl, {
+      const res = await fdmsFetch(zimraUrl, {
         method:  'POST',
         headers: {
-          'Content-Type':       'application/json',
-          'DeviceID':           String(cfg.device_id),
-          'DeviceModelName':    cfg.device_model_name       || 'tengaPOS-v2',
-          'DeviceModelVersion': cfg.device_model_version_no || '2.0.0',
+          'Content-Type': 'application/json',
+          ...fdmsHeaders(cfg),
         },
         body: JSON.stringify({ fiscalDayNo, fiscalDayOpened }),
-      })
+      }, { certificate: cfg.device_certificate, privateKey: cfg.device_private_key })
       if (res.ok) {
+        const data = await res.json().catch(() => null)
+        // FDMS returns the authoritative fiscalDayNo — trust it if present
+        fdmsDayNo = typeof data?.fiscalDayNo === 'number' ? data.fiscalDayNo : null
         zimraSuccess = true
       } else {
         const text = await res.text()
@@ -98,13 +95,18 @@ Deno.serve(async (req) => {
       zimraError = `Network error reaching ZIMRA FDMS: ${(e as Error).message}`
     }
 
-    // Always update local state — we track fiscal day regardless of ZIMRA reachability
+    const effectiveDayNo = fdmsDayNo ?? fiscalDayNo
+
+    // Always update local state — we track fiscal day regardless of ZIMRA
+    // reachability. Opening a day also resets the per-day receipt counter
+    // (FDMS receiptCounter counts receipts within the fiscal day).
     const { error: updateErr } = await supabase
       .from('tenant_fiscal_configs')
       .update({
         fiscal_day_status:   'open',
-        fiscal_day_no:       fiscalDayNo,
+        fiscal_day_no:       effectiveDayNo,
         fiscal_day_opened_at: openedAt.toISOString(),
+        fiscal_day_receipt_counter: 0,
         updated_at:          new Date().toISOString(),
       })
       .eq('tenant_id', tenant_id)
@@ -114,12 +116,12 @@ Deno.serve(async (req) => {
     if (!zimraSuccess) {
       return new Response(JSON.stringify({
         warning:      zimraError,
-        fiscalDayNo,
+        fiscalDayNo:  effectiveDayNo,
         fiscalDayOpened,
       }), { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
     }
 
-    return new Response(JSON.stringify({ success: true, fiscalDayNo, fiscalDayOpened }), {
+    return new Response(JSON.stringify({ success: true, fiscalDayNo: effectiveDayNo, fiscalDayOpened }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   } catch (err: unknown) {

@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react'
 import {
-  Cpu, CheckCircle, AlertTriangle, Loader, Power, PowerOff,
-  Calendar, Hash, Wifi, ToggleLeft, ToggleRight, Sun, Moon,
+  Cpu, CheckCircle, Loader, Power, PowerOff,
+  Calendar, Hash, Wifi, Sun, Moon,
 } from 'lucide-react'
 import { useFiscalStore } from '@/stores/fiscalStore'
 import { useAuthStore } from '@/stores/authStore'
-import { pingDevice, registerDevice } from '@/lib/fiscalApi'
+import { pingDevice, registerDevice, getDeviceConfig } from '@/lib/fiscalApi'
 import { supabase } from '@/lib/supabase'
 import { loadWithOfflineCache } from '@/lib/offlineCache'
 import toast from 'react-hot-toast'
@@ -113,27 +113,31 @@ export default function Fiscalisation() {
   const updateForm = (field) => (e) =>
     setFiscalForm((prev) => ({ ...prev, [field]: e.target.value }))
 
+  const persistFiscalConfig = async () => {
+    const { error } = await supabase
+      .from('tenant_fiscal_configs')
+      .upsert({
+        tenant_id:              tenant.id,
+        device_id:              fiscalForm.deviceID              || null,
+        activation_key:         fiscalForm.activationKey         || null,
+        device_serial_no:       fiscalForm.deviceSerialNo        || null,
+        device_model_name:      fiscalForm.deviceModelName       || 'tengaPOS-v2',
+        device_model_version_no: fiscalForm.deviceModelVersionNo || '2.0.0',
+        tin:                    fiscalForm.tin                   || null,
+        vat_number:             fiscalForm.vatNumber             || null,
+        branch_name:            fiscalForm.branchName            || null,
+        branch_address:         fiscalForm.branchAddress         || null,
+        branch_contacts:        fiscalForm.branchContacts        || null,
+        updated_at:             new Date().toISOString(),
+      }, { onConflict: 'tenant_id' })
+    if (error) throw error
+    fiscal.setConfig(fiscalForm)
+  }
+
   const handleSave = async () => {
     if (!tenant?.id) return
     try {
-      const { error } = await supabase
-        .from('tenant_fiscal_configs')
-        .upsert({
-          tenant_id:              tenant.id,
-          device_id:              fiscalForm.deviceID              || null,
-          activation_key:         fiscalForm.activationKey         || null,
-          device_serial_no:       fiscalForm.deviceSerialNo        || null,
-          device_model_name:      fiscalForm.deviceModelName       || 'tengaPOS-v2',
-          device_model_version_no: fiscalForm.deviceModelVersionNo || '2.0.0',
-          tin:                    fiscalForm.tin                   || null,
-          vat_number:             fiscalForm.vatNumber             || null,
-          branch_name:            fiscalForm.branchName            || null,
-          branch_address:         fiscalForm.branchAddress         || null,
-          branch_contacts:        fiscalForm.branchContacts        || null,
-          updated_at:             new Date().toISOString(),
-        }, { onConflict: 'tenant_id' })
-      if (error) throw error
-      fiscal.setConfig(fiscalForm)
+      await persistFiscalConfig()
       toast.success('ZIMRA configuration saved')
     } catch (err) {
       toast.error(err.message || 'Failed to save configuration')
@@ -159,20 +163,33 @@ export default function Fiscalisation() {
 
   const handleRegisterDevice = async () => {
     if (!tenant?.id) { toast.error('Not authenticated'); return }
+    if (!fiscalForm.deviceID) { toast.error('Enter the Device ID from the ZIMRA device order'); return }
+    if (!fiscalForm.deviceSerialNo) { toast.error('Enter the device serial number — it is required for the CSR'); return }
     if (!fiscalForm.activationKey) { toast.error('Enter activation key from ZIMRA'); return }
     if (!isSupabaseConfigured) { toast.error('Service not available — contact support'); return }
 
     setRegisterLoading(true)
     try {
+      // The edge function reads device ID/serial/model from the saved
+      // config, so persist the form before calling ZIMRA.
+      await persistFiscalConfig()
       const result = await registerDevice({
         tenantId: tenant.id,
         activationKey: fiscalForm.activationKey,
-        tin: fiscalForm.tin,
-        vatNumber: fiscalForm.vatNumber
       })
       if (result?.error) throw new Error(result.error)
+      if (result?.warning) {
+        toast(result.warning, { duration: 6000 })
+        fiscal.setRegistered(true)
+        return
+      }
       toast.success('Device registered with ZIMRA! Ready to use.')
       fiscal.setRegistered(true)
+      // Spec flow: after registration fetch device config (taxes, qrUrl,
+      // certificate validity) — non-fatal if it fails.
+      try {
+        await getDeviceConfig({ tenantId: tenant.id, deviceID: fiscalForm.deviceID })
+      } catch { /* getConfig can be retried later */ }
     } catch (err) {
       toast.error('Registration failed: ' + (err.message || 'Unknown error'))
     } finally {
@@ -197,7 +214,7 @@ export default function Fiscalisation() {
     }
     setPingLoading(true)
     try {
-      await pingDevice({ deviceID: fiscalForm.deviceID })
+      await pingDevice({ tenantId: tenant.id, deviceID: fiscalForm.deviceID })
       toast.success('ZIMRA FDMS is reachable — device connected!')
     } catch (err) {
       const msg = err?.message || ''
@@ -453,12 +470,12 @@ export default function Fiscalisation() {
                 onClick={handleRegisterDevice}
                 disabled={
                   registerLoading || locked || !isSupabaseConfigured
-                  || !fiscalForm.deviceID || !fiscalForm.activationKey
+                  || !fiscalForm.deviceID || !fiscalForm.activationKey || !fiscalForm.deviceSerialNo
                 }
                 className="flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
                 title={
-                  !fiscalForm.deviceID || !fiscalForm.activationKey
-                    ? 'Enter and save Device ID + Activation Key first'
+                  !fiscalForm.deviceID || !fiscalForm.activationKey || !fiscalForm.deviceSerialNo
+                    ? 'Enter Device ID, Serial Number and Activation Key first'
                     : 'Register this device with ZIMRA FDMS'
                 }
               >
