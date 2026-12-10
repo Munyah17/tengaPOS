@@ -11,7 +11,18 @@ import { supabase } from '@/lib/supabase'
 
 async function callEdgeFunction(name, body) {
   const { data, error } = await supabase.functions.invoke(name, { body })
-  if (error) throw new Error(error.message)
+  if (error) {
+    // Non-2xx: the function's JSON error body lives on error.context —
+    // surface it so ZIMRA/validation errors reach the user instead of
+    // the generic "Edge Function returned a non-2xx status code".
+    let msg = error.message
+    try {
+      const ctx = await error.context?.json()
+      if (ctx?.error) msg = ctx.error
+      else if (ctx?.message) msg = ctx.message
+    } catch { /* non-JSON body — keep the generic message */ }
+    throw new Error(msg)
+  }
   return data
 }
 
