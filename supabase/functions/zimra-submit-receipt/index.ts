@@ -113,6 +113,11 @@ Deno.serve(async (req) => {
 
       const receiptGlobalNo = (cfg.last_receipt_global_no || 0) + 1
       const receiptCounter = (cfg.receipt_counter || 0) + 1
+      // FDMS rejects a receipt dated in the same second as the previous one
+      // (RCPT030, which also blocks closing the day), so wait out the second.
+      const lastSecond = Math.floor((Date.parse(cfg.updated_at || '') || 0) / 1000)
+      const wait = (lastSecond + 1) * 1000 - Date.now()
+      if (wait > 0 && wait <= 2000) await new Promise((r) => setTimeout(r, wait))
       const receiptDate = fdmsDate(new Date())
       const { hash, signature } = await signFiscalData(buildReceiptSignatureData({
         deviceID: deviceId, receiptType: 'FiscalInvoice', receiptCurrency: currency, receiptGlobalNo,
