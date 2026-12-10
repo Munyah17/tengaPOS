@@ -76,15 +76,21 @@ html.dark input, html.dark select, html.dark textarea {
   color: #f8fafc; /* slate-50, same as the site's default dark-mode text color */
 }
 
+html, body {
+  /* Never allow horizontal page pan/drag — wide content must scroll inside
+     its own container, not stretch the viewport (mobile overflow fix).
+     It has to be on html too, not just body: iOS Safari's shrink-to-fit
+     (the "app opens zoomed out" bug) only respects the html-level guard. */
+  overflow-x: hidden;
+}
+
 body {
   font-family: var(--font-sans);
-  /* Never allow horizontal page pan/drag — wide content must scroll inside
-     its own container, not stretch the viewport (mobile overflow fix) */
-  overflow-x: hidden;
 }
 
 #root {
   max-width: 100vw;
+  overflow-x: hidden; /* Chrome < 90 (old POS-tablet WebViews) don't know `clip` */
   overflow-x: clip;
 }
 

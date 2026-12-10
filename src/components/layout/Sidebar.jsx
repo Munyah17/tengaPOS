@@ -148,9 +148,16 @@ export default function Sidebar({ open = false, onClose }) {
           // Structure
           'flex flex-col flex-shrink-0',
           'border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950',
-          // Mobile slide transition
+          // Mobile slide transition. `invisible` when closed is load-bearing:
+          // this aside is position:fixed, so nothing clips it — its painted
+          // box sits at left:-256px off-screen, and iOS counts off-screen
+          // fixed elements in its shrink-to-fit calc (the "app opens zoomed
+          // out" bug). visibility:hidden stops it painting entirely; the
+          // visibility transition still lets it stay visible through the
+          // slide-out animation (flips at the end) and appear instantly on
+          // slide-in.
           'transition-all duration-300 ease-in-out',
-          open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
+          open ? 'translate-x-0' : 'invisible -translate-x-full lg:visible lg:translate-x-0',
         ].join(' ')}
       >
         {/* Header: logo + close/collapse */}

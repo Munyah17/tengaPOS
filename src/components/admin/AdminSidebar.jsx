@@ -221,7 +221,12 @@ export default function AdminSidebar({ open = false, onClose }) {
           'flex flex-col flex-shrink-0',
           'border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950',
           'transition-all duration-300 ease-in-out',
-          open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
+          // `invisible` when closed (mobile): the aside is position:fixed and
+          // paints off-screen at left:-256px — iOS counts off-screen fixed
+          // elements in its shrink-to-fit calc and renders the whole page
+          // zoomed out. visibility:hidden unpaints it; the transition keeps
+          // it visible through the slide-out animation.
+          open ? 'translate-x-0' : 'invisible -translate-x-full lg:visible lg:translate-x-0',
         ].join(' ')}
       >
         {/* Header */}
