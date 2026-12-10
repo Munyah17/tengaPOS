@@ -1,0 +1,91 @@
+# tengaPOS mobile builds — Android APK + unsigned iOS .ipa
+#
+# Manual trigger only (Actions → Mobile Builds → Run workflow).
+# Artifacts are uploaded to the workflow run — grab them there.
+#
+# The .ipa is UNSIGNED. It cannot be installed on a device as-is;
+# it is for re-signing/sideloading or as a build-verification
+# artifact. To ship to the App Store, add signing secrets and
+# switch the xcodebuild step to `archive` + `exportArchive`.
+
+name: Mobile Builds
+
+on:
+  workflow_dispatch:
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - run: npm ci
+
+      - name: Build web bundle + sync Capacitor
+        run: npm run build:android
+
+      - name: Assemble debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --console=plain
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tengapos-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+  ios:
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build web bundle + sync Capacitor
+        run: |
+          npx vite build --mode capacitor
+          npx cap sync ios
+
+      - name: Build unsigned iOS app
+        working-directory: ios/App
+        run: |
+          xcodebuild -workspace App.xcworkspace -scheme App \
+            -configuration Debug -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Package .ipa
+        working-directory: ios/App
+        run: |
+          APP=$(find build/Build/Products -name "App.app" -maxdepth 3 | head -1)
+          [ -n "$APP" ] || { echo "::error::App.app not found in derived data"; exit 1; }
+          mkdir -p Payload
+          cp -r "$APP" Payload/
+          zip -qr tengapos-unsigned.ipa Payload
+          ls -lh tengapos-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tengapos-unsigned-ipa
+          path: ios/App/tengapos-unsigned.ipa
