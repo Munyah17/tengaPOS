@@ -600,6 +600,9 @@ export default function POS() {
           console.error('Fiscal submission failed after checkout:', fiscalErr)
           toast.error(`Sale completed, but NOT fiscalised: ${fiscalErr.message}`, { duration: 8000 })
         }
+      } else if (fiscal.isEnabled) {
+        const reason = fiscal.isRegistered ? 'the fiscal day is not open' : 'the device is not registered with ZIMRA'
+        toast.error(`Sale completed, but NOT fiscalised: ${reason}.`, { duration: 8000 })
       }
     }
 
