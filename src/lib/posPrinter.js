@@ -19,6 +19,8 @@
 // None of the direct transports work in Safari/Firefox or on iOS; those
 // keep using "Print Receipt" (the OS print dialog).
 
+import { qrToRasterBytes } from '@/utils/qrCode'
+
 const ESC = 0x1b
 const GS = 0x1d
 const PRINT_AGENT_URL = 'http://127.0.0.1:38471'
@@ -137,6 +139,7 @@ function toAsciiSafe(text) {
 /**
  * Builds raw ESC/POS bytes from `lines` -- an array of { text, bold, center }
  * objects (or plain strings, treated as normal left-aligned lines).
+ * A { qr: string } line prints the text as a raster QR code (ZIMRA receipts).
  */
 function buildEscPosBytes(lines) {
   const bytes = []
@@ -145,9 +148,14 @@ function buildEscPosBytes(lines) {
   bytes.push(...escPosFont())
   bytes.push(...escPosNormalSize())
   for (const line of lines) {
-    const { text, bold, center } = typeof line === 'string' ? { text: line } : line
-    bytes.push(...escPosAlign(!!center))
+    const { text, bold, center, qr } = typeof line === 'string' ? { text: line } : line
+    bytes.push(...escPosAlign(!!center || !!qr))
     bytes.push(...escPosBold(!!bold))
+    if (qr) {
+      bytes.push(...qrToRasterBytes(qr))
+      bytes.push(0x0a)
+      continue
+    }
     bytes.push(...new TextEncoder().encode(toAsciiSafe(text)))
     bytes.push(0x0a)
   }

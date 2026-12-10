@@ -7,6 +7,7 @@
  */
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { signFiscalData, fdmsDate } from '../_shared/fdms.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -25,15 +26,6 @@ const MONEY_TYPE_MAP: Record<string, string> = {
   mastercard:   'Card',
   pos_terminal: 'Card',
   paynow:       'MobileWallet',
-}
-
-async function sha256b64(data: string): Promise<string> {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(data))
-  return btoa(String.fromCharCode(...new Uint8Array(buf)))
-}
-
-function fdmsDate(d: Date): string {
-  return d.toISOString().replace(/\.\d+Z$/, '')
 }
 
 Deno.serve(async (req) => {
@@ -139,10 +131,12 @@ Deno.serve(async (req) => {
         }
       })
 
-    // ── Device signature (placeholder for test env) ──────────────────────────
+    // ── Device signature — real RSA signature when a key is stored ──────────
     const closedAt  = new Date()
-    const hashInput = `${cfg.device_id}|${cfg.fiscal_day_no}|${fdmsDate(closedAt)}|${receiptCounter}`
-    const hash      = await sha256b64(hashInput)
+    const { hash, signature } = await signFiscalData(
+      `${cfg.device_id}|${cfg.fiscal_day_no}|${fdmsDate(closedAt)}|${receiptCounter}`,
+      cfg.device_private_key,
+    )
 
     const fiscalDayOpened = cfg.fiscal_day_opened_at
       ? fdmsDate(new Date(cfg.fiscal_day_opened_at))
@@ -153,11 +147,11 @@ Deno.serve(async (req) => {
       header: {
         fiscalDayNo:    cfg.fiscal_day_no,
         fiscalDayOpened,
-        fiscalDayDeviceSignature: { hash, signature: hash },
+        fiscalDayDeviceSignature: { hash, signature },
       },
       footer: {
         fiscalDayCounters,
-        fiscalDayDeviceSignature: { hash, signature: hash },
+        fiscalDayDeviceSignature: { hash, signature },
         receiptCounter,
         fiscalDayClosed: fdmsDate(closedAt),
       },

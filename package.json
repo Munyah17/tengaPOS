@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:android": "vite build --mode capacitor && cap sync android",
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run"
@@ -21,6 +22,8 @@
     "not dead"
   ],
   "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/core": "^9.0.0",
     "@supabase/supabase-js": "^2.106.1",
     "@tanstack/react-query": "^5.100.14",
     "abortcontroller-polyfill": "^1.7.8",
@@ -33,6 +36,7 @@
     "jspdf-autotable": "^5.0.8",
     "lucide-react": "^1.16.0",
     "papaparse": "^5.5.3",
+    "qrcode-generator": "^1.4.4",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "react-hot-toast": "^2.6.0",
@@ -44,6 +48,7 @@
     "zustand": "^5.0.13"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.0.0",
     "@eslint/js": "^10.0.1",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",

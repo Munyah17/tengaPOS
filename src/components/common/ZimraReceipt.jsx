@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, useMemo } from 'react'
 import { Printer, X, CheckCircle, Usb, MessageCircle } from 'lucide-react'
 import { useFiscalStore } from '@/stores/fiscalStore'
 import { useReceiptConfigStore } from '@/stores/receiptConfigStore'
@@ -7,6 +7,7 @@ import { formatCurrency, formatUnitPrice, customerReceiptRows } from '@/utils/fo
 import { printToPosPrinter, paperWidthToChars } from '@/lib/posPrinter'
 import { generateReceiptPdfBlob } from '@/utils/receiptPdf'
 import { sendReceiptViaWhatsApp } from '@/lib/db'
+import { qrToDataUrl } from '@/utils/qrCode'
 import toast from 'react-hot-toast'
 
 // ZIMRA payment method mapping per FDMS spec v7.2
@@ -36,6 +37,7 @@ const PAYMENT_DISPLAY = {
 
 export default function ZimraReceipt({ receipt, onClose }) {
   const fdmsQrUrl = receipt.fdmsQrUrl || null
+  const qrDataUrl = useMemo(() => (fdmsQrUrl ? qrToDataUrl(fdmsQrUrl) : null), [fdmsQrUrl])
   const receiptRef = useRef(null)
   const [posPrinting, setPosPrinting] = useState(false)
   const [showWhatsApp, setShowWhatsApp] = useState(false)
@@ -135,8 +137,8 @@ export default function ZimraReceipt({ receipt, onClose }) {
         <div class="fiscal-badge">ZIMRA FISCAL RECEIPT</div>
         <div class="tiny">Device ID: ${esc(deviceID)}</div>
         <div class="tiny">Receipt Global No: ${esc(receiptGlobalNo)}</div>
-        ${fdmsQrUrl
-          ? `<div class="qr-url-box"><div class="tiny bold">SCAN TO VERIFY</div><div class="tiny break">${esc(fdmsQrUrl)}</div></div>`
+        ${qrDataUrl
+          ? `<div class="tiny bold">SCAN TO VERIFY</div><img src="${qrDataUrl}" alt="QR" style="width:32mm;height:32mm;display:block;margin:2mm auto;image-rendering:pixelated;" />`
           : `<div class="qr-placeholder">QR pending<br/>FDMS sync</div>`}
         <div class="tiny">Verify: fdms.zimra.co.zw</div>
       </div>
@@ -315,6 +317,10 @@ export default function ZimraReceipt({ receipt, onClose }) {
         lines.push({ text: 'ZIMRA FISCAL RECEIPT', bold: true, center: true })
         lines.push({ text: `Device ID: ${deviceID}`, center: true })
         lines.push({ text: `Receipt Global No: ${receiptGlobalNo}`, center: true })
+        if (fdmsQrUrl) {
+          lines.push({ text: 'SCAN TO VERIFY', bold: true, center: true })
+          lines.push({ qr: fdmsQrUrl })
+        }
         lines.push({ text: 'Verify: fdms.zimra.co.zw', center: true })
       }
       dash()
@@ -344,7 +350,7 @@ export default function ZimraReceipt({ receipt, onClose }) {
     try {
       const pdfBlob = generateReceiptPdfBlob(receipt, {
         storeName, storeAddress, storeContacts, tin, vatNo, logoUrl: receiptConfig.logoUrl,
-        dateStr, timeStr, showFiscalSection, deviceID, receiptGlobalNo,
+        dateStr, timeStr, showFiscalSection, deviceID, receiptGlobalNo, qrDataUrl,
         shopFooterLines, systemFooterLines, headerMessage, customLines,
       })
       await sendReceiptViaWhatsApp(tenant.id, whatsappPhone.trim(), pdfBlob, receipt.receiptNumber)
@@ -553,12 +559,11 @@ export default function ZimraReceipt({ receipt, onClose }) {
                   </div>
                   <div className="mt-1 text-[9px]">Device ID: {deviceID}</div>
                   <div className="text-[9px]">Receipt Global No: {receiptGlobalNo}</div>
-                  {fdmsQrUrl ? (
-                    /* Real FDMS verification URL — print as scannable QR via thermal printer driver */
-                    <div className="mx-auto my-2 border border-black p-1">
-                      <div className="text-[8px] font-bold">SCAN TO VERIFY</div>
-                      <div className="mt-0.5 break-all text-[7px] leading-tight">{fdmsQrUrl}</div>
-                    </div>
+                  {qrDataUrl ? (
+                    <>
+                      <div className="mt-1 text-[8px] font-bold">SCAN TO VERIFY</div>
+                      <img src={qrDataUrl} alt="Receipt verification QR" className="mx-auto my-1 h-24 w-24" style={{ imageRendering: 'pixelated' }} />
+                    </>
                   ) : (
                     <div className="mx-auto my-2 flex h-20 w-20 items-center justify-center border-2 border-dashed border-black text-[8px] leading-tight text-slate-400">
                       QR pending<br />FDMS sync

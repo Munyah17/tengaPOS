@@ -16,6 +16,13 @@ import legacy from '@vitejs/plugin-legacy'
 const BUILD_VERSION_FILE = fileURLToPath(new URL('./build-version.json', import.meta.url))
 const currentBuildVersion = JSON.parse(readFileSync(BUILD_VERSION_FILE, 'utf-8')).version
 
+// `vite build --mode capacitor` produces the bundle that ships inside the
+// Android APK (see capacitor.config.json / the android/ project). A WebView
+// app has no service worker — the APK version is the update mechanism — so
+// VitePWA is skipped and virtual:pwa-register aliases to a no-op stub. It
+// also dodges workbox-build breaking on the apostrophe in this checkout's
+// path. Read via the function-form defineConfig below.
+
 function buildVersionPlugin() {
   return {
     name: 'tengapos-build-version',
@@ -27,7 +34,7 @@ function buildVersionPlugin() {
   }
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   define: {
     __BUILD_VERSION__: JSON.stringify(currentBuildVersion),
   },
@@ -54,7 +61,7 @@ export default defineConfig({
   plugins: [
     react(),
     buildVersionPlugin(),
-    VitePWA({
+    ...(mode === 'capacitor' ? [] : [VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.png', 'robots.txt'],
       manifest: {
@@ -96,7 +103,7 @@ export default defineConfig({
           },
         ],
       },
-    }),
+    })]),
     // Real 2014-era device support (the oldest tablets this actually ships
     // on) needs more than es2018 + polyfills.js can give: a browser that
     // predates ES modules entirely (pre-Chrome 61) can't even parse
@@ -121,6 +128,11 @@ export default defineConfig({
     }),
   ],
   resolve: {
-    alias: { '@': '/src' },
+    alias: {
+      '@': '/src',
+      ...(mode === 'capacitor'
+        ? { 'virtual:pwa-register': fileURLToPath(new URL('./src/pwa-register-stub.js', import.meta.url)) }
+        : {}),
+    },
   },
-})
+}))

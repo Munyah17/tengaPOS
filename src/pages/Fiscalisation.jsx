@@ -448,6 +448,28 @@ export default function Fiscalisation() {
               )}
               Test Connection
             </button>
+            {!fiscal.isRegistered && (
+              <button
+                onClick={handleRegisterDevice}
+                disabled={
+                  registerLoading || locked || !isSupabaseConfigured
+                  || !fiscalForm.deviceID || !fiscalForm.activationKey
+                }
+                className="flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                title={
+                  !fiscalForm.deviceID || !fiscalForm.activationKey
+                    ? 'Enter and save Device ID + Activation Key first'
+                    : 'Register this device with ZIMRA FDMS'
+                }
+              >
+                {registerLoading ? (
+                  <Loader className="h-4 w-4 animate-spin" />
+                ) : (
+                  <CheckCircle className="h-4 w-4" />
+                )}
+                Register Device
+              </button>
+            )}
           </div>
         </div>
 

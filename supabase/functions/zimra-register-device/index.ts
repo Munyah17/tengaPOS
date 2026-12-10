@@ -17,6 +17,22 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
+/** Generate the device's RSA-2048 keypair and return a PKCS#8 PEM of the
+ *  private key for storage. The private key never leaves the server. */
+async function generateDeviceKeyPem(): Promise<string> {
+  const keyPair = await crypto.subtle.generateKey(
+    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+    true,
+    ['sign', 'verify'],
+  )
+  const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', keyPair.privateKey))
+  let b64 = ''
+  for (let i = 0; i < pkcs8.length; i++) b64 += String.fromCharCode(pkcs8[i])
+  const b64full = btoa(b64)
+  const lines = b64full.match(/.{1,64}/g) || []
+  return `-----BEGIN PRIVATE KEY-----\n${lines.join('\n')}\n-----END PRIVATE KEY-----`
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
 
@@ -80,7 +96,22 @@ Deno.serve(async (req) => {
       )
     }
 
-    // 2. Call ZIMRA device registration endpoint
+    // 2. Ensure the device has a signing keypair — generated once, kept in DB.
+    //    Production receipts are signed with this private key; ZIMRA verifies
+    //    against the certificate they issue at registration.
+    let privateKeyPem = cfg.device_private_key as string | null
+    if (!privateKeyPem) {
+      try {
+        privateKeyPem = await generateDeviceKeyPem()
+      } catch (e: unknown) {
+        return new Response(
+          JSON.stringify({ error: `Could not generate device keypair: ${(e as Error).message}` }),
+          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+      }
+    }
+
+    // 3. Call ZIMRA device registration endpoint
     const baseUrl = Deno.env.get('ZIMRA_BASE_URL') || 'https://fdms.zimra.co.zw'
 
     // ZIMRA register endpoint requires:
@@ -132,7 +163,7 @@ Deno.serve(async (req) => {
       )
     }
 
-    // 3. Store certificate and mark as registered
+    // 4. Store private key + ZIMRA-issued certificate, mark as registered
     const { error: updateErr } = await supabase
       .from('tenant_fiscal_configs')
       .update({
@@ -140,8 +171,8 @@ Deno.serve(async (req) => {
         activation_key: activation_key,
         tin: tin || cfg.tin,
         vat_number: vat_number || cfg.vat_number,
-        // In production, store certificate here for mTLS
-        // device_certificate: deviceCertificate,
+        device_private_key: privateKeyPem,
+        device_certificate: deviceCertificate || cfg.device_certificate || null,
         updated_at: new Date().toISOString(),
       })
       .eq('tenant_id', tenant_id)

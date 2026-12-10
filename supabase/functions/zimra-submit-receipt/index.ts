@@ -11,6 +11,7 @@
  */
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { buildReceiptSignatureData, signFiscalData, fdmsDate } from '../_shared/fdms.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -29,17 +30,6 @@ const MONEY_TYPE_MAP: Record<string, string> = {
   mastercard:  'Card',
   pos_terminal:'Card',
   paynow:      'MobileWallet',
-}
-
-// SHA-256 → base64 helper (Deno Web Crypto)
-async function sha256b64(data: string): Promise<string> {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(data))
-  return btoa(String.fromCharCode(...new Uint8Array(buf)))
-}
-
-// Format a JS Date to FDMS local datetime (no timezone suffix)
-function fdmsDate(d: Date): string {
-  return d.toISOString().replace(/\.\d+Z$/, '')
 }
 
 Deno.serve(async (req) => {
@@ -150,10 +140,19 @@ Deno.serve(async (req) => {
       },
     ]
 
-    // ── Device signature (placeholder for test env) ─────────────────────────
-    // Production: sign the hash with the device RSA private key (from DB).
-    const hashInput = `${deviceId}|${cfg.fiscal_day_no}|${newGlobalNo}|${receiptDate}|${receiptInput.total}`
-    const hash      = await sha256b64(hashInput)
+    // ── Device signature ────────────────────────────────────────────────────
+    // Real RSA-2048 signature when the tenant has a device private key stored
+    // (production); hash-only fallback keeps the test environment working.
+    // The hash chains to the previous receipt's hash per FDMS receipt chaining.
+    const signatureData = buildReceiptSignatureData({
+      deviceID:             deviceId,
+      fiscalDayNo:          cfg.fiscal_day_no,
+      receiptGlobalNo:      newGlobalNo,
+      receiptDate,
+      receiptTotal:         receiptInput.total,
+      previousReceiptHash:  cfg.last_receipt_hash,
+    })
+    const { hash, signature } = await signFiscalData(signatureData, cfg.device_private_key)
 
     // ── Full FDMS v7.2 receipt payload ──────────────────────────────────────
     const fdmsPayload = {
@@ -175,7 +174,7 @@ Deno.serve(async (req) => {
             paymentAmount:  Math.round((receiptInput.total || 0) * 100) / 100,
           },
         ],
-        receiptDeviceSignature: { hash, signature: hash },
+        receiptDeviceSignature: { hash, signature },
       },
     }
 
