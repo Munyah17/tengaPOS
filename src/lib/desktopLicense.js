@@ -89,6 +89,10 @@ export const adminRevokeDevice = (deviceId, reason) =>
   call(`/v1/admin/devices/${deviceId}/revoke`, { method: 'POST', body: { reason } })
 export const adminDeleteDevice = (deviceId) =>
   call(`/v1/admin/devices/${deviceId}/delete`, { method: 'POST', body: {} })
+// Super-admin seat cap for a tenant's desktop license — number of devices
+// the license may take (null restores the computed plan+purchase cap).
+export const adminSetDesktopSeats = (tenantId, seats) =>
+  call(`/v1/admin/tenants/${tenantId}/desktop-seats`, { method: 'PATCH', body: { seats } })
 export const adminListEvents = (params = {}) => {
   const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString()
   return call(`/v1/admin/events${q ? `?${q}` : ''}`)

@@ -12,7 +12,7 @@ import {
   adminIssueLicense, adminListLicenses, adminMarkPurchasePaid,
   listReleases, uploadInstaller, createRelease, patchRelease,
   adminListDistributors, adminCreateDistributor, adminPatchDistributor,
-  adminListDistributorDevices, adminCreateVolumeLicense,
+  adminListDistributorDevices, adminCreateVolumeLicense, adminSetDesktopSeats,
 } from '@/lib/desktopLicense'
 import { supabase } from '@/lib/supabase'
 import toast from 'react-hot-toast'
@@ -50,6 +50,8 @@ const EVENT_STYLES = {
   device_deleted: 'text-slate-600 bg-slate-100 dark:bg-slate-800',
   license_issued: 'text-brand-600 bg-brand-50 dark:bg-brand-900/30',
   manual_report: 'text-purple-600 bg-purple-50 dark:bg-purple-900/30',
+  client_beacon: 'text-red-600 bg-red-50 dark:bg-red-900/30',
+  seat_override: 'text-brand-600 bg-brand-50 dark:bg-brand-900/30',
 }
 
 const CASE_STYLES = {
@@ -108,6 +110,8 @@ export default function SuperAdminDesktopFleet() {
   const [volForm, setVolForm] = useState({ tenant_id: '', max_devices: 10, valid_until: '', label: '' })
   const [expandedDealer, setExpandedDealer] = useState(null)
   const [dealerDevices, setDealerDevices] = useState([])
+  const [seatInput, setSeatInput] = useState('')
+  const [seatSaving, setSeatSaving] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -148,8 +152,24 @@ export default function SuperAdminDesktopFleet() {
   }, [issueModal, volModal, tenants.length])
 
   const openDetail = async (device) => {
-    try { setDetail(await adminGetDevice(device.id)) }
-    catch (err) { toast.error(err.message) }
+    try {
+      const d = await adminGetDevice(device.id)
+      setDetail(d)
+      setSeatInput(d.device?.tenants?.desktop_seat_override ?? '')
+    } catch (err) { toast.error(err.message) }
+  }
+
+  const saveSeats = async (seats) => {
+    setSeatSaving(true)
+    try {
+      const res = await adminSetDesktopSeats(detail.device.tenant_id, seats)
+      toast.success(res.desktop_seat_override == null
+        ? 'Device cap restored to plan + purchases'
+        : `Device cap set to ${res.desktop_seat_override}`)
+      const d = await adminGetDevice(detail.device.id)
+      setDetail(d)
+      setSeatInput(d.device?.tenants?.desktop_seat_override ?? '')
+    } catch (err) { toast.error(err.message) } finally { setSeatSaving(false) }
   }
 
   const runAction = async () => {
@@ -910,6 +930,44 @@ export default function SuperAdminDesktopFleet() {
               ))}
             </dl>
             {flagBadges(detail.device.flags)}
+            {/* Device seats — only the super admin can raise a license's
+                device cap (e.g. supermarkets with multiple tills). Every
+                extra device still binds + shows up in this fleet. */}
+            <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Device seats</div>
+                  <div className="text-xs text-slate-600 dark:text-slate-400">
+                    {detail.device.tenants?.desktop_seat_override != null
+                      ? `Custom cap: ${detail.device.tenants.desktop_seat_override} devices`
+                      : 'Default cap — plan seats + paid purchases'}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number" min="0" max="10000" value={seatInput}
+                    onChange={(e) => setSeatInput(e.target.value)}
+                    className="w-20 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  />
+                  <button
+                    onClick={() => saveSeats(Math.max(0, Math.floor(Number(seatInput) || 0)))}
+                    disabled={seatSaving || seatInput === ''}
+                    className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-50"
+                  >
+                    {seatSaving ? 'Saving…' : 'Set cap'}
+                  </button>
+                  {detail.device.tenants?.desktop_seat_override != null && (
+                    <button
+                      onClick={() => saveSeats(null)}
+                      disabled={seatSaving}
+                      className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold dark:border-slate-700 dark:text-white"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
             {detail.events?.length > 0 && (
               <div>
                 <h4 className="mb-2 text-xs font-bold uppercase text-slate-500">Events</h4>

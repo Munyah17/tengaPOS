@@ -194,11 +194,16 @@ async function entitlementsFor(
     .select('id', { count: 'exact', head: true })
     .eq('tenant_id', tenant.id).eq('status', 'paid')
   const seats = paidSeats || 0
+  const computed = (hasPaidPlan ? (DEVICE_LIMITS[plan || ''] ?? DEFAULT_DEVICE_LIMIT) : 0) + seats
+  // Super-admin override replaces the computed cap entirely — used to grant a
+  // custom number of terminals to one license (e.g. supermarket tills).
+  const seatOverride = tenant.desktop_seat_override as number | null
   return {
     plan,
     license_type: hasPaidPlan ? 'subscription' : seats > 0 ? 'perpetual' : 'none',
     // D1 (revised): subscription seats + paid once-off purchases stack
-    max_devices: (hasPaidPlan ? (DEVICE_LIMITS[plan || ''] ?? DEFAULT_DEVICE_LIMIT) : 0) + seats,
+    max_devices: seatOverride != null ? seatOverride : computed,
+    seat_override: seatOverride,
     modules: ['core_pos', 'inventory', 'reports'],
     features: {
       offline_sales: true,
@@ -217,6 +222,9 @@ async function hasDesktopLicense(
 ): Promise<boolean> {
   if (!tenant || tenant.status === 'suspended') return false
   if (tenant.plan_start_date) return true
+  // A positive admin seat override is itself a license grant — deliberately
+  // set by Super Admin for comped/multi-terminal accounts.
+  if ((tenant.desktop_seat_override as number) > 0) return true
   const { count } = await admin.from('desktop_license_purchases')
     .select('id', { count: 'exact', head: true })
     .eq('tenant_id', tenant.id).eq('status', 'paid')
@@ -295,6 +303,42 @@ serve(async (req) => {
         grace_days: GRACE_DAYS,
         server_time: now,
       })
+    }
+
+    // Unsigned tamper beacon (§5b) — a cloned or unlicensed install has no
+    // device key, so it can never sign a real report. This is its only way
+    // to reach the security feed. Low-trust by design: whitelisted kinds,
+    // deduped hourly, always answers ok — it never reveals whether the
+    // device exists.
+    if (path === '/v1/beacon' && req.method === 'POST') {
+      const ALLOWED = new Set(['cloned_boot', 'unlicensed_launch', 'tamper_detected', 'license_key_missing'])
+      const kind = String(body.kind || '').slice(0, 64)
+      if (ALLOWED.has(kind)) {
+        const deviceId = typeof body.device_id === 'string' && /^[0-9a-f-]{36}$/i.test(body.device_id)
+          ? body.device_id : null
+        const detail: Record<string, unknown> =
+          typeof body.detail === 'object' && body.detail ? { ...body.detail, kind } : { kind }
+        if (typeof body.fingerprint === 'string') detail.fingerprint = body.fingerprint.slice(0, 128)
+        let tenantId: string | null = null
+        if (deviceId) {
+          const { data: dev } = await admin.from('desktop_devices')
+            .select('tenant_id').eq('id', deviceId).maybeSingle()
+          tenantId = (dev?.tenant_id as string) ?? null
+        }
+        const since = new Date(Date.now() - 3600e3).toISOString()
+        let dupe = admin.from('desktop_license_events')
+          .select('id', { head: true, count: 'exact' })
+          .eq('type', 'client_beacon').gte('created_at', since)
+          .contains('detail', { kind })
+        dupe = deviceId ? dupe.eq('device_id', deviceId) : dupe.eq('ip', clientIp(req))
+        const { count } = await dupe
+        if ((count || 0) === 0) {
+          await logEvent(admin, {
+            type: 'client_beacon', device_id: deviceId, tenant_id: tenantId, detail, ip: clientIp(req),
+          })
+        }
+      }
+      return json({ ok: true })
     }
 
     if (path === '/v1/activate' && req.method === 'POST') {
@@ -1001,7 +1045,7 @@ serve(async (req) => {
       const deviceId = admDevMatch[1]
       const action = admDevMatch[3]
       const { data: device } = await admin
-        .from('desktop_devices').select('*, tenants(name)').eq('id', deviceId).maybeSingle()
+        .from('desktop_devices').select('*, tenants(name, desktop_seat_override)').eq('id', deviceId).maybeSingle()
       if (!device) return err('not_found', 'Device not found', 404)
 
       if (req.method === 'GET' && !action) {
@@ -1036,6 +1080,31 @@ serve(async (req) => {
         return json({ ok: true, device_id: deviceId, status: 'deleted' })
       }
       return err('bad_request', 'Unsupported device action', 400)
+    }
+
+    // Super-admin seat cap: PATCH /v1/admin/tenants/:id/desktop-seats
+    // { seats: integer ≥ 0 | null } — null restores the computed cap
+    // (plan seats + paid purchases). The ONLY way a license takes more
+    // devices than its plan allows — deliberately admin-only, logged.
+    const seatMatch = path.match(/^\/v1\/admin\/tenants\/([\w-]+)\/desktop-seats$/)
+    if (seatMatch && req.method === 'PATCH') {
+      if (!(await isSuperAdmin(req, admin))) return err('forbidden', 'Super Admin only', 403)
+      const seats = body.seats === null ? null : Number(body.seats)
+      if (seats !== null && (!Number.isInteger(seats) || seats < 0 || seats > 10000)) {
+        return err('bad_request', 'seats must be an integer 0-10000 or null', 400)
+      }
+      const { data: tenant, error: tErr } = await admin.from('tenants')
+        .select('id, plan_type, plan_start_date, status, features, next_renewal_date, trial_ends_at, desktop_seat_override')
+        .eq('id', seatMatch[1]).maybeSingle()
+      if (tErr || !tenant) return err('not_found', 'Tenant not found', 404)
+      const { error: uErr } = await admin.from('tenants')
+        .update({ desktop_seat_override: seats }).eq('id', tenant.id)
+      if (uErr) return err('update_failed', uErr.message, 500)
+      await logEvent(admin, {
+        type: 'seat_override', tenant_id: tenant.id,
+        detail: { previous: tenant.desktop_seat_override ?? null, seats, by: 'staff' }, ip: clientIp(req),
+      })
+      return json({ tenant_id: tenant.id, desktop_seat_override: seats, entitlements: await entitlementsFor(admin, { ...tenant, desktop_seat_override: seats }) })
     }
 
     // ══════════ SUPER ADMIN — distributors / volume licenses ══════════
