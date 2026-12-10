@@ -1,241 +1,187 @@
 /**
- * ZIMRA FDMS v7.2 — Submit Receipt (Virtual Fiscal Device)
- *
- * Builds a compliant FDMS receipt payload and submits it to ZIMRA.
- * Falls back gracefully if FDMS is unreachable (offline-tolerant).
- * Always increments the receipt counter in DB so the sequence stays correct.
- *
- * mTLS note: the test environment (fdmsapitest.zimra.co.zw) does not enforce
- * the device certificate. Production requires loading the PEM cert/key from DB
- * and attaching it to the fetch call — add that when going live.
+ * ZIMRA FDMS — Submit Receipt. Receipt numbers, the hash chain and the day
+ * counters only advance when ZIMRA accepts the receipt.
  */
+import {
+  addCounter, authorizeFiscalCaller, buildReceiptQrUrl, buildReceiptSignatureData, corsHeaders, errorResponse,
+  FdmsError, fdmsDate, fdmsFetch, type FiscalCounter, HttpError, json, loadFiscalConfig, requireDeviceId, round2,
+  signFiscalData, verificationCode, withFiscalLock,
+} from '../_shared/fdms.ts'
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { buildReceiptSignatureData, signFiscalData, fdmsDate } from '../_shared/fdms.ts'
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
-
-// FDMS v7.2 money type codes
 const MONEY_TYPE_MAP: Record<string, string> = {
-  cash:        'Cash',
-  ecocash:     'MobileWallet',
-  innbucks:    'MobileWallet',
-  omari:       'MobileWallet',
-  onemoney:    'MobileWallet',
-  zipit:       'BankTransfer',
-  visa:        'Card',
-  mastercard:  'Card',
-  pos_terminal:'Card',
-  paynow:      'MobileWallet',
+  cash: 'Cash', ecocash: 'MobileWallet', innbucks: 'MobileWallet', omari: 'MobileWallet', onemoney: 'MobileWallet',
+  paynow: 'MobileWallet', zipit: 'BankTransfer', bank_transfer: 'BankTransfer', visa: 'Card', mastercard: 'Card',
+  pos_terminal: 'Card', card: 'Card', credit: 'Credit',
 }
+
+interface Tax { taxID: number; taxPercent?: number | null; taxName?: string }
+
+/** Picks the ZIMRA tax from the device's applicable taxes: `null` = exempt,
+ *  0 = zero-rated (falling back to exempt), otherwise the matching percent. */
+function pickTax(taxes: Tax[], rate: number | null): Tax {
+  const exempt = taxes.find((t) => t.taxPercent == null)
+  const hit = rate == null ? exempt
+    : taxes.find((t) => t.taxPercent != null && Math.abs(Number(t.taxPercent) - rate) < 0.001) || (rate === 0 ? exempt : undefined)
+  if (!hit) {
+    const allowed = taxes.map((t) => (t.taxPercent == null ? 'exempt' : `${t.taxPercent}%`)).join(', ') || 'none loaded'
+    throw new HttpError(400, `VAT rate ${rate == null ? 'exempt' : `${rate}%`} is not one of the tax rates ZIMRA allows for this device (${allowed}). Fix the VAT rate in Settings.`)
+  }
+  return hit
+}
+
+const taxFields = (t: Tax) => ({ taxID: t.taxID, ...(t.taxPercent == null ? {} : { taxPercent: Number(t.taxPercent) }) })
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
-
   try {
-    const body = await req.json()
-    const { tenant_id, receipt: receiptInput } = body
+    const { tenant_id, receipt: input } = await req.json()
+    if (!tenant_id || !input) throw new HttpError(400, 'tenant_id and receipt are required')
+    const { admin } = await authorizeFiscalCaller(req, tenant_id)
+    const invoiceNo = String(input.receiptNumber || '').trim()
+    if (!invoiceNo) throw new HttpError(400, 'receipt.receiptNumber is required')
 
-    if (!tenant_id || !receiptInput) {
-      return new Response(JSON.stringify({ error: 'tenant_id and receipt are required' }), {
-        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    return await withFiscalLock(admin, tenant_id, async () => {
+      const cfg = await loadFiscalConfig(admin, tenant_id)
+      if (!cfg.is_enabled) throw new HttpError(400, 'Fiscalisation is not enabled for this account.')
+      if (cfg.fiscal_day_status !== 'open') throw new HttpError(400, 'Fiscal day is not open. Open a fiscal day before processing sales.')
+      const deviceId = requireDeviceId(cfg)
+
+      const { data: done } = await admin.from('fiscal_receipts')
+        .select('receipt_global_no, qr_url, verification_code, device_hash')
+        .eq('tenant_id', tenant_id).eq('invoice_no', invoiceNo).eq('status', 'submitted').maybeSingle()
+      if (done) {
+        return json({ success: true, duplicate: true, receiptGlobalNo: done.receipt_global_no, receiptQrUrl: done.qr_url, verificationCode: done.verification_code, fdmsHash: done.device_hash })
+      }
+
+      const currency = String(input.currency || 'USD').toUpperCase()
+      const total = round2(input.total)
+      const rate = Number(input.vatRate ?? 0)
+      const taxes = (cfg.applicable_taxes || []) as Tax[]
+      // Zero-rated and exempt items keep their own tax even when VAT is on.
+      // deno-lint-ignore no-explicit-any
+      const taxFor = (it: any) => pickTax(taxes,
+        it.vatTreatment === 'exempt' ? null : it.vatTreatment === 'zero_rated' ? 0 : rate)
+
+      // Shelf prices are VAT-inclusive, so line totals already contain VAT.
+      const groups = new Map<number, { tax: Tax; amount: number }>()
+      // deno-lint-ignore no-explicit-any
+      const lines: any[] = (input.items || []).map((it: any) => {
+        const tax = taxFor(it)
+        const lineTotal = round2(Number(it.price) * Number(it.quantity))
+        const g = groups.get(tax.taxID) || { tax, amount: 0 }
+        g.amount = round2(g.amount + lineTotal)
+        groups.set(tax.taxID, g)
+        return {
+          receiptLineType: 'Sale',
+          receiptLineName: String(it.name || 'Item').slice(0, 200),
+          ...(it.hsCode ? { receiptLineHSCode: String(it.hsCode) } : {}),
+          receiptLinePrice: round2(it.price),
+          receiptLineQuantity: Number(it.quantity),
+          receiptLineTotal: lineTotal,
+          ...taxFields(tax),
+        }
       })
-    }
+      if (!lines.length) throw new HttpError(400, 'receipt.items is empty')
 
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
-    )
+      // Discounts (or other adjustments) are spread over the tax groups by
+      // their share of the sale, the last group taking the rounding remainder.
+      const lineSum = round2(lines.reduce((s, l) => s + l.receiptLineTotal, 0))
+      const diff = round2(total - lineSum)
+      if (Math.abs(diff) >= 0.01) {
+        // Fixed order, so the same cart always reports the same VAT.
+        const list = [...groups.values()].sort((a, b) => a.tax.taxID - b.tax.taxID)
+        let left = diff
+        list.forEach((g, i) => {
+          const part = i === list.length - 1 ? round2(left) : round2(lineSum ? diff * g.amount / lineSum : 0)
+          left = round2(left - part)
+          if (!part) return
+          g.amount = round2(g.amount + part)
+          lines.push({
+            receiptLineType: part < 0 ? 'Discount' : 'Sale',
+            receiptLineName: part < 0 ? 'Discount' : 'Other charges',
+            receiptLineQuantity: 1, receiptLinePrice: part, receiptLineTotal: part, ...taxFields(g.tax),
+          })
+        })
+      }
+      lines.forEach((l, i) => { l.receiptLineNo = i + 1 })
 
-    // Caller must be a signed-in member of this tenant — submitting a
-    // receipt to ZIMRA under a business's fiscal device is a regulatory
-    // action; an unauthenticated tenant_id here was a fake-receipt vector.
-    const jwt = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
-    const { data: { user: caller } } = await supabase.auth.getUser(jwt)
-    if (!caller) {
-      return new Response(JSON.stringify({ error: 'Not authenticated' }), {
-        status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      const receiptTaxes = [...groups.values()].filter((g) => g.amount !== 0).map((g) => {
+        const pct = Number(g.tax.taxPercent || 0)
+        return { ...taxFields(g.tax), taxAmount: round2(g.amount * pct / (100 + pct)), salesAmountWithTax: g.amount }
       })
-    }
-    const { data: callerRow } = await supabase
-      .from('users').select('tenant_id, is_active').eq('id', caller.id).maybeSingle()
-    if (!callerRow?.is_active || callerRow.tenant_id !== tenant_id) {
-      return new Response(JSON.stringify({ error: 'Not authorized for this tenant' }), {
-        status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
+      const moneyType = MONEY_TYPE_MAP[String(input.paymentMethod || '').toLowerCase()] || 'Other'
 
-    // Load tenant fiscal config
-    const { data: cfg, error: cfgErr } = await supabase
-      .from('tenant_fiscal_configs')
-      .select('*')
-      .eq('tenant_id', tenant_id)
-      .maybeSingle()
+      const receiptGlobalNo = (cfg.last_receipt_global_no || 0) + 1
+      const receiptCounter = (cfg.receipt_counter || 0) + 1
+      // FDMS rejects a receipt dated in the same second as the previous one
+      // (RCPT030, which also blocks closing the day), so wait out the second.
+      const lastSecond = Math.floor((Date.parse(cfg.updated_at || '') || 0) / 1000)
+      const wait = (lastSecond + 1) * 1000 - Date.now()
+      if (wait > 0 && wait <= 2000) await new Promise((r) => setTimeout(r, wait))
+      const receiptDate = fdmsDate(new Date())
+      const { hash, signature } = await signFiscalData(buildReceiptSignatureData({
+        deviceID: deviceId, receiptType: 'FiscalInvoice', receiptCurrency: currency, receiptGlobalNo,
+        receiptDate, receiptTotal: total, receiptTaxes, previousReceiptHash: receiptCounter === 1 ? null : cfg.last_receipt_hash,
+      }), cfg.device_private_key)
 
-    if (cfgErr) throw cfgErr
-    if (!cfg) {
-      return new Response(JSON.stringify({ error: 'Fiscal device not configured. Set up ZIMRA credentials in Settings → Fiscalisation.' }), {
-        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-    if (!cfg.is_enabled) {
-      return new Response(JSON.stringify({ error: 'Fiscalisation is not enabled for this account.' }), {
-        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-    if (!cfg.is_registered) {
-      return new Response(JSON.stringify({ error: 'Device not registered with ZIMRA. Complete device registration first.' }), {
-        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-    if (cfg.fiscal_day_status !== 'open') {
-      return new Response(JSON.stringify({ error: 'Fiscal day is not open. Open a fiscal day before processing sales.' }), {
-        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-
-    const newGlobalNo = (cfg.last_receipt_global_no || 0) + 1
-    const receiptDate = fdmsDate(new Date(receiptInput.date || Date.now()))
-    const moneyType = MONEY_TYPE_MAP[receiptInput.paymentMethod] || 'Cash'
-    const deviceId = String(cfg.device_id)
-
-    // ── Build receipt lines ─────────────────────────────────────────────────
-    // Shelf prices in POS are VAT-INCLUSIVE (the customer-facing price already
-    // contains VAT — never added on top), so receiptLinesTaxInclusive must be
-    // true and taxPercent must match the tenant's actual current rate (VAT
-    // rose to 15.5% from 1 Jan 2026 — was previously hardcoded to the old 15%,
-    // which also disagreed with the tax-exclusive flag below it).
-    // Only taxID 2 / code D (standard-rated) is verified against this
-    // project's working FDMS integration. Zero-rated/exempt codes are NOT
-    // guessed here — if a tenant disables VAT, we still report under the
-    // same verified code at 0%, rather than fabricate an unverified one.
-    const vatRate = receiptInput.vatRate ?? 15.5
-
-    const receiptLines = (receiptInput.items || []).map((item: {
-      name: string; price: number; quantity: number; hsCode?: string
-    }) => ({
-      receiptLineType:      'Sale',
-      receiptLineName:      item.name,
-      receiptLineHSCode:    item.hsCode || '000000',
-      receiptLineQuantity:  item.quantity,
-      receiptLineUnitPrice: Math.round(item.price * 100) / 100,
-      taxPercent:           vatRate,
-      taxID:                2,        // FDMS v7.2 taxID 2 = standard-rated VAT (code D)
-      receiptLineTotal:     Math.round(item.price * item.quantity * 100) / 100,
-    }))
-
-    // ── Tax summary ──────────────────────────────────────────────────────────
-    const taxableAmount = Math.round((receiptInput.subtotal || 0) * 100) / 100
-    const taxAmount     = Math.round((receiptInput.tax     || 0) * 100) / 100
-    const receiptTaxes  = [
-      {
-        taxCode:    'D',
-        taxPercent: vatRate,
-        taxID:      2,
-        taxAmount,
-        taxableAmount,
-      },
-    ]
-
-    // ── Device signature ────────────────────────────────────────────────────
-    // Real RSA-2048 signature when the tenant has a device private key stored
-    // (production); hash-only fallback keeps the test environment working.
-    // The hash chains to the previous receipt's hash per FDMS receipt chaining.
-    const signatureData = buildReceiptSignatureData({
-      deviceID:             deviceId,
-      fiscalDayNo:          cfg.fiscal_day_no,
-      receiptGlobalNo:      newGlobalNo,
-      receiptDate,
-      receiptTotal:         receiptInput.total,
-      previousReceiptHash:  cfg.last_receipt_hash,
-    })
-    const { hash, signature } = await signFiscalData(signatureData, cfg.device_private_key)
-
-    // ── Full FDMS v7.2 receipt payload ──────────────────────────────────────
-    const fdmsPayload = {
-      receipt: {
-        deviceID:               deviceId,
-        receiptType:            'FISCALINVOICE',
-        receiptCurrency:        receiptInput.currency || 'USD',
-        receiptCounter:         newGlobalNo,
-        receiptGlobalNo:        newGlobalNo,
-        invoiceNo:              receiptInput.receiptNumber || `RCP-${newGlobalNo}`,
+      const receipt = {
+        receiptType: 'FiscalInvoice',
+        receiptCurrency: currency,
+        receiptCounter,
+        receiptGlobalNo,
+        invoiceNo,
         receiptDate,
         receiptLinesTaxInclusive: true,
-        receiptNotes:           '',
-        receiptLines,
+        receiptLines: lines,
         receiptTaxes,
-        receiptPayments: [
-          {
-            moneyTypeCode:  moneyType,
-            paymentAmount:  Math.round((receiptInput.total || 0) * 100) / 100,
-          },
-        ],
+        receiptPayments: [{ moneyTypeCode: moneyType, paymentAmount: total }],
+        receiptTotal: total,
+        receiptPrintForm: 'Receipt48',
         receiptDeviceSignature: { hash, signature },
-      },
-    }
-
-    // ── Submit to FDMS ───────────────────────────────────────────────────────
-    const baseUrl  = Deno.env.get('ZIMRA_BASE_URL') || 'https://fdms.zimra.co.zw'
-    const fdmsUrl  = `${baseUrl}/Device/v1/${deviceId}/submitreceipt`
-
-    let fdmsSuccess  = false
-    let fdmsResponse: Record<string, unknown> | null = null
-    let fdmsError: string | null = null
-
-    try {
-      const res = await fetch(fdmsUrl, {
-        method:  'POST',
-        headers: {
-          'Content-Type':       'application/json',
-          'DeviceID':           deviceId,
-          'DeviceModelName':    cfg.device_model_name    || 'tengaPOS-v2',
-          'DeviceModelVersion': cfg.device_model_version_no || '2.0.0',
-        },
-        body: JSON.stringify(fdmsPayload),
-      })
-
-      if (res.ok) {
-        fdmsResponse = await res.json()
-        fdmsSuccess  = true
-      } else {
-        const text = await res.text()
-        fdmsError   = `ZIMRA returned ${res.status}: ${text}`
       }
-    } catch (e: unknown) {
-      fdmsError = `Network error reaching ZIMRA FDMS: ${(e as Error).message}`
-    }
 
-    // ── Persist counter + FDMS hash to DB (always, even on FDMS failure) ────
-    const fdmsHash = (fdmsResponse?.receiptFDMSSignature as { hash?: string } | undefined)?.hash || hash
-    await supabase
-      .from('tenant_fiscal_configs')
-      .update({
-        last_receipt_global_no: newGlobalNo,
-        last_receipt_hash:      fdmsHash,
-        updated_at:             new Date().toISOString(),
+      const record = {
+        tenant_id, invoice_no: invoiceNo, fiscal_day_no: cfg.fiscal_day_no, receipt_counter: receiptCounter,
+        receipt_global_no: receiptGlobalNo, receipt_total: total, currency, device_hash: hash,
+      }
+      // deno-lint-ignore no-explicit-any
+      let res: any
+      try {
+        res = await fdmsFetch(cfg, `/Device/v1/${deviceId}/SubmitReceipt`, { body: { receipt } })
+      } catch (e) {
+        if (e instanceof FdmsError) {
+          await admin.from('fiscal_receipts').upsert(
+            { ...record, status: 'failed', error: e.message }, { onConflict: 'tenant_id,invoice_no' })
+        }
+        throw e
+      }
+
+      const qrUrl = buildReceiptQrUrl({ qrUrl: cfg.qr_url, deviceID: deviceId, receiptDate, receiptGlobalNo, signature })
+      const code = verificationCode(signature)
+
+      let counters = (cfg.fiscal_day_counters || []) as FiscalCounter[]
+      for (const t of receiptTaxes) {
+        const byTax = { fiscalCounterCurrency: currency, fiscalCounterTaxID: t.taxID, ...('taxPercent' in t ? { fiscalCounterTaxPercent: t.taxPercent } : {}) }
+        counters = addCounter(counters, { fiscalCounterType: 'SaleByTax', ...byTax, fiscalCounterValue: t.salesAmountWithTax })
+        if (t.taxAmount) counters = addCounter(counters, { fiscalCounterType: 'SaleTaxByTax', ...byTax, fiscalCounterValue: t.taxAmount })
+      }
+      counters = addCounter(counters, { fiscalCounterType: 'BalanceByMoneyType', fiscalCounterCurrency: currency, fiscalCounterMoneyType: moneyType, fiscalCounterValue: total })
+
+      const { error } = await admin.from('tenant_fiscal_configs').update({
+        last_receipt_global_no: receiptGlobalNo, receipt_counter: receiptCounter, last_receipt_hash: hash,
+        fiscal_day_counters: counters, updated_at: new Date().toISOString(),
+      }).eq('tenant_id', tenant_id)
+      if (error) throw error
+
+      await admin.from('fiscal_receipts').upsert({
+        ...record, status: 'submitted', error: null, fdms_receipt_id: res.receiptID ?? null,
+        qr_url: qrUrl, verification_code: code, validation_errors: res.validationErrors || [],
+      }, { onConflict: 'tenant_id,invoice_no' })
+
+      return json({
+        success: true, receiptGlobalNo, receiptID: res.receiptID, receiptQrUrl: qrUrl, verificationCode: code,
+        fdmsHash: hash, validationErrors: res.validationErrors || [],
       })
-      .eq('tenant_id', tenant_id)
-
-    // ── Build QR verification URL ────────────────────────────────────────────
-    const receiptQrUrl =
-      (fdmsResponse?.receiptQrUrl as string | undefined) ||
-      `https://fdms.zimra.co.zw/Receipt/Find?receiptGlobalNo=${newGlobalNo}&deviceID=${deviceId}`
-
-    return new Response(JSON.stringify({
-      success:        fdmsSuccess,
-      receiptGlobalNo: newGlobalNo,
-      receiptQrUrl,
-      fdmsHash,
-      ...(fdmsError ? { warning: fdmsError } : {}),
-    }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
-
-  } catch (err: unknown) {
-    return new Response(JSON.stringify({ error: (err as Error).message }), {
-      status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
-  }
+  } catch (err) { return errorResponse(err) }
 })

@@ -8,7 +8,7 @@ import {
 import Button from '@/components/common/Button'
 import ThemeToggle from '@/components/common/ThemeToggle'
 import { useThemeStore } from '@/stores/themeStore'
-import { useFiscalStore } from '@/stores/fiscalStore'
+import { useFiscalStore, FISCAL_CONFIG_COLUMNS } from '@/stores/fiscalStore'
 import { pingDevice } from '@/lib/fiscalApi'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/authStore'
@@ -866,7 +866,7 @@ export default function Settings() {
     setFiscalLoading(true)
     supabase
       .from('tenant_fiscal_configs')
-      .select('*')
+      .select(FISCAL_CONFIG_COLUMNS)
       .eq('tenant_id', tenant.id)
       .maybeSingle()
       .then(({ data }) => {

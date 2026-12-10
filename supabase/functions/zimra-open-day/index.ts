@@ -1,130 +1,57 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
-
-// Format for FDMS: local datetime without timezone suffix
-function fdmsDate(d: Date): string {
-  return d.toISOString().replace(/\.\d+Z$/, '')
-}
+/**
+ * ZIMRA FDMS — Open Fiscal Day. The day is only marked open here once ZIMRA
+ * has accepted it.
+ */
+import {
+  authorizeFiscalCaller, corsHeaders, errorResponse, fdmsDate, fdmsFetch, FISCAL_DAY_ROLES, HttpError, json,
+  loadFiscalConfig, requireDeviceId, syncDeviceConfig, withFiscalLock,
+} from '../_shared/fdms.ts'
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
-
   try {
     const { tenant_id } = await req.json()
-    if (!tenant_id) {
-      return new Response(JSON.stringify({ error: 'tenant_id required' }), {
-        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
+    if (!tenant_id) throw new HttpError(400, 'tenant_id required')
+    const { admin } = await authorizeFiscalCaller(req, tenant_id, FISCAL_DAY_ROLES)
 
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
-    )
+    return await withFiscalLock(admin, tenant_id, async () => {
+      let cfg = await loadFiscalConfig(admin, tenant_id)
+      if (!cfg.is_enabled) throw new HttpError(400, 'Fiscalisation is not enabled for this account.')
+      const deviceId = requireDeviceId(cfg)
+      cfg = await syncDeviceConfig(admin, cfg)
 
-    // Caller must be a signed-in member of this tenant — opening a fiscal
-    // day against ZIMRA is a regulatory action, not a free endpoint.
-    const jwt = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
-    const { data: { user: caller } } = await supabase.auth.getUser(jwt)
-    if (!caller) {
-      return new Response(JSON.stringify({ error: 'Not authenticated' }), {
-        status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-    const { data: callerRow } = await supabase
-      .from('users').select('tenant_id, is_active').eq('id', caller.id).maybeSingle()
-    if (!callerRow?.is_active || callerRow.tenant_id !== tenant_id) {
-      return new Response(JSON.stringify({ error: 'Not authorized for this tenant' }), {
-        status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-
-    const { data: cfg, error: cfgErr } = await supabase
-      .from('tenant_fiscal_configs')
-      .select('*')
-      .eq('tenant_id', tenant_id)
-      .maybeSingle()
-
-    if (cfgErr) throw cfgErr
-    if (!cfg) {
-      return new Response(JSON.stringify({ error: 'Fiscal device not configured. Set up your ZIMRA credentials in Settings → Fiscalisation.' }), {
-        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-    if (!cfg.is_registered) {
-      return new Response(JSON.stringify({ error: 'Device not registered with ZIMRA. Complete device registration first.' }), {
-        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-    if (cfg.fiscal_day_status === 'open') {
-      return new Response(JSON.stringify({ error: 'A fiscal day is already open. Close today\'s day before opening a new one.' }), {
-        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-
-    const fiscalDayNo      = (cfg.fiscal_day_no || 0) + 1
-    const openedAt         = new Date()
-    const fiscalDayOpened  = fdmsDate(openedAt)
-
-    // FDMS v7.2 OpenDay body: fiscalDayNo (optional) + fiscalDayOpened timestamp
-    const baseUrl  = Deno.env.get('ZIMRA_BASE_URL') || 'https://fdms.zimra.co.zw'
-    const zimraUrl = `${baseUrl}/Device/v1/${cfg.device_id}/openday`
-
-    let zimraSuccess = false
-    let zimraError: string | null = null
-
-    try {
-      const res = await fetch(zimraUrl, {
-        method:  'POST',
-        headers: {
-          'Content-Type':       'application/json',
-          'DeviceID':           String(cfg.device_id),
-          'DeviceModelName':    cfg.device_model_name       || 'tengaPOS-v2',
-          'DeviceModelVersion': cfg.device_model_version_no || '2.0.0',
-        },
-        body: JSON.stringify({ fiscalDayNo, fiscalDayOpened }),
-      })
-      if (res.ok) {
-        zimraSuccess = true
-      } else {
-        const text = await res.text()
-        zimraError  = `ZIMRA returned ${res.status}: ${text}`
+      // deno-lint-ignore no-explicit-any
+      const status = await fdmsFetch<any>(cfg, `/Device/v1/${deviceId}/GetStatus`, { method: 'GET' })
+      if (status.fiscalDayStatus === 'FiscalDayOpened' || status.fiscalDayStatus === 'FiscalDayCloseFailed') {
+        await admin.from('tenant_fiscal_configs').update({
+          fiscal_day_status: 'open', fiscal_day_no: status.lastFiscalDayNo,
+          fiscal_day_opened_at: cfg.fiscal_day_opened_at || new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        }).eq('tenant_id', tenant_id)
+        return json({ success: true, alreadyOpen: true, fiscalDayNo: status.lastFiscalDayNo })
       }
-    } catch (e: unknown) {
-      zimraError = `Network error reaching ZIMRA FDMS: ${(e as Error).message}`
-    }
+      if (status.fiscalDayStatus === 'FiscalDayCloseInitiated') {
+        throw new HttpError(409, 'ZIMRA is still closing the previous fiscal day — try again shortly.')
+      }
 
-    // Always update local state — we track fiscal day regardless of ZIMRA reachability
-    const { error: updateErr } = await supabase
-      .from('tenant_fiscal_configs')
-      .update({
-        fiscal_day_status:   'open',
-        fiscal_day_no:       fiscalDayNo,
-        fiscal_day_opened_at: openedAt.toISOString(),
-        updated_at:          new Date().toISOString(),
+      const openedAt = new Date()
+      const res = await fdmsFetch<{ fiscalDayNo: number }>(cfg, `/Device/v1/${deviceId}/OpenDay`, {
+        body: { fiscalDayNo: (status.lastFiscalDayNo || 0) + 1, fiscalDayOpened: fdmsDate(openedAt) },
       })
-      .eq('tenant_id', tenant_id)
 
-    if (updateErr) throw updateErr
+      const { error } = await admin.from('tenant_fiscal_configs').update({
+        fiscal_day_status: 'open',
+        fiscal_day_no: res.fiscalDayNo,
+        fiscal_day_opened_at: openedAt.toISOString(),
+        receipt_counter: 0,
+        fiscal_day_counters: [],
+        last_receipt_hash: null,
+        last_receipt_global_no: status.lastReceiptGlobalNo ?? cfg.last_receipt_global_no ?? 0,
+        updated_at: openedAt.toISOString(),
+      }).eq('tenant_id', tenant_id)
+      if (error) throw error
 
-    if (!zimraSuccess) {
-      return new Response(JSON.stringify({
-        warning:      zimraError,
-        fiscalDayNo,
-        fiscalDayOpened,
-      }), { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
-    }
-
-    return new Response(JSON.stringify({ success: true, fiscalDayNo, fiscalDayOpened }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      return json({ success: true, fiscalDayNo: res.fiscalDayNo })
     })
-  } catch (err: unknown) {
-    return new Response(JSON.stringify({ error: (err as Error).message }), {
-      status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    })
-  }
+  } catch (err) { return errorResponse(err) }
 })

@@ -29,12 +29,15 @@ export default function AdminFiscalRequests() {
   useEffect(() => { load() }, [])
 
   const activateFiscal = async (tenantId, months, tenantName) => {
-    const { data: t } = await supabase.from('tenants').select('features').eq('id', tenantId).single()
-    const expires = new Date()
-    expires.setMonth(expires.getMonth() + months)
+    const { data: t } = await supabase.from('tenants').select('features, fiscal_expires_at').eq('id', tenantId).single()
+    // Periods end on the 1st of a month (day 1-15 → this month's 1st, 16+ → next month's).
+    const { data: expiry, error: expiryErr } = await supabase.rpc('fiscal_period_end', {
+      p_paid_at: new Date().toISOString(), p_current_expiry: t?.fiscal_expires_at ?? null, p_months: months,
+    })
+    if (expiryErr || !expiry) throw new Error(expiryErr?.message || 'Could not work out the billing period')
     const { data: updated, error } = await supabase
       .from('tenants')
-      .update({ features: { ...(t?.features || {}), fiscalisation: true }, fiscal_expires_at: expires.toISOString() })
+      .update({ features: { ...(t?.features || {}), fiscalisation: true }, fiscal_expires_at: expiry })
       .eq('id', tenantId)
       .select('id')
     if (error || !updated?.length) throw new Error(error?.message || 'Update blocked')

@@ -39,7 +39,7 @@ const FALLBACK_FISCAL_PRICES: Record<string, { price: number; months: number; la
   monthly:   { price: 20,  months: 1,  label: 'Monthly' },
   quarterly: { price: 50,  months: 3,  label: '3 Months' },
   halfyear:  { price: 90,  months: 6,  label: '6 Months' },
-  yearly:    { price: 170, months: 12, label: 'Yearly' },
+  yearly:    { price: 180, months: 12, label: 'Yearly' },
 }
 const PERIOD_MONTHS: Record<string, number> = { monthly: 1, quarterly: 3, halfyear: 6, yearly: 12 }
 const PERIOD_LABEL: Record<string, string> = { monthly: 'Monthly', quarterly: '3 Months', halfyear: '6 Months', yearly: 'Yearly' }
