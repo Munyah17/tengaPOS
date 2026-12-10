@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Check, X, Save, Loader2, DollarSign, Megaphone, Image, Trash2 } from 'lucide-react'
 import { PLANS, DEFAULT_FEATURES } from '@/lib/planCatalog'
-import { getSetting, updateSetting, DEFAULT_PLAN_PRICING, DEFAULT_FISCAL_PRICING } from '@/lib/platformSettings'
+import { getSetting, updateSetting, DEFAULT_PLAN_PRICING, DEFAULT_FISCAL_PRICING, DEFAULT_BRANCH_PRICING } from '@/lib/platformSettings'
 import { stripLeadingZero } from '@/utils/formatters'
 import { useAuthStore } from '@/stores/authStore'
 import { supabase } from '@/lib/supabase'
@@ -26,6 +26,7 @@ export default function SuperAdminPricing() {
   const { user, role } = useAuthStore()
   const [planPricing, setPlanPricing] = useState(DEFAULT_PLAN_PRICING)
   const [fiscalPricing, setFiscalPricing] = useState(DEFAULT_FISCAL_PRICING)
+  const [branchPricing, setBranchPricing] = useState(DEFAULT_BRANCH_PRICING)
   const [banner, setBanner] = useState({ enabled: false, title: '', text: '', type: 'info', imageUrl: '', buttons: [] })
   const [saving, setSaving] = useState(false)
   const [uploadingImage, setUploadingImage] = useState(false)
@@ -50,6 +51,7 @@ export default function SuperAdminPricing() {
   useEffect(() => {
     getSetting('plan_pricing', DEFAULT_PLAN_PRICING).then((v) => setPlanPricing({ ...DEFAULT_PLAN_PRICING, ...(v || {}) }))
     getSetting('fiscalisation_pricing', DEFAULT_FISCAL_PRICING).then((v) => setFiscalPricing({ ...DEFAULT_FISCAL_PRICING, ...(v || {}) }))
+    getSetting('branch_pricing', DEFAULT_BRANCH_PRICING).then((v) => setBranchPricing({ ...DEFAULT_BRANCH_PRICING, ...(v || {}) }))
     getSetting('site_banner', null).then((v) => v && setBanner((b) => ({ ...b, ...v, buttons: v.buttons || [] })))
   }, [])
 
@@ -64,6 +66,8 @@ export default function SuperAdminPricing() {
     setPlanPricing((p) => ({ ...p, [key]: { ...p[key], price: Number(price) || 0 } }))
   const setFiscalPrice = (key, price) =>
     setFiscalPricing((p) => ({ ...p, [key]: { ...p[key], price: Number(price) || 0 } }))
+  const setBranchPrice = (key, price) =>
+    setBranchPricing((p) => ({ ...p, [key]: Number(price) || 0 }))
 
   const saveAll = async () => {
     setSaving(true)
@@ -71,6 +75,7 @@ export default function SuperAdminPricing() {
       if (isSuperAdmin) {
         await updateSetting('plan_pricing', planPricing, user?.id)
         await updateSetting('fiscalisation_pricing', fiscalPricing, user?.id)
+        await updateSetting('branch_pricing', branchPricing, user?.id)
       }
       if (canEditBanner) {
         await updateSetting('site_banner', banner, user?.id)
@@ -240,6 +245,40 @@ export default function SuperAdminPricing() {
             </div>
           ))}
         </div>
+      </div>
+
+      {/* Additional branch billing */}
+      <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
+        <div className="mb-3 flex items-center gap-2">
+          <DollarSign className="h-5 w-5 text-purple-500" />
+          <h2 className="font-bold text-slate-900 dark:text-white">Additional Branches (per branch)</h2>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[
+            { key: 'setup', label: 'Once-off setup', hint: 'charged when the branch is added' },
+            { key: 'monthly', label: 'Monthly hosting', hint: 'per branch, per month' },
+          ].map(({ key, label, hint }) => (
+            <div key={key} className="rounded-xl border border-slate-100 p-3 dark:border-white/5">
+              <p className="text-xs font-semibold text-slate-500">{label}</p>
+              <div className="mt-1 flex items-center gap-1">
+                <span className="text-slate-500">$</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={branchPricing[key]}
+                  onChange={(e) => setBranchPrice(key, stripLeadingZero(e.target.value))}
+                  disabled={!isSuperAdmin}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm font-bold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-white/10 dark:bg-white/5 dark:text-white"
+                />
+              </div>
+              <p className="mt-1 text-[10px] text-slate-400">{hint}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-slate-400">
+          Branches that already existed stay free — the fee only applies to branches added after the rule went live.
+        </p>
       </div>
 
       {/* Plan cards with editable prices */}

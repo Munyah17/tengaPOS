@@ -3,13 +3,15 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   Store, MapPin, Users, DollarSign, Plus, Edit3, Trash2,
   TrendingUp, BarChart3,
-  ArrowLeft, Eye,
+  ArrowLeft, Eye, CreditCard, RefreshCw, CircleDollarSign,
 } from 'lucide-react'
-import { formatCurrency } from '@/utils/formatters'
+import { formatCurrency, formatDate } from '@/utils/formatters'
 import { useAuthStore } from '@/stores/authStore'
 import Modal from '@/components/common/Modal'
 import { fetchBranches, insertBranch, updateBranch, deleteBranch, fetchStaff, fetchUserBranchGrants, assignUserBranch, unassignUserBranch, setStaffHomeBranch, fetchBranchOverview } from '@/lib/db'
 import { loadWithOfflineCache } from '@/lib/offlineCache'
+import { supabase } from '@/lib/supabase'
+import { useBranchPricing } from '@/lib/platformSettings'
 import toast from 'react-hot-toast'
 
 const CAN_MANAGE = ['vendor']
@@ -20,6 +22,35 @@ const ROLE_LABELS = {
 }
 
 const BLANK = { name: '', location: '', address: '', phone: '', manager: '', status: 'active' }
+
+const HOSTING_MONTH_OPTIONS = [
+  { value: 1, label: '1 month' },
+  { value: 3, label: '3 months' },
+  { value: 6, label: '6 months' },
+  { value: 12, label: '12 months' },
+]
+
+const fmtUsd = (n) => `$${Number(n || 0).toFixed(2)}`
+
+function billingBadge(branch) {
+  const status = branch.billing_status || 'included'
+  if (status === 'active') {
+    return {
+      cls: 'bg-brand-100 text-brand-700 dark:bg-brand-900/40 dark:text-brand-400',
+      text: `Hosting paid until ${formatDate(branch.billing_paid_until)}`,
+    }
+  }
+  if (status === 'lapsed') {
+    return {
+      cls: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400',
+      text: 'Suspended — hosting unpaid',
+    }
+  }
+  return {
+    cls: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
+    text: 'Included',
+  }
+}
 
 function BranchDetail({ branch, onBack, staff = [], grants = [], allBranches = [], canManageAccess = false, onGrant, onRevoke, onSetHome, accessBusy = null }) {
   const profit = branch.revenue - branch.expenses
@@ -234,13 +265,20 @@ export default function Branches() {
   // stays Vendor-only, matching how staff/products are branch-scoped too.
   const isBranchScoped = role === 'shop_manager'
 
+  const pricing = useBranchPricing()
   const [branches, setBranches] = useState([])
+  const [requests, setRequests] = useState([])
   const [, setLoading] = useState(false)
   const [, setSaving] = useState(false)
   const [viewing, setViewing] = useState(null)
   const [editing, setEditing] = useState(null)
   const [showNew, setShowNew] = useState(false)
   const [form, setForm] = useState(BLANK)
+  // Pay step — setup (new branch) or renewal (existing branch)
+  const [payStep, setPayStep] = useState(null)
+  const [payMonths, setPayMonths] = useState(1)
+  const [payMethod, setPayMethod] = useState('paynow')
+  const [paying, setPaying] = useState(false)
   // Staff-access management for the open branch (Vendor only).
   const [staff, setStaff] = useState([])
   const [grants, setGrants] = useState([])
@@ -271,8 +309,21 @@ export default function Branches() {
     })
   }
 
+  const loadRequests = async () => {
+    if (!tenant?.id) return
+    const { data } = await supabase
+      .from('branch_requests')
+      .select('*')
+      .eq('tenant_id', tenant.id)
+      .eq('status', 'pending')
+      .order('created_at', { ascending: false })
+    setRequests(data || [])
+  }
+
   useEffect(() => {
     loadBranches()
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- async load; setState runs after the await
+    loadRequests()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- loadBranches is re-created every render; tenant?.id is the real trigger
   }, [tenant?.id])
 
@@ -356,16 +407,101 @@ export default function Branches() {
         const updated = await updateBranch(editing.id, { name: form.name, address: form.address, phone: form.phone, isActive: form.status === 'active' })
         setBranches(prev => prev.map(b => b.id === editing.id ? { ...b, ...updated, isMain: updated.is_main, status: updated.is_active ? 'active' : 'inactive' } : b))
         toast.success('Branch updated'); setEditing(null)
-      } else {
+      } else if (branches.length === 0) {
+        // First branch is always free — paid branches never reach
+        // insertBranch (the DB trigger enforces this server-side too).
         const created = await insertBranch(tenant.id, { name: form.name, address: form.address, phone: form.phone })
         setBranches(prev => [...prev, { ...created, isMain: false, status: 'active', location: created.address || '', manager: '', staff: 0, revenue: 0, expenses: 0, orders: 0, topProducts: [], inventory: [] }])
         toast.success('Branch added'); setShowNew(false)
+      } else {
+        // Additional branch → collect payment first; the branch is
+        // created server-side once payment is confirmed.
+        setPayStep({ kind: 'setup', name: form.name, address: form.address, phone: form.phone })
+        setPayMonths(1)
+        setPayMethod('paynow')
+        setShowNew(false)
       }
       setForm(BLANK)
     } catch (err) {
       toast.error(err.message || 'Failed to save branch')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const payAmount = payStep?.kind === 'renewal'
+    ? pricing.monthly * payMonths
+    : pricing.setup + pricing.monthly * payMonths
+
+  const invokeCheckout = async (req) => {
+    const { data: { session } } = await supabase.auth.getSession()
+    const { data, error } = await supabase.functions.invoke('signup-checkout', {
+      body: {
+        type: req.kind === 'setup' ? 'branch' : 'branch_renewal',
+        branch_request_id: req.id,
+        provider: req.method === 'cash' ? 'paynow' : req.method,
+        return_url: `${window.location.origin}/app/branches`,
+      },
+      headers: { Authorization: `Bearer ${session?.access_token}` },
+    })
+    if (error) {
+      let msg = error.message
+      try {
+        const ctx = await error.context?.json()
+        if (ctx?.error) msg = ctx.error
+      } catch { /* keep default */ }
+      throw new Error(msg)
+    }
+    if (data?.error) throw new Error(data.error)
+    if (!data?.url) throw new Error('No checkout URL returned')
+    window.location.assign(data.url)
+  }
+
+  const submitPayment = async () => {
+    if (!payStep) return
+    setPaying(true)
+    try {
+      const isSetup = payStep.kind === 'setup'
+      const base = {
+        tenant_id: tenant.id,
+        kind: payStep.kind,
+        months: payMonths,
+        amount: payAmount,
+        method: payMethod,
+      }
+      const payload = isSetup
+        ? { ...base, name: payStep.name, address: payStep.address, phone: payStep.phone }
+        : { ...base, branch_id: payStep.branch.id, name: payStep.branch.name }
+
+      const { data: reqRow, error: reqErr } = await supabase
+        .from('branch_requests')
+        .insert(payload)
+        .select('id, kind, method')
+        .single()
+      if (reqErr) throw reqErr
+
+      if (payMethod === 'cash') {
+        toast.success(isSetup
+          ? 'Branch request sent! Our team will confirm your payment and create the branch.'
+          : 'Renewal request sent! Our team will confirm your payment.')
+        setPayStep(null)
+        loadRequests()
+        return
+      }
+      await invokeCheckout(reqRow)
+    } catch (err) {
+      toast.error(err.message || 'Could not submit payment')
+    } finally {
+      setPaying(false)
+    }
+  }
+
+  const resumeCheckout = async (req) => {
+    setPaying(true)
+    try { await invokeCheckout(req) } catch (err) {
+      toast.error(err.message || 'Could not resume checkout')
+    } finally {
+      setPaying(false)
     }
   }
 
@@ -409,6 +545,32 @@ export default function Branches() {
           </button>
         )}
       </div>
+
+      {/* Pending branch payments / requests */}
+      {requests.length > 0 && (
+        <div className="mb-6 space-y-2">
+          {requests.map((r) => (
+            <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-800 dark:bg-amber-950/30">
+              <div className="flex items-center gap-2 text-sm text-amber-800 dark:text-amber-200">
+                <CircleDollarSign className="h-4 w-4" />
+                <span>
+                  {r.kind === 'renewal' ? 'Hosting renewal' : 'New branch'} <b>{r.name || ''}</b> — {formatCurrency(r.amount)}
+                  {r.method === 'cash' ? ' · awaiting confirmation' : ' · awaiting payment'}
+                </span>
+              </div>
+              {r.method !== 'cash' && (
+                <button
+                  onClick={() => resumeCheckout(r)}
+                  disabled={paying}
+                  className="flex items-center gap-1.5 rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-50"
+                >
+                  <CreditCard className="h-3.5 w-3.5" /> Pay now
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Summary row */}
       {visibleBranches.length > 0 && (
@@ -466,6 +628,9 @@ export default function Branches() {
                           <MapPin className="h-3 w-3" />{branch.location}
                         </div>
                       )}
+                      <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${billingBadge(branch).cls}`}>
+                        {billingBadge(branch).text}
+                      </span>
                     </div>
                   </div>
                   <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${branch.status === 'active' ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400' : 'bg-slate-100 text-slate-500'}`}>
@@ -503,6 +668,15 @@ export default function Branches() {
                   </button>
                   {canManage && (
                     <>
+                      {(branch.billing_status === 'active' || branch.billing_status === 'lapsed') && (
+                        <button
+                          onClick={() => { setPayStep({ kind: 'renewal', branch }); setPayMonths(1); setPayMethod('paynow') }}
+                          className={`rounded-xl border p-2 ${branch.billing_status === 'lapsed' ? 'border-red-200 text-red-500 hover:bg-red-50 dark:border-red-800 dark:text-red-400' : 'border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800'}`}
+                          title="Renew hosting"
+                        >
+                          <RefreshCw className="h-4 w-4" />
+                        </button>
+                      )}
                       <button onClick={() => openEdit(branch)} className="rounded-xl border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800">
                         <Edit3 className="h-4 w-4" />
                       </button>
@@ -574,10 +748,89 @@ export default function Branches() {
             </button>
             <button type="submit"
               className="flex-1 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700">
-              {editing ? 'Save Changes' : 'Add Branch'}
+              {editing ? 'Save Changes' : branches.length === 0 ? 'Add Branch' : 'Continue to Payment'}
             </button>
           </div>
         </form>
+      </Modal>
+
+      {/* Branch payment — setup fee + first hosting months, or renewal */}
+      <Modal
+        isOpen={!!payStep}
+        onClose={() => setPayStep(null)}
+        title={payStep?.kind === 'renewal' ? `Renew Hosting — ${payStep?.branch?.name}` : 'Pay for New Branch'}
+      >
+        <div className="space-y-4">
+          {payStep?.kind === 'setup' && (
+            <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+              <p className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white"><Store className="h-4 w-4" /> {payStep.name}</p>
+              {payStep.address && <p className="mt-1 flex items-center gap-2 text-sm text-slate-500"><MapPin className="h-3.5 w-3.5" />{payStep.address}</p>}
+            </div>
+          )}
+
+          <div>
+            <p className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-300">Hosting period</p>
+            <div className="grid grid-cols-2 gap-2">
+              {HOSTING_MONTH_OPTIONS.map((o) => (
+                <button
+                  key={o.value}
+                  onClick={() => setPayMonths(o.value)}
+                  className={`rounded-xl border px-3 py-2 text-sm font-semibold ${payMonths === o.value ? 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300' : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-300">Payment method</p>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { value: 'paynow', label: 'Paynow' },
+                { value: 'stripe', label: 'Card' },
+                { value: 'cash', label: 'Cash' },
+              ].map((o) => (
+                <button
+                  key={o.value}
+                  onClick={() => setPayMethod(o.value)}
+                  className={`rounded-xl border px-3 py-2 text-sm font-semibold ${payMethod === o.value ? 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300' : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+            {payMethod === 'cash' && (
+              <p className="mt-2 text-xs text-slate-500">Our operations team confirms cash payments, then the branch goes live.</p>
+            )}
+          </div>
+
+          <div className="space-y-1 rounded-xl bg-slate-50 px-4 py-3 text-sm dark:bg-slate-800">
+            {payStep?.kind === 'setup' && (
+              <div className="flex justify-between text-slate-600 dark:text-slate-300">
+                <span>Once-off setup</span><span>{fmtUsd(pricing.setup)}</span>
+              </div>
+            )}
+            <div className="flex justify-between text-slate-600 dark:text-slate-300">
+              <span>Hosting — {payMonths} month{payMonths > 1 ? 's' : ''}</span>
+              <span>{fmtUsd(pricing.monthly * payMonths)}</span>
+            </div>
+            <div className="flex justify-between border-t border-slate-200 pt-1 font-bold text-slate-900 dark:border-slate-700 dark:text-white">
+              <span>Due now</span><span>{fmtUsd(payAmount)}</span>
+            </div>
+          </div>
+
+          <div className="flex gap-3 pt-2">
+            <button onClick={() => setPayStep(null)}
+              className="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-semibold dark:border-slate-700 dark:text-white">
+              Cancel
+            </button>
+            <button onClick={submitPayment} disabled={paying}
+              className="flex-1 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-50">
+              {paying ? 'Processing…' : payMethod === 'cash' ? 'Send Request' : `Pay ${fmtUsd(payAmount)}`}
+            </button>
+          </div>
+        </div>
       </Modal>
     </div>
   )

@@ -133,7 +133,7 @@ serve(async (req) => {
     // checkout is already 'paid', this delivery is a replay — stop here.
     const { data: existingCheckout } = await admin
       .from('signup_checkouts')
-      .select('status')
+      .select('status, branch_request_id')
       .eq('reference', reference)
       .maybeSingle()
     if (existingCheckout?.status === 'paid') {
@@ -185,6 +185,57 @@ serve(async (req) => {
       // Pro tenant whose hosting has lapsed (new-signup tenants only, see
       // 1786090000_hosting_fee.sql).
       await admin.from('tenants').update({ hosting_expires_at: renewal.toISOString() }).eq('id', tenantId)
+    } else if (kind === 'branch' || kind === 'branch_renewal') {
+      // Paid additional branch. The request row carries the branch
+      // details + months; amount/period are never trusted from metadata.
+      const reqId = session.metadata?.branch_request_id || existingCheckout?.branch_request_id
+      const { data: reqRow } = reqId
+        ? await admin.from('branch_requests').select('*').eq('id', reqId).maybeSingle()
+        : { data: null }
+      if (!reqRow || reqRow.tenant_id !== tenantId) {
+        return new Response('Branch request not found', { status: 400 })
+      }
+      const reqMonths = (reqRow.months as number) || 1
+
+      if (kind === 'branch') {
+        // Mark paid first — the billing trigger on branches requires a
+        // consumable paid request at INSERT time and links them itself.
+        const paidUntil = new Date(now)
+        paidUntil.setMonth(paidUntil.getMonth() + reqMonths)
+        await admin.from('branch_requests')
+          .update({ status: 'paid', paid_until: paidUntil.toISOString() })
+          .eq('id', reqRow.id)
+          .eq('status', 'pending')
+        const { error: insErr } = await admin.from('branches').insert({
+          tenant_id: tenantId,
+          name: reqRow.name,
+          address: reqRow.address,
+          phone: reqRow.phone,
+          is_main: false,
+          is_active: true,
+        })
+        if (insErr) return new Response(`Branch insert failed: ${insErr.message}`, { status: 500 })
+      } else {
+        // Renewal: extend coverage from the later of now / current expiry,
+        // and reactivate a lapsed (suspended) branch.
+        const { data: brRow } = await admin
+          .from('branches').select('billing_paid_until').eq('id', reqRow.branch_id).maybeSingle()
+        const base = brRow?.billing_paid_until && new Date(brRow.billing_paid_until) > now
+          ? new Date(brRow.billing_paid_until)
+          : now
+        const until = new Date(base)
+        until.setMonth(until.getMonth() + reqMonths)
+        await admin.from('branches').update({
+          billing_status: 'active',
+          is_active: true,
+          billing_paid_until: until.toISOString(),
+          updated_at: now.toISOString(),
+        }).eq('id', reqRow.branch_id).eq('tenant_id', tenantId)
+        await admin.from('branch_requests')
+          .update({ status: 'paid', paid_until: until.toISOString() })
+          .eq('id', reqRow.id)
+          .eq('status', 'pending')
+      }
     } else {
       // Activate the tenant on the paid plan (clears any trial lock).
       // Every plan now carries a separate hosting fee (BYOD included, not

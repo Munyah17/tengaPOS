@@ -64,6 +64,19 @@ export function useFiscalPricing() {
   return pricing
 }
 
+// Additional branches: once-off setup + per-branch monthly hosting.
+export const DEFAULT_BRANCH_PRICING = { setup: 50, monthly: 10 }
+
+/** Live per-branch billing pricing. */
+export function useBranchPricing() {
+  const [pricing, setPricing] = useState(DEFAULT_BRANCH_PRICING)
+  useEffect(() => {
+    getSetting('branch_pricing', DEFAULT_BRANCH_PRICING).then((v) =>
+      setPricing({ ...DEFAULT_BRANCH_PRICING, ...(v || {}) }))
+  }, [])
+  return pricing
+}
+
 /** Public site banner (landing page), toggled by Super Admin. */
 export function useSiteBanner() {
   const [banner, setBanner] = useState(null)

@@ -89,7 +89,7 @@ serve(async (req) => {
 
     const { data: checkout } = await admin
       .from('signup_checkouts')
-      .select('id, tenant_id, plan_type, amount, status')
+      .select('id, tenant_id, plan_type, amount, status, branch_request_id')
       .eq('reference', reference)
       .maybeSingle()
     if (!checkout) return new Response('Unknown reference', { status: 404 })
@@ -103,6 +103,8 @@ serve(async (req) => {
       const isAiInsights = String(checkout.plan_type).startsWith('ai_')
       const isWhatsappReceipts = String(checkout.plan_type).startsWith('wa_')
       const isHosting = String(checkout.plan_type).startsWith('hosting_')
+      const isBranch = checkout.plan_type === 'branch_setup'
+      const isBranchRenewal = checkout.plan_type === 'branch_renewal'
       const FISCAL_MONTHS: Record<string, number> = {
         fiscal_monthly: 1, fiscal_quarterly: 3, fiscal_halfyear: 6, fiscal_yearly: 12,
       }
@@ -171,6 +173,56 @@ serve(async (req) => {
         }).eq('id', checkout.tenant_id)
       } else if (isHosting) {
         await admin.from('tenants').update({ hosting_expires_at: renewal.toISOString() }).eq('id', checkout.tenant_id)
+      } else if (isBranch || isBranchRenewal) {
+        // Paid additional branch — same flow as stripe-webhook: the
+        // request row carries branch details + months, never metadata.
+        const { data: reqRow } = checkout.branch_request_id
+          ? await admin.from('branch_requests').select('*').eq('id', checkout.branch_request_id).maybeSingle()
+          : { data: null }
+        if (!reqRow || reqRow.tenant_id !== checkout.tenant_id) {
+          return new Response('Branch request not found', { status: 400 })
+        }
+        const reqMonths = (reqRow.months as number) || 1
+
+        if (isBranch) {
+          // Mark paid first — the billing trigger on branches requires a
+          // consumable paid request at INSERT time and links them itself.
+          const paidUntil = new Date(now)
+          paidUntil.setMonth(paidUntil.getMonth() + reqMonths)
+          await admin.from('branch_requests')
+            .update({ status: 'paid', paid_until: paidUntil.toISOString() })
+            .eq('id', reqRow.id)
+            .eq('status', 'pending')
+          const { error: insErr } = await admin.from('branches').insert({
+            tenant_id: checkout.tenant_id,
+            name: reqRow.name,
+            address: reqRow.address,
+            phone: reqRow.phone,
+            is_main: false,
+            is_active: true,
+          })
+          if (insErr) return new Response(`Branch insert failed: ${insErr.message}`, { status: 500 })
+        } else {
+          // Renewal: extend coverage from the later of now / current
+          // expiry, and reactivate a lapsed (suspended) branch.
+          const { data: brRow } = await admin
+            .from('branches').select('billing_paid_until').eq('id', reqRow.branch_id).maybeSingle()
+          const base = brRow?.billing_paid_until && new Date(brRow.billing_paid_until) > now
+            ? new Date(brRow.billing_paid_until)
+            : now
+          const until = new Date(base)
+          until.setMonth(until.getMonth() + reqMonths)
+          await admin.from('branches').update({
+            billing_status: 'active',
+            is_active: true,
+            billing_paid_until: until.toISOString(),
+            updated_at: now.toISOString(),
+          }).eq('id', reqRow.branch_id).eq('tenant_id', checkout.tenant_id)
+          await admin.from('branch_requests')
+            .update({ status: 'paid', paid_until: until.toISOString() })
+            .eq('id', reqRow.id)
+            .eq('status', 'pending')
+        }
       } else {
         // Every plan now carries a separate hosting fee (BYOD included, not
         // just Standard/Pro hardware) -- same "new signups only" gating as

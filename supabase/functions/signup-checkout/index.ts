@@ -47,6 +47,9 @@ const ACCOUNTING_ERP_PRICES: Record<string, number> = { monthly: 5, quarterly: 1
 const AI_INSIGHTS_PRICES: Record<string, number> = { monthly: 1, quarterly: 3, halfyear: 5, yearly: 9 }
 // Only monthly/yearly -- no quarterly/halfyear tier was asked for.
 const WHATSAPP_RECEIPTS_PRICES: Record<string, number> = { monthly: 5, yearly: 50 }
+// Additional branches: once-off setup + per-month hosting, billed per
+// branch. Live values come from platform_settings.branch_pricing.
+const FALLBACK_BRANCH_PRICES = { setup: 50, monthly: 10 }
 const PLAN_LABELS: Record<string, string> = {
   byod_monthly: 'tengaPOS BYOD Monthly (1 month)',
   byod_yearly: 'tengaPOS BYOD Yearly (12 months)',
@@ -83,7 +86,7 @@ serve(async (req) => {
     const { data: { user: caller }, error: authErr } = await admin.auth.getUser(jwt)
     if (authErr || !caller) return json({ error: 'Not authenticated' }, 401)
 
-    const { plan_type, provider, return_url, type, period, invoice_id, onboarding } = await req.json()
+    const { plan_type, provider, return_url, type, period, invoice_id, onboarding, branch_request_id } = await req.json()
     if (!['stripe', 'paynow', 'cash'].includes(provider)) return json({ error: 'provider must be stripe, paynow, or cash' }, 400)
 
     const isFiscal = type === 'fiscalisation'
@@ -92,6 +95,8 @@ serve(async (req) => {
     const isWhatsappReceipts = type === 'whatsapp_receipts'
     const isHosting = type === 'hosting'
     const isPlatformInvoice = type === 'platform_invoice'
+    const isBranch = type === 'branch'
+    const isBranchRenewal = type === 'branch_renewal'
 
     // Resolve the caller's tenant server-side — never trust a client tenant_id
     const { data: userRow } = await admin
@@ -105,6 +110,7 @@ serve(async (req) => {
     // Live pricing from platform_settings (Super Admin controlled)
     let plan: { amount: number; label: string; months: number } | null = null
     let platformInvoice: { id: string } | null = null
+    let branchRequest: { id: string; months: number } | null = null
     if (isPlatformInvoice) {
       // Cash claims never come through here — they go straight to
       // request_platform_invoice_cash_confirmation from the tenant's own
@@ -150,6 +156,23 @@ serve(async (req) => {
       const price = period === 'yearly' ? hostingTable.yearly : period === 'monthly' ? hostingTable.monthly : undefined
       if (!months || !price) return json({ error: 'Invalid hosting period' }, 400)
       plan = { amount: price, label: `tengaPOS Hosting — ${PERIOD_LABEL[period as string]}`, months }
+    } else if (isBranch || isBranchRenewal) {
+      // Amount is derived entirely server-side: the request row (which
+      // the client created but cannot modify) + platform_settings pricing.
+      if (!branch_request_id) return json({ error: 'Missing branch_request_id' }, 400)
+      const { data: br } = await admin.from('branch_requests').select('*').eq('id', branch_request_id).maybeSingle()
+      if (!br || br.tenant_id !== tenantId) return json({ error: 'Branch request not found' }, 404)
+      if (br.status !== 'pending') return json({ error: 'This request is no longer payable' }, 400)
+      if ((isBranch ? 'setup' : 'renewal') !== br.kind) return json({ error: 'Checkout type does not match this request' }, 400)
+      const { data: bp } = await admin.from('platform_settings').select('value').eq('key', 'branch_pricing').maybeSingle()
+      const pricing = { ...FALLBACK_BRANCH_PRICES, ...((bp?.value as { setup?: number; monthly?: number }) || {}) }
+      const months = (br.months as number) || 1
+      const amount = isBranch ? pricing.setup + pricing.monthly * months : pricing.monthly * months
+      const label = isBranch
+        ? `Additional branch — ${br.name || 'new branch'} (setup + ${months}mo hosting)`
+        : `Branch hosting renewal — ${months} month${months > 1 ? 's' : ''}`
+      plan = { amount, label, months }
+      branchRequest = { id: br.id as string, months }
     } else {
       const { data: pp } = await admin.from('platform_settings').select('value').eq('key', 'plan_pricing').maybeSingle()
       const table = { ...FALLBACK_PLAN_PRICES, ...((pp?.value as Record<string, { price: number; renewalMonths: number }>) || {}) }
@@ -174,9 +197,9 @@ serve(async (req) => {
       plan = { amount, label, months: p.renewalMonths }
     }
 
-    const checkoutKind = isPlatformInvoice ? 'platform_invoice' : isFiscal ? 'fiscalisation' : isAccountingErp ? 'accounting_erp' : isAiInsights ? 'ai_insights' : isWhatsappReceipts ? 'whatsapp_receipts' : isHosting ? 'hosting' : 'plan'
-    const planKey = isPlatformInvoice ? 'platform_invoice' : isFiscal ? `fiscal_${period}` : isAccountingErp ? `erp_${period}` : isAiInsights ? `ai_${period}` : isWhatsappReceipts ? `wa_${period}` : isHosting ? `hosting_${period}` : plan_type
-    const refPrefix = isPlatformInvoice ? 'PINV' : isFiscal ? 'FIS' : isAccountingErp ? 'ERP' : isAiInsights ? 'AI' : isWhatsappReceipts ? 'WA' : isHosting ? 'HOST' : 'SUB'
+    const checkoutKind = isPlatformInvoice ? 'platform_invoice' : isFiscal ? 'fiscalisation' : isAccountingErp ? 'accounting_erp' : isAiInsights ? 'ai_insights' : isWhatsappReceipts ? 'whatsapp_receipts' : isHosting ? 'hosting' : isBranch ? 'branch' : isBranchRenewal ? 'branch_renewal' : 'plan'
+    const planKey = isPlatformInvoice ? 'platform_invoice' : isFiscal ? `fiscal_${period}` : isAccountingErp ? `erp_${period}` : isAiInsights ? `ai_${period}` : isWhatsappReceipts ? `wa_${period}` : isHosting ? `hosting_${period}` : isBranch ? 'branch_setup' : isBranchRenewal ? 'branch_renewal' : plan_type
+    const refPrefix = isPlatformInvoice ? 'PINV' : isFiscal ? 'FIS' : isAccountingErp ? 'ERP' : isAiInsights ? 'AI' : isWhatsappReceipts ? 'WA' : isHosting ? 'HOST' : isBranch || isBranchRenewal ? 'BRN' : 'SUB'
     const reference = `${refPrefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`
     const amountStr = plan.amount.toFixed(2)
     const returnUrl = return_url || 'https://www.tengapos.co.zw/checkout'
@@ -228,6 +251,7 @@ serve(async (req) => {
         'metadata[months]': String(plan.months),
         'metadata[reference]': reference,
         ...(platformInvoice ? { 'metadata[platform_invoice_id]': platformInvoice.id } : {}),
+        ...(branchRequest ? { 'metadata[branch_request_id]': branchRequest.id } : {}),
       })
 
       const res = await fetch('https://api.stripe.com/v1/checkout/sessions', {
@@ -312,6 +336,7 @@ serve(async (req) => {
         currency: 'USD',
         status: 'redirected',
         poll_url: pollUrl,
+        ...(branchRequest ? { branch_request_id: branchRequest.id } : {}),
       })
     }
 

@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Building2, Users, LifeBuoy, BarChart3,
   Settings, LogOut, Shield, X, ChevronLeft, ChevronRight, Bell,
   DollarSign, Tag, Database, Activity, Mail, Lock, Eye, Megaphone, Phone, Rocket, Percent,
-  Calculator, Sparkles, KeyRound, MonitorDown,
+  Calculator, Sparkles, KeyRound, MonitorDown, Store,
 } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { useAuthStore } from '@/stores/authStore'
@@ -101,6 +101,7 @@ const NAV_BY_ROLE = {
     { icon: Phone, label: 'Marketing Database', path: '/admin/super/marketing', group: 'TENANTS' },
     { icon: Users, label: 'User Management', path: '/admin/super/users', group: 'TENANTS' },
     { icon: Eye, label: 'Fiscal Requests', path: '/admin/super/fiscal-requests', group: 'TENANTS' },
+    { icon: Store, label: 'Branch Requests', path: '/admin/super/branch-requests', group: 'TENANTS' },
     { icon: Calculator, label: 'Accounting & ERP Requests', path: '/admin/super/accounting-erp-requests', group: 'TENANTS' },
     { icon: Percent, label: 'VAT Requests', path: '/admin/super/vat-requests', group: 'TENANTS' },
     { icon: Sparkles, label: 'AI Insights Requests', path: '/admin/super/ai-insights-requests', group: 'TENANTS' },
@@ -142,6 +143,7 @@ const NAV_BY_ROLE = {
     { icon: Phone, label: 'Marketing Database', path: '/admin/marketing', group: 'OPERATIONS' },
     { icon: Users, label: 'User Management', path: '/admin/users', group: 'OPERATIONS' },
     { icon: Eye, label: 'Fiscal Requests', path: '/admin/fiscal-requests', group: 'OPERATIONS' },
+    { icon: Store, label: 'Branch Requests', path: '/admin/branch-requests', group: 'OPERATIONS' },
     { icon: Calculator, label: 'Accounting & ERP Requests', path: '/admin/accounting-erp-requests', group: 'OPERATIONS' },
     { icon: Percent, label: 'VAT Requests', path: '/admin/vat-requests', group: 'OPERATIONS' },
     { icon: Sparkles, label: 'AI Insights Requests', path: '/admin/ai-insights-requests', group: 'OPERATIONS' },

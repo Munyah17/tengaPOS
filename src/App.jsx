@@ -83,6 +83,7 @@ const SuperAdminBroadcasts = lazy(() => import('@/pages/admin/SuperAdminBroadcas
 const SuperAdminVersions = lazy(() => import('@/pages/admin/SuperAdminVersions'))
 const AdminUsers = lazy(() => import('@/pages/admin/AdminUsers'))
 const AdminFiscalRequests = lazy(() => import('@/pages/admin/AdminFiscalRequests'))
+const AdminBranchRequests = lazy(() => import('@/pages/admin/AdminBranchRequests'))
 const AdminAccountingErpRequests = lazy(() => import('@/pages/admin/AdminAccountingErpRequests'))
 const AdminVatRequests = lazy(() => import('@/pages/admin/AdminVatRequests'))
 const AdminAiInsightsRequests = lazy(() => import('@/pages/admin/AdminAiInsightsRequests'))
@@ -302,6 +303,7 @@ export default function App() {
             <Route path="marketing" element={<AdminMarketing />} />
             <Route path="users" element={<AdminUsers />} />
             <Route path="fiscal-requests" element={<AdminFiscalRequests />} />
+            <Route path="branch-requests" element={<AdminBranchRequests />} />
             <Route path="accounting-erp-requests" element={<AdminAccountingErpRequests />} />
             <Route path="vat-requests" element={<AdminVatRequests />} />
             <Route path="ai-insights-requests" element={<AdminAiInsightsRequests />} />
@@ -338,6 +340,7 @@ export default function App() {
             <Route path="marketing" element={<AdminMarketing />} />
             <Route path="users" element={<AdminUsers />} />
             <Route path="fiscal-requests" element={<AdminFiscalRequests />} />
+            <Route path="branch-requests" element={<AdminBranchRequests />} />
             <Route path="accounting-erp-requests" element={<AdminAccountingErpRequests />} />
             <Route path="vat-requests" element={<AdminVatRequests />} />
             <Route path="ai-insights-requests" element={<AdminAiInsightsRequests />} />
