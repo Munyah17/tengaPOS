@@ -87,7 +87,7 @@ export async function generateDocumentPDF(doc, store, currency = 'USD', brandCol
       const w = props.width * scale, h = props.height * scale
       pdf.addImage(logoDataUrl, imageFormat(logoDataUrl), MARGIN, MARGIN, w, h)
       logoBottom = MARGIN + h
-    } catch { /* unsupported format — skip, text still prints */ }
+    } catch { /* unsupported format, skip, text still prints */ }
   }
 
   pdf.setFontSize(18)
@@ -128,7 +128,7 @@ export async function generateDocumentPDF(doc, store, currency = 'USD', brandCol
   // ── Bill To — a light card, not just bare text, so it reads as a
   // distinct block rather than blending into whatever's above/below it. ──
   pdf.setTextColor(0, 0, 0)
-  const billToLines = [doc.customer_name || '—', doc.customer_email, doc.customer_phone, doc.customer_address].filter(Boolean)
+  const billToLines = [doc.customer_name || '-', doc.customer_email, doc.customer_phone, doc.customer_address].filter(Boolean)
   const cardH = 8 + billToLines.length * 5
   pdf.setFillColor(...tint(r, g, b, 0.94))
   pdf.roundedRect(MARGIN, y, 90, cardH, 2, 2, 'F')
@@ -155,7 +155,7 @@ export async function generateDocumentPDF(doc, store, currency = 'USD', brandCol
     head: [['Description', 'Qty', 'Unit Price', 'Discount', 'Total']],
     body: items.map((i) => {
       const lineTotal = i.qty * i.unit_price * (1 - (i.discount_pct || 0) / 100)
-      return [i.description, i.qty, fmt(i.unit_price), i.discount_pct ? `${i.discount_pct}%` : '—', fmt(lineTotal)]
+      return [i.description, i.qty, fmt(i.unit_price), i.discount_pct ? `${i.discount_pct}%` : '-', fmt(lineTotal)]
     }),
     styles: { fontSize: 9, cellPadding: { top: 3, bottom: 3, left: 3, right: 3 } },
     headStyles: { fillColor: [r, g, b], textColor: [255, 255, 255], fontStyle: 'bold' },

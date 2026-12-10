@@ -125,7 +125,7 @@ export default function StockTake() {
         setSearch('')
         setSelectedProductId('')
         setCountValue('')
-        toast('Offline — count saved, will sync automatically', { icon: '📴' })
+        toast('Offline, count saved, will sync automatically', { icon: '📴' })
       } else {
         toast.error(err.message || 'Failed to record count')
       }
@@ -137,7 +137,7 @@ export default function StockTake() {
     setFinalizing(true)
     try {
       const result = await finalizeStockTake(activeTake.id)
-      toast.success(`Stock take finalized — ${result.products_counted} product(s) adjusted`)
+      toast.success(`Stock take finalized ${result.products_counted} product(s) adjusted`)
       setShowFinalizeConfirm(false)
       setActiveTake(null)
       queryClient.invalidateQueries({ queryKey: ['products', tenant.id] })
@@ -156,7 +156,7 @@ export default function StockTake() {
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Stock Take</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Physical count vs system count — catches shrinkage before it becomes a habit.
+            Physical count vs system count, catches shrinkage before it becomes a habit.
           </p>
         </div>
         {canManage && !activeTake && (
@@ -170,7 +170,7 @@ export default function StockTake() {
         <div className="space-y-4">
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/20">
             <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
-              Stock take in progress — {counts.length} product{counts.length === 1 ? '' : 's'} counted so far.
+              Stock take in progress, {counts.length} product{counts.length === 1 ? '' : 's'} counted so far.
             </p>
           </div>
 
@@ -242,7 +242,7 @@ export default function StockTake() {
                       const variance = Number(c.counted_qty) - Number(c.system_qty)
                       return (
                         <tr key={c.id} className="border-b border-slate-100 dark:border-slate-800">
-                          <td className="px-4 py-2 text-sm text-slate-900 dark:text-white">{c.products?.name || '—'}</td>
+                          <td className="px-4 py-2 text-sm text-slate-900 dark:text-white">{c.products?.name || '-'}</td>
                           <td className="px-4 py-2 text-sm text-slate-500">{c.system_qty}</td>
                           <td className="px-4 py-2 text-sm text-slate-500">{c.counted_qty}</td>
                           <td className={`px-4 py-2 text-sm font-semibold ${variance === 0 ? 'text-slate-400' : variance > 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500'}`}>
@@ -290,10 +290,10 @@ export default function StockTake() {
                 {stockTakes.filter((t) => t.status === 'completed').map((t) => (
                   <tr key={t.id} className="border-b border-slate-100 dark:border-slate-800">
                     <td className="px-4 py-2 text-sm text-slate-900 dark:text-white">{formatDateTime(t.started_at)}</td>
-                    <td className="px-4 py-2 text-sm text-slate-500">{t.branches?.name || '—'}</td>
-                    <td className="px-4 py-2 text-sm text-slate-500">{t.starter?.name || '—'}</td>
-                    <td className="px-4 py-2 text-sm text-slate-500">{t.completer?.name || '—'}</td>
-                    <td className="px-4 py-2 text-sm text-slate-500">{t.note || '—'}</td>
+                    <td className="px-4 py-2 text-sm text-slate-500">{t.branches?.name || '-'}</td>
+                    <td className="px-4 py-2 text-sm text-slate-500">{t.starter?.name || '-'}</td>
+                    <td className="px-4 py-2 text-sm text-slate-500">{t.completer?.name || '-'}</td>
+                    <td className="px-4 py-2 text-sm text-slate-500">{t.note || '-'}</td>
                   </tr>
                 ))}
               </tbody>

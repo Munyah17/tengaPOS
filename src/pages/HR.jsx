@@ -71,7 +71,7 @@ function PayRateRow({ member, onSaved }) {
           </div>
         </div>
       </td>
-      <td className="px-4 py-3 text-sm text-slate-500">{member.branches?.name || '—'}</td>
+      <td className="px-4 py-3 text-sm text-slate-500">{member.branches?.name || '-'}</td>
       <td className="px-4 py-3">
         {editing ? (
           <select value={form.employment_type} onChange={e => setForm(f => ({ ...f, employment_type: e.target.value }))} className={sel}>
@@ -298,7 +298,7 @@ export default function HR() {
         <p className="text-sm text-slate-500">Manage staff pay rates and process payroll runs</p>
       </div>
 
-      {/* Tabs — scrolls horizontally instead of clipping past the edge on
+      {/* Tabs, scrolls horizontally instead of clipping past the edge on
           narrow screens (the page hides overflow-x globally, so without
           this the History tab could be unreachable on mobile) */}
       <div className="mb-6 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-800 dark:bg-slate-900">
@@ -335,7 +335,7 @@ export default function HR() {
                 {staffLoading ? (
                   <tr><td colSpan={6} className="py-16 text-center text-sm text-slate-400">Loading…</td></tr>
                 ) : staff.length === 0 ? (
-                  <tr><td colSpan={6} className="py-16 text-center text-sm text-slate-400">No staff found — add staff in Staff Management first.</td></tr>
+                  <tr><td colSpan={6} className="py-16 text-center text-sm text-slate-400">No staff found, add staff in Staff Management first.</td></tr>
                 ) : staff.map(m => (
                   <PayRateRow key={m.id} member={m}
                     onSaved={(id, form) => setStaff(s => s.map(x => x.id === id ? { ...x, ...form } : x))} />
@@ -397,7 +397,7 @@ export default function HR() {
                 </thead>
                 <tbody>
                   {entries.length === 0 ? (
-                    <tr><td colSpan={8} className="py-16 text-center text-sm text-slate-400">No active staff — set pay rates in the Pay Rates tab first.</td></tr>
+                    <tr><td colSpan={8} className="py-16 text-center text-sm text-slate-400">No active staff, set pay rates in the Pay Rates tab first.</td></tr>
                   ) : entries.map((e, i) => (
                     <tr key={e.user_id || i} className="border-b border-slate-100 dark:border-slate-800">
                       <td className="px-3 py-2 text-sm font-medium text-slate-900 dark:text-white">{e.employee_name}</td>
@@ -408,7 +408,7 @@ export default function HR() {
                       <td className="px-3 py-2"><input type="number" value={e.other_deductions} step="0.01" min="0" className={cell} onChange={ev => updateEntry(i, 'other_deductions', stripLeadingZero(ev.target.value))} /></td>
                       <td className="px-3 py-2 text-right text-sm font-bold text-green-700 dark:text-green-400">{formatCurrency(parseFloat(e.net_pay) || 0)}</td>
                       <td className="px-3 py-2">
-                        <input type="text" value={e.notes} placeholder="—"
+                        <input type="text" value={e.notes} placeholder="-"
                           className="w-full rounded border border-slate-200 bg-transparent px-2 py-1 text-sm text-slate-500 focus:border-brand-500 focus:outline-none dark:border-slate-700"
                           onChange={ev => updateEntry(i, 'notes', ev.target.value)} />
                       </td>
@@ -418,7 +418,7 @@ export default function HR() {
                 {entries.length > 0 && (
                   <tfoot>
                     <tr className="border-t-2 border-slate-200 bg-slate-50 font-semibold dark:border-slate-700 dark:bg-slate-900/60">
-                      <td colSpan={2} className="px-3 py-3 text-sm text-slate-700 dark:text-slate-300">Totals — {entries.length} employees</td>
+                      <td colSpan={2} className="px-3 py-3 text-sm text-slate-700 dark:text-slate-300">Totals, {entries.length} employees</td>
                       <td className="px-3 py-3 text-right text-sm text-slate-900 dark:text-white">{formatCurrency(totalGross)}</td>
                       <td colSpan={3} className="px-3 py-3 text-right text-xs text-slate-500">Deductions: {formatCurrency(totalDed)}</td>
                       <td className="px-3 py-3 text-right text-sm text-green-700 dark:text-green-400">{formatCurrency(totalNet)}</td>

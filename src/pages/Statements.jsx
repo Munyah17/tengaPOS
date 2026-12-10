@@ -89,14 +89,14 @@ export default function Statements() {
           <p className="text-sm text-slate-500">Every invoice, payment, and running balance for one customer</p>
         </div>
         {statement && rows.length > 0 && (
-          <ExportMenu data={exportRows} columns={exportColumns} title={`Statement — ${selectedCustomer?.name || ''}`} filename="tengapos_statement" />
+          <ExportMenu data={exportRows} columns={exportColumns} title={`Statement ${selectedCustomer?.name || ''}`} filename="tengapos_statement" />
         )}
       </div>
 
       {unlinkedCount > 0 && (
         <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800/50 dark:bg-amber-900/20 dark:text-amber-300">
           <AlertTriangle className="h-4 w-4 flex-shrink-0" />
-          {unlinkedCount} invoice{unlinkedCount !== 1 ? 's' : ''} {unlinkedCount !== 1 ? "aren't" : "isn't"} linked to a customer record yet, so they won't appear on any statement — edit and re-save them to link.
+          {unlinkedCount} invoice{unlinkedCount !== 1 ? 's' : ''} {unlinkedCount !== 1 ? "aren't" : "isn't"} linked to a customer record yet, so they won't appear on any statement, edit and re-save them to link.
         </div>
       )}
 

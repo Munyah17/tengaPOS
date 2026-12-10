@@ -112,7 +112,7 @@ export default function VehicleRegistry() {
       {filteredCustomers.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 py-20 dark:border-slate-700">
           <Car className="mb-3 h-10 w-10 text-slate-300 dark:text-slate-700" />
-          <p className="text-sm font-medium text-slate-500">No customers yet — add one above, or from a Job Card</p>
+          <p className="text-sm font-medium text-slate-500">No customers yet, add one above, or from a Job Card</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -208,7 +208,7 @@ export default function VehicleRegistry() {
                 <label className="mb-1 block text-xs font-semibold text-slate-500">Phone</label>
                 <input value={newCustomer.phone} onChange={(e) => setNewCustomer((f) => ({ ...f, phone: e.target.value }))} placeholder="+263…" className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
               </div>
-              <p className="pt-1 text-xs font-bold uppercase tracking-widest text-slate-400">Vehicle (optional — can add later)</p>
+              <p className="pt-1 text-xs font-bold uppercase tracking-widest text-slate-400">Vehicle (optional, can add later)</p>
               <div className="grid grid-cols-2 gap-2">
                 <input value={newCustomer.make} onChange={(e) => setNewCustomer((f) => ({ ...f, make: e.target.value }))} placeholder="Make (e.g. Toyota)" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
                 <input value={newCustomer.model} onChange={(e) => setNewCustomer((f) => ({ ...f, model: e.target.value }))} placeholder="Model (e.g. Hilux)" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white" />

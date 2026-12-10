@@ -96,7 +96,7 @@ export default function Fiscalisation() {
         toast(`Fiscal day closed locally (ZIMRA unreachable: ${data.warning})`, { duration: 6000 })
         fiscal.setFiscalDayStatus('closed')
       } else {
-        toast.success(`Fiscal day #${data.fiscalDayNo} closed — ${data.receiptCount} receipts, total ${data.totalSales?.toFixed(2)}`)
+        toast.success(`Fiscal day #${data.fiscalDayNo} closed ${data.receiptCount} receipts, total ${data.totalSales?.toFixed(2)}`)
         fiscal.setFiscalDayStatus('closed')
       }
     } catch (err) {
@@ -145,7 +145,7 @@ export default function Fiscalisation() {
   const handleEnable = async () => {
     const next = !fiscal.isEnabled
     if (next && !fiscalUnlocked) {
-      toast.error('ZIMRA Fiscalisation is a paid add-on — request it in Settings first')
+      toast.error('ZIMRA Fiscalisation is a paid add-on, request it in Settings first')
       return
     }
     fiscal.setEnabled(next)
@@ -160,9 +160,9 @@ export default function Fiscalisation() {
   const handleRegisterDevice = async () => {
     if (!tenant?.id) { toast.error('Not authenticated'); return }
     if (!fiscalForm.deviceID) { toast.error('Enter the Device ID from the ZIMRA device order'); return }
-    if (!fiscalForm.deviceSerialNo) { toast.error('Enter the device serial number — it is required for the CSR'); return }
+    if (!fiscalForm.deviceSerialNo) { toast.error('Enter the device serial number, it is required for the CSR'); return }
     if (!fiscalForm.activationKey) { toast.error('Enter activation key from ZIMRA'); return }
-    if (!isSupabaseConfigured) { toast.error('Service not available — contact support'); return }
+    if (!isSupabaseConfigured) { toast.error('Service not available, contact support'); return }
 
     setRegisterLoading(true)
     try {
@@ -205,17 +205,17 @@ export default function Fiscalisation() {
       return
     }
     if (!isSupabaseConfigured) {
-      toast.error('Service not available — contact support')
+      toast.error('Service not available, contact support')
       return
     }
     setPingLoading(true)
     try {
       await pingDevice({ tenantId: tenant.id, deviceID: fiscalForm.deviceID })
-      toast.success('ZIMRA FDMS is reachable — device connected!')
+      toast.success('ZIMRA FDMS is reachable, device connected!')
     } catch (err) {
       const msg = err?.message || ''
       toast.error(msg.includes('FunctionNotFound') || msg.includes('404')
-        ? 'ZIMRA service unavailable — contact support. Check: 1) Edge functions deployed 2) ZIMRA_BASE_URL set 3) Device exists'
+        ? 'ZIMRA service unavailable, contact support. Check: 1) Edge functions deployed 2) ZIMRA_BASE_URL set 3) Device exists'
         : `Connection failed: ${msg || 'Unknown error'}`
       )
     } finally {
@@ -277,7 +277,7 @@ export default function Fiscalisation() {
           <div className="flex items-center gap-3">
             <div className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-semibold ${fiscal.fiscalDayStatus === 'open' ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'}`}>
               {fiscal.fiscalDayStatus === 'open' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              {fiscal.fiscalDayStatus === 'open' ? `Day #${fiscal.fiscalDayNo || '—'} Open` : 'Day Closed'}
+              {fiscal.fiscalDayStatus === 'open' ? `Day #${fiscal.fiscalDayNo || '-'} Open` : 'Day Closed'}
             </div>
             {fiscal.fiscalDayStatus !== 'open' ? (
               <button
@@ -404,7 +404,7 @@ export default function Fiscalisation() {
                   onChange={updateForm('branchName')}
                   disabled={locked}
                   className={inputClass}
-                  placeholder="My Store — Main Branch"
+                  placeholder="My Store, Main Branch"
                 />
               </div>
               <div className="sm:col-span-2">

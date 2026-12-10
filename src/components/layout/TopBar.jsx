@@ -106,7 +106,7 @@ export default function TopBar({ onMenuClick }) {
   return (
     <>
     <header className="relative flex h-14 flex-shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 dark:border-slate-800 dark:bg-slate-950">
-      {/* Hamburger — mobile only */}
+      {/* Hamburger, mobile only */}
       <button
         onClick={onMenuClick}
         className="mr-3 rounded-xl p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 lg:hidden"
@@ -115,11 +115,11 @@ export default function TopBar({ onMenuClick }) {
         <Menu className="h-5 w-5" />
       </button>
 
-      {/* Spacer keeps right-side items right-aligned — the header has no search box.
+      {/* Spacer keeps right-side items right-aligned, the header has no search box.
           Product search lives on the POS and Inventory pages where it's actually needed. */}
       <div className="flex-1" />
 
-      {/* Branch switcher — Vendor can move between every branch; other
+      {/* Branch switcher, Vendor can move between every branch; other
           roles only ever see the branches they were assigned (home +
           grants), enforced again server-side by process_checkout/RLS. */}
       {allowedBranches.length > 1 && (
@@ -138,12 +138,12 @@ export default function TopBar({ onMenuClick }) {
         </select>
       )}
 
-      {/* Right — its own scroll container so on a narrow/mid-size tablet
+      {/* Right, its own scroll container so on a narrow/mid-size tablet
           (enough width to clear the `lg:hidden` hamburger breakpoint, not
           enough for every badge below to fit) items are swipeable rather
           than silently clipped off-screen and unreachable (body has
           overflow-x:hidden globally, so unconstrained overflow here would
-          otherwise just disappear — including the avatar/sign-out menu).
+          otherwise just disappear, including the avatar/sign-out menu).
           These badges used to switch on at `md:` (768px) -- squarely
           inside a 6-8" tablet's own portrait width, so a device that
           class of screen was always the one stacking every badge at once
@@ -172,12 +172,12 @@ export default function TopBar({ onMenuClick }) {
           <span className="hidden sm:inline">{isOnline ? 'Online' : 'Offline'}</span>
         </div>
 
-        {/* Pending offline sync count — reassurance that queued work hasn't been lost.
+        {/* Pending offline sync count, reassurance that queued work hasn't been lost.
             Clickable: opens the same manager as the failed-items badge below. */}
         {pendingSync > 0 && (
           <button
             onClick={() => setShowSyncManager(true)}
-            title={`${pendingSync} item${pendingSync !== 1 ? 's' : ''} saved offline, waiting to sync — click to view`}
+            title={`${pendingSync} item${pendingSync !== 1 ? 's' : ''} saved offline, waiting to sync, click to view`}
             className="flex flex-shrink-0 items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-700 hover:bg-amber-100 dark:bg-amber-950 dark:text-amber-400 dark:hover:bg-amber-900"
           >
             <CloudUpload className="h-3.5 w-3.5" />
@@ -185,13 +185,13 @@ export default function TopBar({ onMenuClick }) {
           </button>
         )}
 
-        {/* Permanently-failed offline items — retrying can't fix these on its
+        {/* Permanently-failed offline items, retrying can't fix these on its
             own (e.g. no longer enough stock), so they need a person to look
             at them here rather than being silently stuck forever. */}
         {failedSync > 0 && (
           <button
             onClick={() => setShowSyncManager(true)}
-            title={`${failedSync} item${failedSync !== 1 ? 's' : ''} couldn't sync — click to review`}
+            title={`${failedSync} item${failedSync !== 1 ? 's' : ''} couldn't sync, click to review`}
             className="flex flex-shrink-0 items-center gap-1.5 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 dark:bg-red-950 dark:text-red-400 dark:hover:bg-red-900"
           >
             <AlertTriangle className="h-3.5 w-3.5" />
@@ -201,7 +201,7 @@ export default function TopBar({ onMenuClick }) {
 
         <div className="flex-shrink-0"><RefreshOnlineButton /></div>
 
-        {/* POS mode toggle — hidden below lg (also reachable via the avatar
+        {/* POS mode toggle, hidden below lg (also reachable via the avatar
             dropdown's own mode switcher, which is now the tablet/mobile
             way to switch), and only shown at all when Super Admin has
             enabled more than one mode for this tenant */}
@@ -313,7 +313,7 @@ export default function TopBar({ onMenuClick }) {
                 <p className={`text-xs font-medium ${colors.text}`}>{roleLabel}</p>
               </div>
 
-              {/* Mode switcher — only shown when this tenant has more than
+              {/* Mode switcher, only shown when this tenant has more than
                   one mode enabled; primary way to switch on mobile */}
               {enabledModes.length > 1 && (
                 <div className="border-b border-slate-100 px-3 py-2.5 dark:border-slate-800">

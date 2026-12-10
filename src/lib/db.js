@@ -368,7 +368,7 @@ export async function saveCheckout({ tenantId, branchId, userId, cartItems, paym
     // The real error is still logged to the console for support to see.
     const safeToShow = CHECKOUT_SAFE_ERROR_PATTERNS.some((p) => p.test(error.message || ''))
     if (!safeToShow) console.error('process_checkout RPC error:', error)
-    throw new Error(safeToShow ? error.message : 'Checkout failed — please try again, or contact support if this keeps happening.')
+    throw new Error(safeToShow ? error.message : 'Checkout failed, please try again, or contact support if this keeps happening.')
   }
 
   return { order: { id: data.order_id }, receiptNo: data.receipt_no }
@@ -1520,9 +1520,9 @@ export async function fetchControlledSubstanceLedger(tenantId, { startDate, endD
   if (e1) throw e1; if (e2) throw e2; if (e3) throw e3
 
   const rows = [
-    ...(dispensed || []).map((r) => ({ id: `disp-${r.id}`, date: r.created_at, product: nameById[r.product_id], type: 'Dispensed', qty: -r.qty, schedule: r.controlled_schedule, by: r.users?.name || '—' })),
-    ...(received || []).map((r) => ({ id: `recv-${r.id}`, date: r.created_at, product: nameById[r.product_id], type: 'Received', qty: r.qty, schedule: null, by: r.users?.name || '—' })),
-    ...(adjusted || []).map((r) => ({ id: `adj-${r.id}`, date: r.created_at, product: nameById[r.product_id], type: 'Adjusted', qty: r.delta, schedule: null, by: r.users?.name || '—' })),
+    ...(dispensed || []).map((r) => ({ id: `disp-${r.id}`, date: r.created_at, product: nameById[r.product_id], type: 'Dispensed', qty: -r.qty, schedule: r.controlled_schedule, by: r.users?.name || '-' })),
+    ...(received || []).map((r) => ({ id: `recv-${r.id}`, date: r.created_at, product: nameById[r.product_id], type: 'Received', qty: r.qty, schedule: null, by: r.users?.name || '-' })),
+    ...(adjusted || []).map((r) => ({ id: `adj-${r.id}`, date: r.created_at, product: nameById[r.product_id], type: 'Adjusted', qty: r.delta, schedule: null, by: r.users?.name || '-' })),
   ]
   return rows.sort((a, b) => new Date(a.date) - new Date(b.date))
 }
@@ -1935,7 +1935,7 @@ export async function fetchTransactionsInRange(tenantId, startISO, endISO) {
     reference: t.reference,
     date: new Date(t.created_at).toLocaleDateString('en-GB'),
     time: new Date(t.created_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
-    branch: t.branches?.name || '—',
+    branch: t.branches?.name || '-',
     method: t.method,
     status: t.status,
     items: t.orders?.order_items?.reduce((s, i) => s + i.qty, 0) || 0,
@@ -2592,7 +2592,7 @@ export async function createInvoiceFromJobCard(tenantId, branchId, userId, jobCa
     vatAmount,
     vatEnabled,
     total: grossTotal,
-    notes: [`Job card ${jobCard.job_card_no}`, jobCard.diagnosis].filter(Boolean).join(' — ') || null,
+    notes: [`Job card ${jobCard.job_card_no}`, jobCard.diagnosis].filter(Boolean).join(', ') || null,
     convertedFromId: jobCard.quotation_id || null,
   })
   return doc

@@ -45,6 +45,30 @@ serve(async (req) => {
     }
 
     const event = JSON.parse(payload)
+
+    // A checkout session that expires = they clicked pay, never finished.
+    // Ops gets a heads-up with the owner's contact details (outbox drains
+    // through send-tenant-email).
+    if (event.type === 'checkout.session.expired') {
+      try {
+        const session = event.data.object
+        const tenantId = session.metadata?.tenant_id
+        if (tenantId) {
+          const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+          await admin.from('email_outbox').insert({
+            tenant_id: tenantId,
+            template: 'checkout_failed_admin',
+            extra: {
+              what: session.metadata?.kind || session.metadata?.plan_type || 'checkout',
+              amount: (session.amount_total ?? 0) / 100 || undefined,
+              reason: 'Stripe checkout session expired',
+            },
+          })
+        }
+      } catch { /* non-fatal */ }
+      return new Response(JSON.stringify({ received: true }), { status: 200 })
+    }
+
     if (event.type !== 'checkout.session.completed') {
       return new Response(JSON.stringify({ received: true }), { status: 200 })
     }

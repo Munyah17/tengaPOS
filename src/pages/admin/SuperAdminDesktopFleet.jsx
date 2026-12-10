@@ -51,7 +51,6 @@ const EVENT_STYLES = {
   license_issued: 'text-brand-600 bg-brand-50 dark:bg-brand-900/30',
   manual_report: 'text-purple-600 bg-purple-50 dark:bg-purple-900/30',
   client_beacon: 'text-red-600 bg-red-50 dark:bg-red-900/30',
-  client_beacon: 'text-red-600 bg-red-50 dark:bg-red-900/30',
   seat_override: 'text-brand-600 bg-brand-50 dark:bg-brand-900/30',
 }
 
@@ -64,11 +63,11 @@ const CASE_STYLES = {
 }
 
 function fmt(d) {
-  if (!d) return '—'
+  if (!d) return '-'
   return new Date(d).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })
 }
 function money(n) {
-  return n == null ? '—' : `$${Number(n).toLocaleString(undefined, { minimumFractionDigits: 2 })}`
+  return n == null ? '-' : `$${Number(n).toLocaleString(undefined, { minimumFractionDigits: 2 })}`
 }
 function flagBadges(flags) {
   if (!flags || Object.keys(flags).length === 0) return null
@@ -189,7 +188,7 @@ export default function SuperAdminDesktopFleet() {
   const markPaid = async (purchaseId) => {
     try {
       await adminMarkPurchasePaid(purchaseId)
-      toast.success('Marked paid — the linked code now activates')
+      toast.success('Marked paid, the linked code now activates')
       load()
     } catch (err) { toast.error(err.message) }
   }
@@ -413,8 +412,8 @@ export default function SuperAdminDesktopFleet() {
                       {flagBadges(d.flags)}
                     </div>
                     <div className="mt-0.5 flex flex-wrap gap-x-4 text-xs text-slate-500">
-                      <span className="font-semibold text-slate-600 dark:text-slate-400">{d.tenants?.name || '—'}</span>
-                      <span>{d.app_version ? `v${d.app_version}` : 'no version'} · {d.os || '—'}</span>
+                      <span className="font-semibold text-slate-600 dark:text-slate-400">{d.tenants?.name || '-'}</span>
+                      <span>{d.app_version ? `v${d.app_version}` : 'no version'} · {d.os || '-'}</span>
                       {d.last_ip && <span className="font-mono">{d.last_ip}</span>}
                       <span>check-in {fmt(d.last_checkin_at)}</span>
                       <span>lease → {fmt(d.lease_expires_at)}</span>
@@ -458,7 +457,7 @@ export default function SuperAdminDesktopFleet() {
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
               <div>
                 <h2 className="font-bold text-slate-900 dark:text-white">Distributors</h2>
-                <p className="text-xs text-slate-500">Dealers with volume licenses — custom seat price, device cap and licence period</p>
+                <p className="text-xs text-slate-500">Dealers with volume licenses, custom seat price, device cap and licence period</p>
               </div>
               <button onClick={() => { setDealerForm({ name: '', seat_price_usd: 150, contact_email: '', contact_phone: '', notes: '' }); setDealerModal('new') }}
                 className="flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white hover:bg-slate-800 dark:bg-brand-600 dark:hover:bg-brand-700">
@@ -466,7 +465,7 @@ export default function SuperAdminDesktopFleet() {
               </button>
             </div>
             {distributors.length === 0 ? (
-              <p className="px-5 py-10 text-center text-sm text-slate-500">No distributors yet — add a dealer to issue volume licenses</p>
+              <p className="px-5 py-10 text-center text-sm text-slate-500">No distributors yet, add a dealer to issue volume licenses</p>
             ) : (
               <ul className="divide-y divide-slate-100 dark:divide-slate-800">
                 {distributors.map((dist) => {
@@ -516,7 +515,7 @@ export default function SuperAdminDesktopFleet() {
                                   style={{ width: `${Math.min(100, (c.uses / c.max_uses) * 100)}%` }} />
                               </div>
                               <span className="w-14 shrink-0 font-semibold text-slate-600 dark:text-slate-300">{c.uses}/{c.max_uses}</span>
-                              <span className="shrink-0 text-slate-400">{c.tenants?.name} · until {c.valid_until ? new Date(c.valid_until).toLocaleDateString() : '—'}</span>
+                              <span className="shrink-0 text-slate-400">{c.tenants?.name} · until {c.valid_until ? new Date(c.valid_until).toLocaleDateString() : '-'}</span>
                             </div>
                           ))}
                         </div>
@@ -551,7 +550,7 @@ export default function SuperAdminDesktopFleet() {
           <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
             <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
               <h2 className="font-bold text-slate-900 dark:text-white">License Purchases</h2>
-              <p className="text-xs text-slate-500">Once-off $150 licenses — staff-issued and self-purchased in one feed</p>
+              <p className="text-xs text-slate-500">Once-off $150 licenses, staff-issued and self-purchased in one feed</p>
             </div>
             {licenses.purchases.length === 0 ? (
               <p className="px-5 py-10 text-center text-sm text-slate-500">No purchases yet</p>
@@ -562,7 +561,7 @@ export default function SuperAdminDesktopFleet() {
                     <KeyRound className="h-4 w-4 text-slate-400" />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-bold text-slate-900 dark:text-white">{p.tenants?.name || '—'}</span>
+                        <span className="font-bold text-slate-900 dark:text-white">{p.tenants?.name || '-'}</span>
                         <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${PURCHASE_STYLES[p.status]}`}>{p.status}</span>
                         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-500 dark:bg-slate-800">
                           {p.source === 'staff' ? 'staff-issued' : 'self-purchase'}
@@ -599,7 +598,7 @@ export default function SuperAdminDesktopFleet() {
                 {licenses.codes.map((c) => (
                   <li key={c.id} className="flex flex-wrap items-center gap-4 px-5 py-2.5 text-xs">
                     <span className="font-mono font-bold text-slate-800 dark:text-slate-200">TGA-••••-{c.code_hint}</span>
-                    <span className="font-semibold text-slate-600 dark:text-slate-400">{c.tenants?.name || '—'}</span>
+                    <span className="font-semibold text-slate-600 dark:text-slate-400">{c.tenants?.name || '-'}</span>
                     {c.desktop_distributors?.name && (
                       <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-bold text-brand-700 dark:bg-brand-900/30 dark:text-brand-300">
                         {c.desktop_distributors.name} · {c.uses}/{c.max_uses}
@@ -628,7 +627,7 @@ export default function SuperAdminDesktopFleet() {
             </select>
           </div>
           <div className="mb-0 border-b border-amber-200 bg-amber-50 px-5 py-2.5 text-xs font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
-            Detection only reaches installs that contact the API — a crack that never
+            Detection only reaches installs that contact the API, a crack that never
             phones home is invisible until reported manually.
           </div>
           {events.length === 0 ? (
@@ -642,7 +641,7 @@ export default function SuperAdminDesktopFleet() {
                   </span>
                   <div className="min-w-0 flex-1 text-xs text-slate-600 dark:text-slate-400">
                     <span className="font-semibold text-slate-800 dark:text-slate-200">
-                      {e.desktop_devices?.name || e.detail?.claimed_device_id || e.detail?.code_hint || '—'}
+                      {e.desktop_devices?.name || e.detail?.claimed_device_id || e.detail?.code_hint || '-'}
                     </span>
                     {e.tenants?.name && <span> · {e.tenants.name}</span>}
                     {e.ip && <span className="font-mono"> · {e.ip}</span>}
@@ -699,7 +698,7 @@ export default function SuperAdminDesktopFleet() {
                     <div className="mt-0.5 flex flex-wrap gap-x-4 text-xs text-slate-500">
                       {c.description && <span className="max-w-md truncate">{c.description}</span>}
                       <span>{c.seats} seat{c.seats !== 1 ? 's' : ''} · {c.months_observed ?? '?'} mo · {money(c.plan_rate)}/mo</span>
-                      {c.notice_sent_at && <span>Notice sent {fmt(c.notice_sent_at)} via {c.notice_channel || '—'}</span>}
+                      {c.notice_sent_at && <span>Notice sent {fmt(c.notice_sent_at)} via {c.notice_channel || '-'}</span>}
                     </div>
                   </div>
                   <div className="text-right">
@@ -783,7 +782,7 @@ export default function SuperAdminDesktopFleet() {
             <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-500">Installer (.exe)</label>
             <input type="file" accept=".exe" required onChange={(e) => setPublishFile(e.target.files?.[0] || null)}
               className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
-            {publishFile && <p className="mt-1 text-xs text-slate-500">{publishFile.name} · {(publishFile.size / 1048576).toFixed(1)} MB — uploads to the private desktop-releases bucket</p>}
+            {publishFile && <p className="mt-1 text-xs text-slate-500">{publishFile.name} · {(publishFile.size / 1048576).toFixed(1)} MB, uploads to the private desktop-releases bucket</p>}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -818,7 +817,7 @@ export default function SuperAdminDesktopFleet() {
       </Modal>
 
       {/* Dealer create/edit */}
-      <Modal isOpen={!!dealerModal} onClose={() => setDealerModal(null)} title={dealerModal === 'new' ? 'New Distributor' : `Dealer — ${dealerModal?.name}`}>
+      <Modal isOpen={!!dealerModal} onClose={() => setDealerModal(null)} title={dealerModal === 'new' ? 'New Distributor' : `Dealer ${dealerModal?.name}`}>
         <form onSubmit={saveDealer} className="space-y-4">
           <div>
             <label className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-300">Dealer name *</label>
@@ -853,7 +852,7 @@ export default function SuperAdminDesktopFleet() {
             <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
               <input type="checkbox" checked={dealerForm.is_active !== false}
                 onChange={(e) => setDealerForm({ ...dealerForm, is_active: e.target.checked })} />
-              Active — inactive dealers cannot receive new licenses
+              Active, inactive dealers cannot receive new licenses
             </label>
           )}
           <div className="flex gap-3">
@@ -866,10 +865,10 @@ export default function SuperAdminDesktopFleet() {
       </Modal>
 
       {/* Issue volume license */}
-      <Modal isOpen={!!volModal} onClose={() => setVolModal(null)} title={`Volume License — ${volModal?.name || ''}`}>
+      <Modal isOpen={!!volModal} onClose={() => setVolModal(null)} title={`Volume License ${volModal?.name || ''}`}>
         <form onSubmit={issueVolumeLicense} className="space-y-4">
           <p className="rounded-xl bg-brand-50 px-4 py-3 text-xs text-brand-800 dark:bg-brand-900/30 dark:text-brand-200">
-            One shared activation code for <strong>{volModal?.name}</strong> — every terminal that redeems it counts against the seat cap below. Dealer rate: ${Number(volModal?.seat_price_usd || 0).toFixed(0)}/seat.
+            One shared activation code for <strong>{volModal?.name}</strong>, every terminal that redeems it counts against the seat cap below. Dealer rate: ${Number(volModal?.seat_price_usd || 0).toFixed(0)}/seat.
           </p>
           <div>
             <label className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-300">Customer (tenant) *</label>
@@ -915,7 +914,7 @@ export default function SuperAdminDesktopFleet() {
               {[
                 ['Tenant', detail.device.tenants?.name],
                 ['Status', detail.device.status],
-                ['Version', detail.device.app_version ? `v${detail.device.app_version}` : '—'],
+                ['Version', detail.device.app_version ? `v${detail.device.app_version}` : '-'],
                 ['OS', detail.device.os],
                 ['Last IP', detail.device.last_ip],
                 ['Fingerprint', detail.device.public_key_fingerprint],
@@ -926,12 +925,12 @@ export default function SuperAdminDesktopFleet() {
               ].map(([k, v]) => (
                 <div key={k}>
                   <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{k}</dt>
-                  <dd className="font-mono text-xs text-slate-700 dark:text-slate-300">{v || '—'}</dd>
+                  <dd className="font-mono text-xs text-slate-700 dark:text-slate-300">{v || '-'}</dd>
                 </div>
               ))}
             </dl>
             {flagBadges(detail.device.flags)}
-            {/* Device seats — only the super admin can raise a license's
+            {/* Device seats, only the super admin can raise a license's
                 device cap (e.g. supermarkets with multiple tills). Every
                 extra device still binds + shows up in this fleet. */}
             <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
@@ -941,7 +940,7 @@ export default function SuperAdminDesktopFleet() {
                   <div className="text-xs text-slate-600 dark:text-slate-400">
                     {detail.device.tenants?.desktop_seat_override != null
                       ? `Custom cap: ${detail.device.tenants.desktop_seat_override} devices`
-                      : 'Default cap — plan seats + paid purchases'}
+                      : 'Default cap, plan seats + paid purchases'}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -1002,8 +1001,8 @@ export default function SuperAdminDesktopFleet() {
         {confirm && (
           <div className="space-y-4">
             <p className="text-sm text-slate-500">
-              {confirm.action === 'suspend' && 'Suspended devices verify fine at check-in but get no lease renewal — the terminal stops selling at its current grace boundary. Reversible.'}
-              {confirm.action === 'revoke' && 'The terminal is told to stop selling at its next check-in. A device that never reconnects keeps running until its lease expires — revocation can\u2019t reach a permanently offline machine.'}
+              {confirm.action === 'suspend' && 'Suspended devices verify fine at check-in but get no lease renewal, the terminal stops selling at its current grace boundary. Reversible.'}
+              {confirm.action === 'revoke' && 'The terminal is told to stop selling at its next check-in. A device that never reconnects keeps running until its lease expires, revocation can\u2019t reach a permanently offline machine.'}
               {confirm.action === 'delete' && 'Removes the terminal and its license record permanently. The device will be treated as revoked on any future contact.'}
             </p>
             <div className="flex gap-3">
@@ -1058,14 +1057,14 @@ export default function SuperAdminDesktopFleet() {
                 {copied ? <Check className="h-5 w-5 text-green-500" /> : <Copy className="h-5 w-5" />}
               </button>
             </div>
-            <p className="text-center text-xs text-slate-500">Valid until {fmt(newCode.expires_at)} — share over a secure channel.</p>
+            <p className="text-center text-xs text-slate-500">Valid until {fmt(newCode.expires_at)}, share over a secure channel.</p>
             <button onClick={() => setNewCode(null)} className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700">Done</button>
           </div>
         )}
       </Modal>
 
       {/* Infringement case editor */}
-      <Modal isOpen={!!caseModal} onClose={() => setCaseModal(null)} title={caseModal === 'new' ? 'New Infringement Case' : `Case — ${caseModal?.status}`}>
+      <Modal isOpen={!!caseModal} onClose={() => setCaseModal(null)} title={caseModal === 'new' ? 'New Infringement Case' : `Case ${caseModal?.status}`}>
         <form onSubmit={saveCase} className="space-y-3">
           {caseModal !== 'new' && (
             <div>

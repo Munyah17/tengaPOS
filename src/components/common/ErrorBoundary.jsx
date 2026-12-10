@@ -63,7 +63,7 @@ export default class ErrorBoundary extends Component {
           this.setState({ autoReloading: true })
           hardReload()
         }
-      } catch { /* sessionStorage unavailable — fall through to manual reload button */ }
+      } catch { /* sessionStorage unavailable, fall through to manual reload button */ }
     }
   }
 
@@ -75,7 +75,7 @@ export default class ErrorBoundary extends Component {
       return (
         <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-slate-50 p-6 text-center dark:bg-slate-950">
           <RefreshCw className="h-8 w-8 animate-spin text-brand-500" />
-          <p className="text-sm text-slate-500 dark:text-slate-400">A newer version is available — updating…</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">A newer version is available, updating…</p>
         </div>
       )
     }

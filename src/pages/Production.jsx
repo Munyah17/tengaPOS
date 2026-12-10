@@ -46,7 +46,7 @@ function ProductionReports({ tenantId }) {
     const map = new Map()
     for (const r of runs) {
       const key = r.finished_product_id
-      const existing = map.get(key) || { name: r.products?.name || '—', unit: r.products?.unit || '', qty: 0, runCount: 0 }
+      const existing = map.get(key) || { name: r.products?.name || '-', unit: r.products?.unit || '', qty: 0, runCount: 0 }
       existing.qty += Number(r.qty_produced) || 0
       existing.runCount += 1
       map.set(key, existing)
@@ -60,7 +60,7 @@ function ProductionReports({ tenantId }) {
       const components = bom.filter((b) => b.finished_product_id === r.finished_product_id)
       for (const c of components) {
         const key = c.component_product_id
-        const existing = map.get(key) || { name: c.component?.name || '—', unit: c.component?.unit || '', qty: 0 }
+        const existing = map.get(key) || { name: c.component?.name || '-', unit: c.component?.unit || '', qty: 0 }
         existing.qty += (Number(r.qty_produced) || 0) * (Number(c.qty_per_unit) || 0)
         map.set(key, existing)
       }
@@ -70,10 +70,10 @@ function ProductionReports({ tenantId }) {
 
   const exportRows = runs.map((r) => ({
     date: formatDateTime(r.created_at),
-    product: r.products?.name || '—',
+    product: r.products?.name || '-',
     qty: r.qty_produced,
-    branch: r.branches?.name || '—',
-    by: r.users?.name || '—',
+    branch: r.branches?.name || '-',
+    by: r.users?.name || '-',
     note: r.note || '',
   }))
   const exportColumns = [
@@ -102,12 +102,12 @@ function ProductionReports({ tenantId }) {
           {preset === 'custom' && (
             <>
               <input type="date" value={customStart} onChange={(e) => setCustomStart(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
-              <span className="text-xs text-slate-400">—</span>
+              <span className="text-xs text-slate-400">-</span>
               <input type="date" value={customEnd} onChange={(e) => setCustomEnd(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
             </>
           )}
         </div>
-        <ExportMenu data={exportRows} columns={exportColumns} title={`Production Report — ${periodLabel}`} filename="tengapos_production_report" />
+        <ExportMenu data={exportRows} columns={exportColumns} title={`Production Report ${periodLabel}`} filename="tengapos_production_report" />
       </div>
 
       {loading ? (
@@ -222,7 +222,7 @@ export default function Production() {
     setRecording(true)
     try {
       await recordProductionRun(tenant.id, runForm.productId, qty, runForm.branchId || branch?.id || null, runForm.note.trim() || null)
-      toast.success('Production run recorded — stock updated')
+      toast.success('Production run recorded, stock updated')
       setRunForm({ productId: '', qty: '', branchId: '', note: '' })
       load()
     } catch (err) {
@@ -237,7 +237,7 @@ export default function Production() {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Production</h1>
-          <p className="text-sm text-slate-500">Bill of materials and production runs — raw materials in, finished goods out</p>
+          <p className="text-sm text-slate-500">Bill of materials and production runs, raw materials in, finished goods out</p>
         </div>
         <div className="flex items-center gap-2">
           <div className="flex rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-800">
@@ -323,7 +323,7 @@ export default function Production() {
         <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
           <h2 className="mb-1 text-sm font-bold text-slate-900 dark:text-white">Record Production Run</h2>
           <p className="mb-3 text-xs text-slate-500">
-            Consumes the bill of materials' components from stock and adds the finished quantity — immediately, no approval step.
+            Consumes the bill of materials' components from stock and adds the finished quantity, immediately, no approval step.
             If no bill of materials is set for this product, it just adds stock.
           </p>
           <form onSubmit={handleRecordRun} className="space-y-3">
@@ -400,11 +400,11 @@ export default function Production() {
                 {runs.map((r) => (
                   <tr key={r.id} className="border-b border-slate-100 dark:border-slate-800">
                     <td className="px-4 py-2 text-xs text-slate-500">{formatDateTime(r.created_at)}</td>
-                    <td className="px-4 py-2 text-sm text-slate-700 dark:text-slate-300">{r.products?.name || '—'}</td>
+                    <td className="px-4 py-2 text-sm text-slate-700 dark:text-slate-300">{r.products?.name || '-'}</td>
                     <td className="px-4 py-2 text-sm font-semibold text-slate-900 dark:text-white">{r.qty_produced}</td>
-                    <td className="px-4 py-2 text-sm text-slate-500">{r.branches?.name || '—'}</td>
-                    <td className="px-4 py-2 text-xs text-slate-500">{r.users?.name || '—'}</td>
-                    <td className="px-4 py-2 text-xs text-slate-400">{r.note || '—'}</td>
+                    <td className="px-4 py-2 text-sm text-slate-500">{r.branches?.name || '-'}</td>
+                    <td className="px-4 py-2 text-xs text-slate-500">{r.users?.name || '-'}</td>
+                    <td className="px-4 py-2 text-xs text-slate-400">{r.note || '-'}</td>
                   </tr>
                 ))}
               </tbody>

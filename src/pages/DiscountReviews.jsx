@@ -66,10 +66,10 @@ export default function DiscountReviews() {
     const pct = o?.subtotal > 0 ? (o.discount_amount / o.subtotal) * 100 : 0
     return (
       <tr className="border-b border-slate-100 dark:border-slate-800">
-        <td className="px-4 py-2 text-sm font-medium text-slate-900 dark:text-white">{o?.order_no || '—'}</td>
-        <td className="px-4 py-2 text-sm text-slate-500">{o?.users?.name || '—'}</td>
-        <td className="px-4 py-2 text-sm text-slate-500">{o?.branches?.name || '—'}</td>
-        <td className="px-4 py-2 text-sm text-slate-500">{o?.created_at ? formatDateTime(o.created_at) : '—'}</td>
+        <td className="px-4 py-2 text-sm font-medium text-slate-900 dark:text-white">{o?.order_no || '-'}</td>
+        <td className="px-4 py-2 text-sm text-slate-500">{o?.users?.name || '-'}</td>
+        <td className="px-4 py-2 text-sm text-slate-500">{o?.branches?.name || '-'}</td>
+        <td className="px-4 py-2 text-sm text-slate-500">{o?.created_at ? formatDateTime(o.created_at) : '-'}</td>
         <td className="px-4 py-2 text-sm text-slate-500">{formatCurrency(o?.discount_amount || 0, tenant?.currency)} ({pct.toFixed(1)}%)</td>
         <td className="px-4 py-2 text-sm font-semibold text-slate-900 dark:text-white">{formatCurrency(o?.total || 0, tenant?.currency)}</td>
         {showReview ? (
@@ -95,7 +95,7 @@ export default function DiscountReviews() {
               {r.status === 'approved' ? <CheckCircle2 className="h-3 w-3" /> : <Flag className="h-3 w-3" />}
               {r.status}
             </span>
-            <div className="mt-1 text-slate-400">by {r.reviewer?.name || '—'}</div>
+            <div className="mt-1 text-slate-400">by {r.reviewer?.name || '-'}</div>
           </td>
         )}
       </tr>
@@ -123,7 +123,7 @@ export default function DiscountReviews() {
               </h2>
             </div>
             {pending.length === 0 ? (
-              <p className="py-10 text-center text-sm text-slate-400">Nothing waiting — every discount so far has been reviewed.</p>
+              <p className="py-10 text-center text-sm text-slate-400">Nothing waiting, every discount so far has been reviewed.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full">
@@ -174,7 +174,7 @@ export default function DiscountReviews() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 dark:bg-slate-900">
             <h3 className="mb-1 text-lg font-bold text-slate-900 dark:text-white">Flag this discount</h3>
-            <p className="mb-3 text-sm text-slate-500">The sale already happened — this marks it for follow-up (a conversation, a write-up), not a reversal.</p>
+            <p className="mb-3 text-sm text-slate-500">The sale already happened, this marks it for follow-up (a conversation, a write-up), not a reversal.</p>
             <textarea
               value={flagNote}
               onChange={(e) => setFlagNote(e.target.value)}

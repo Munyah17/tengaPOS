@@ -93,7 +93,7 @@ export function applyWhitelabelTheme(whitelabel) {
 
   if (whitelabel.brand_name) {
     document.title = whitelabel.tagline
-      ? `${whitelabel.brand_name} — ${whitelabel.tagline}`
+      ? `${whitelabel.brand_name} ${whitelabel.tagline}`
       : whitelabel.brand_name
   }
 

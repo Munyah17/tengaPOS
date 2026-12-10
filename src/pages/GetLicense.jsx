@@ -8,17 +8,17 @@ import Navbar from '@/components/landing/Navbar'
 import Footer from '@/components/landing/Footer'
 
 const INCLUDED = [
-  'Full offline point-of-sale — sales, inventory, receipts, reports',
-  'No subscription — pay once, use forever',
+  'Full offline point-of-sale, sales, inventory, receipts, reports',
+  'No subscription, pay once, use forever',
   'Free updates on the stable channel',
   'Bound to 1 computer per license',
 ]
 
 const STEPS = [
-  { n: '1', title: 'Create your free account', text: 'Sign up in under a minute — no card needed to register.' },
+  { n: '1', title: 'Create your free account', text: 'Sign up in under a minute, no card needed to register.' },
   { n: '2', title: 'Open Desktop App → Buy License', text: 'Inside your account, the Desktop App page sells the once-off license.' },
-  { n: '3', title: 'Pay securely', text: 'Paynow (EcoCash, InnBucks, ZIMSWITCH) or card via Stripe — $150 once-off.' },
-  { n: '4', title: 'Activate instantly', text: 'Your TGA-… license key is shown immediately. Type it into the desktop app — done.' },
+  { n: '3', title: 'Pay securely', text: 'Paynow (EcoCash, InnBucks, ZIMSWITCH) or card via Stripe $150 once-off.' },
+  { n: '4', title: 'Activate instantly', text: 'Your TGA-… license key is shown immediately. Type it into the desktop app, done.' },
 ]
 
 export default function GetLicense() {
@@ -109,7 +109,7 @@ export default function GetLicense() {
             <div className="mt-6 flex items-start gap-2.5 rounded-xl bg-slate-50 p-3.5 dark:bg-slate-800">
               <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" />
               <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                Internet is needed <strong>once</strong> — to activate. After that the
+                Internet is needed <strong>once</strong>, to activate. After that the
                 till works fully offline: sales, receipts and reports all run on your PC.
               </p>
             </div>
@@ -128,7 +128,7 @@ export default function GetLicense() {
             <div>
               <p className="font-bold text-slate-900 dark:text-white">Running multiple tills?</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Supermarkets & wholesalers — ask about volume licenses with custom seat counts.
+                Supermarkets & wholesalers, ask about volume licenses with custom seat counts.
               </p>
             </div>
           </div>
@@ -143,7 +143,7 @@ export default function GetLicense() {
         <div className="mt-8 flex items-start gap-2.5 rounded-xl border border-dashed border-slate-200 p-4 dark:border-slate-700">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-green-500" />
           <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-            Licenses are cryptographically bound to the computer they are activated on —
+            Licenses are cryptographically bound to the computer they are activated on -
             they cannot be copied, shared or moved. Each license activates on one device;
             extra terminals each need their own seat.
           </p>

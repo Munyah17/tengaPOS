@@ -43,7 +43,7 @@ export default function SuperAdminBackups() {
       ) : tenants.length === 0 ? (
         <div className="flex h-40 flex-col items-center justify-center gap-2 text-slate-500">
           <Database className="h-8 w-8 opacity-30" />
-          <span className="text-sm">No Business or Enterprise tenants yet — backup plans are configured on approval</span>
+          <span className="text-sm">No Business or Enterprise tenants yet, backup plans are configured on approval</span>
         </div>
       ) : (
         <div className="space-y-3">
@@ -61,7 +61,7 @@ export default function SuperAdminBackups() {
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {schedules.length === 0 ? (
-                    <span className="text-xs text-slate-500">No backup schedule configured — set it on the tenant record</span>
+                    <span className="text-xs text-slate-500">No backup schedule configured, set it on the tenant record</span>
                   ) : (
                     schedules.map((k) => (
                       <span key={k} className="flex items-center gap-1.5 rounded-full bg-blue-500/10 px-3 py-1 text-xs font-semibold text-blue-600 dark:text-blue-400">

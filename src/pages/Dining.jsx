@@ -167,7 +167,7 @@ export default function Dining() {
             </div>
             <div className="p-3">
               {readyCounter.length === 0 ? (
-                <p className="py-4 text-center text-xs text-slate-600">—</p>
+                <p className="py-4 text-center text-xs text-slate-600">-</p>
               ) : (
                 <AnimatePresence mode="popLayout">
                   <div className="grid grid-cols-3 gap-2">
@@ -189,7 +189,7 @@ export default function Dining() {
             </div>
             <div className="p-3">
               {readyDT.length === 0 ? (
-                <p className="py-4 text-center text-xs text-slate-600">—</p>
+                <p className="py-4 text-center text-xs text-slate-600">-</p>
               ) : (
                 <AnimatePresence mode="popLayout">
                   <div className="grid grid-cols-3 gap-2">

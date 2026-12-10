@@ -132,7 +132,7 @@ export default function Customers() {
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Customers</h1>
-          <p className="text-sm text-slate-500">Your customer database — reused automatically on quotes, invoices, and job cards</p>
+          <p className="text-sm text-slate-500">Your customer database, reused automatically on quotes, invoices, and job cards</p>
         </div>
         <div className="flex gap-2">
           <button onClick={load} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
@@ -172,7 +172,7 @@ export default function Customers() {
               <tbody>
                 {filtered.length === 0 ? (
                   <tr><td colSpan={6} className="py-12 text-center text-sm text-slate-400">
-                    {customers.length === 0 ? 'No customers yet — add your first one, or they\'ll build up automatically from quotes and invoices.' : 'No customers match your search.'}
+                    {customers.length === 0 ? 'No customers yet, add your first one, or they\'ll build up automatically from quotes and invoices.' : 'No customers match your search.'}
                   </td></tr>
                 ) : filtered.map((c) => (
                   <motion.tr
@@ -182,13 +182,13 @@ export default function Customers() {
                     className="border-b border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50"
                   >
                     <td className="px-4 py-3 text-sm font-medium text-slate-900 dark:text-white">{c.name}</td>
-                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{c.phone || '—'}</td>
-                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{c.email || '—'}</td>
-                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{c.address || '—'}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{c.phone || '-'}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{c.email || '-'}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{c.address || '-'}</td>
                     <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">
                       {c.vehicles?.length ? (
                         <span className="inline-flex items-center gap-1"><Car className="h-3.5 w-3.5" /> {c.vehicles.length}</span>
-                      ) : '—'}
+                      ) : '-'}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1">
@@ -284,7 +284,7 @@ export default function Customers() {
                 onChange={(e) => setForm((f) => ({ ...f, insurerId: e.target.value }))}
                 className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               >
-                <option value="">— No insurer linked —</option>
+                <option value="">- No insurer linked -</option>
                 {insurers.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
               </select>
             </div>

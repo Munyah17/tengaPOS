@@ -90,13 +90,42 @@ function template(name: string, tenantName: string, extra: Record<string, unknow
       subject: `Refill due: ${extra.customer_name} — ${tenantName}`,
       body: `${extra.customer_name} is due for a refill of ${extra.product_name}, based on their last dispense and the reminder schedule set for them. Consider reaching out, or check Prescriptions for details.`,
     },
+    // ── Admin alerts (ops mailbox) ──────────────────────────────
+    new_request_admin: {
+      subject: `Approval needed: ${extra.what || 'Add-on request'} — ${tenantName}`,
+      body: `${tenantName} submitted a request that needs manual approval.\n\nRequest: ${extra.what || '—'}\nAmount: $${extra.amount || '—'}\nMethod: ${extra.method || '—'}\n\nOwner: ${extra.ownerName || '—'} · ${extra.ownerEmail || '—'} · ${extra.ownerPhone || '—'}\n\nApprove it in the admin portal (Requests section).`,
+    },
+    checkout_started_admin: {
+      subject: `Checkout started: ${tenantName} — ${extra.what || 'plan'}`,
+      body: `${tenantName} just went to checkout.\n\nItem: ${extra.what || '—'}\nAmount: $${extra.amount || '—'}\nProvider: ${extra.provider || '—'}\n\nOwner: ${extra.ownerName || '—'} · ${extra.ownerEmail || '—'} · ${extra.ownerPhone || '—'}\n\nIf payment doesn't land you'll get a follow-up alert.`,
+    },
+    checkout_failed_admin: {
+      subject: `Payment didn't complete: ${tenantName} — ${extra.what || 'checkout'}`,
+      body: `${tenantName} went to checkout but the payment never completed (${extra.reason || 'session expired / cancelled'}).\n\nItem: ${extra.what || '—'}\nAmount: $${extra.amount || '—'}\n\nOwner: ${extra.ownerName || '—'} · ${extra.ownerEmail || '—'} · ${extra.ownerPhone || '—'}\n\nWorth a follow-up call while they're still warm.`,
+    },
+    abandoned_signup_offer: {
+      subject: `10% off — finish setting up ${tenantName} on tengaPOS`,
+      body: `Hi,\n\nYou started setting up ${tenantName} on tengaPOS but never picked a plan — everything you entered is saved and waiting for you.\n\nTo make it easier to get going, we've applied a 10% discount to your account automatically — no code needed, it's already applied when you sign in and choose a plan. This offer won't stay up forever, so it's worth doing sooner rather than later.\n\nSign in here: https://tengapos.co.zw/login\n\nQuestions? Reply to this email or reach us on WhatsApp.`,
+    },
+    abandoned_signup_admin: {
+      subject: `Follow up: ${tenantName} signed up but hasn't paid`,
+      body: `${tenantName} registered more than 24h ago and still hasn't chosen a plan. A 10% win-back offer was just emailed to them automatically.\n\nOwner: ${extra.ownerName || '—'} · ${extra.ownerEmail || '—'} · ${extra.ownerPhone || '—'}\n\nA call or WhatsApp now converts well.`,
+    },
+    signup_failure_admin: {
+      subject: `Signup hit an error: ${extra.email || 'unknown'}`,
+      body: `Someone tried to sign up and it didn't complete cleanly.\n\nEmail: ${extra.email || '—'}\nName: ${extra.name || '—'}\nPhone: ${extra.phone || '—'}\nBusiness: ${extra.business || '—'}\nError: ${extra.error_message || '—'}\n\nIf it's a real prospect, reach out and walk them through it.`,
+    },
   }
   return templates[name] || null
 }
 
-// These two go to the admin's own SMTP mailbox instead of the tenant owner
+// These go to the admin's own SMTP mailbox instead of the tenant owner
 // — a heads-up to act on, not a tenant-facing email.
-const ADMIN_ALERT_TEMPLATES = new Set(['new_signup_admin', 'trial_expired_admin'])
+const ADMIN_ALERT_TEMPLATES = new Set([
+  'new_signup_admin', 'trial_expired_admin',
+  'new_request_admin', 'checkout_started_admin', 'checkout_failed_admin',
+  'abandoned_signup_admin', 'signup_failure_admin',
+])
 
 // All tengaPOS mailboxes share one password on this host (cPanel-style
 // shared hosting) -- switching mailboxes is just switching the auth
@@ -107,6 +136,7 @@ const ADMIN_ALERT_TEMPLATES = new Set(['new_signup_admin', 'trial_expired_admin'
 // between "a system emailed me" and "someone actually wants my business."
 const SENDER_OVERRIDE: Record<string, string> = {
   trial_reminder_discount: 'sales@tengapos.co.zw',
+  abandoned_signup_offer: 'sales@tengapos.co.zw',
 }
 
 async function sendMail(to: string, subject: string, body: string, senderOverride?: string) {
@@ -176,23 +206,25 @@ serve(async (req) => {
     }
 
     const { tenant_id, template: templateName, extra } = body
-    if (!tenant_id || !templateName) return json({ error: 'tenant_id and template are required' }, 400)
+    if (!templateName) return json({ error: 'template is required' }, 400)
+
+    const isAdminAlert = ADMIN_ALERT_TEMPLATES.has(templateName)
+    if (!tenant_id && !isAdminAlert) return json({ error: 'tenant_id is required' }, 400)
 
     // (Caller already verified above: platform staff JWT or the
     // service-role bearer — never trust a client-supplied recipient.)
 
     const [{ data: tenant }, { data: owner }] = await Promise.all([
-      admin.from('tenants').select('name').eq('id', tenant_id).maybeSingle(),
-      admin.from('users').select('email, name, phone').eq('tenant_id', tenant_id).eq('role', 'vendor').maybeSingle(),
+      tenant_id ? admin.from('tenants').select('name').eq('id', tenant_id).maybeSingle() : Promise.resolve({ data: null }),
+      tenant_id ? admin.from('users').select('email, name, phone').eq('tenant_id', tenant_id).eq('role', 'vendor').maybeSingle() : Promise.resolve({ data: null }),
     ])
 
-    const isAdminAlert = ADMIN_ALERT_TEMPLATES.has(templateName)
     const recipient = isAdminAlert ? (Deno.env.get('SMTP_FROM') || Deno.env.get('SMTP_USER')) : owner?.email
     if (!recipient) {
       return json({ error: isAdminAlert ? 'Admin notification address not configured (SMTP_FROM/SMTP_USER)' : 'No owner email found for this tenant' }, 404)
     }
 
-    const t = template(templateName, tenant?.name || 'Your business', {
+    const t = template(templateName, tenant?.name || (extra?.business as string) || 'a new signup', {
       ...(extra || {}), ownerName: owner?.name, ownerEmail: owner?.email, ownerPhone: owner?.phone,
     })
     if (!t) return json({ error: `Unknown template ${templateName}` }, 400)

@@ -123,7 +123,7 @@ export default function Mechanics() {
       {rows.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 py-20 dark:border-slate-700">
           <HardHat className="mb-3 h-10 w-10 text-slate-300 dark:text-slate-700" />
-          <p className="text-sm font-medium text-slate-500">No technicians yet — add your team</p>
+          <p className="text-sm font-medium text-slate-500">No technicians yet, add your team</p>
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -161,7 +161,7 @@ export default function Mechanics() {
                 <div className="mt-3 space-y-1 border-t border-slate-100 pt-2 dark:border-slate-800">
                   {active.map((j) => (
                     <p key={j.id} className="truncate text-xs text-slate-500">
-                      <span className="font-mono">{j.job_card_no}</span> — {j.vehicles?.reg_number || j.vehicles?.make || 'vehicle'}
+                      <span className="font-mono">{j.job_card_no}</span>, {j.vehicles?.reg_number || j.vehicles?.make || 'vehicle'}
                     </p>
                   ))}
                 </div>

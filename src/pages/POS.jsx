@@ -63,7 +63,7 @@ function CartQtyField({ item, onCommit }) {
       const applied = onCommit(n)
       // updateQuantity silently caps at available stock -- surface it, or a
       // bulk quantity that gets quietly truncated reads as "typing didn't work."
-      if (applied != null && applied !== n) toast.error(`Only ${applied} in stock — quantity capped`)
+      if (applied != null && applied !== n) toast.error(`Only ${applied} in stock, quantity capped`)
     } else {
       setDraft(String(item.quantity))
     }
@@ -183,7 +183,7 @@ export default function POS() {
       } catch {
         const cached = await getOfflineProducts(tenant.id)
         if (cached.length > 0) {
-          toast('Offline — showing cached inventory', { icon: '📴' })
+          toast('Offline, showing cached inventory', { icon: '📴' })
           return cached
         }
         throw new Error('Failed to load products')
@@ -266,7 +266,7 @@ export default function POS() {
     } catch (err) {
       stopScanner()
       toast.error(err.name === 'NotAllowedError'
-        ? 'Camera permission denied — allow camera access to scan'
+        ? 'Camera permission denied, allow camera access to scan'
         : 'Could not open the camera')
     }
   }
@@ -422,7 +422,7 @@ export default function POS() {
   }
 
   const handleNoSale = async () => {
-    if (!tenant?.id) { toast.error('Not signed in yet — wait a moment and try again'); return }
+    if (!tenant?.id) { toast.error('Not signed in yet, wait a moment and try again'); return }
     setLoggingNoSale(true)
     try {
       await logDrawerOpen(tenant.id, branch?.id || null, noSaleReason, noSaleNote.trim() || null)
@@ -430,7 +430,7 @@ export default function POS() {
       // completely normal setup, not an error. The log entry above is
       // what actually matters for accountability either way.
       kickCashDrawer(receiptConfig.printerConnection, receiptConfig.comPort).catch(() => {})
-      toast.success('Drawer opened — logged for review')
+      toast.success('Drawer opened, logged for review')
       setShowNoSaleModal(false)
       setNoSaleNote('')
       setNoSaleReason('change')
@@ -466,7 +466,7 @@ export default function POS() {
       // queued offline, yet the receipt still showed and "Transaction
       // completed!" still toasted — a session/auth-store race looked
       // identical to a real sale with nothing to show for it afterwards.
-      toast.error('Not signed in yet — wait a moment and try again')
+      toast.error('Not signed in yet, wait a moment and try again')
       return
     }
     // Give the button a paint frame before the network work (INP fix)
@@ -558,7 +558,7 @@ export default function POS() {
         }
         // Genuine connectivity failure — queue it rather than lose the sale.
         await queueOfflineSale(checkoutPayload)
-        toast('Connection issue — sale saved, will sync automatically', { icon: '📴' })
+        toast('Connection issue, sale saved, will sync automatically', { icon: '📴' })
       }
 
       // Submit to ZIMRA FDMS if fiscal day is open
@@ -588,7 +588,7 @@ export default function POS() {
             if (fdmsData.fdmsHash) fiscal.setLastReceiptHash(fdmsData.fdmsHash)
             fdmsQrUrl = fdmsData.receiptQrUrl || null
             if (fdmsData.warning) {
-              toast(`Fiscalised locally — ZIMRA unreachable: ${fdmsData.warning}`, { duration: 5000 })
+              toast(`Fiscalised locally, ZIMRA unreachable: ${fdmsData.warning}`, { duration: 5000 })
             }
           }
         } catch (fiscalErr) {
@@ -596,7 +596,7 @@ export default function POS() {
           // fatal, but it MUST be visible: a sale that never reached ZIMRA
           // is a compliance gap the cashier needs to know about.
           console.error('Fiscal submission failed after checkout:', fiscalErr)
-          toast.error('Sale completed, but fiscal submission failed — flag this receipt for review', { duration: 6000 })
+          toast.error('Sale completed, but fiscal submission failed, flag this receipt for review', { duration: 6000 })
         }
       }
     }
@@ -632,7 +632,7 @@ export default function POS() {
       // card just never showed up as done, with no error anywhere to explain
       // why.
       completeJobCard(cart.sourceJobCardId, completedOrderId).catch((err) => {
-        toast.error(`Payment taken, but couldn't mark the job card complete: ${err.message || 'unknown error'} — mark it manually.`, { duration: 8000 })
+        toast.error(`Payment taken, but couldn't mark the job card complete: ${err.message || 'unknown error'}, mark it manually.`, { duration: 8000 })
       })
     }
 
@@ -659,7 +659,7 @@ export default function POS() {
           userId: user?.id || null,
           prescriptionId: linkedPrescription?.id || null,
         }).catch((err) => {
-          toast.error(`Sale completed, but couldn't log the dispensing record for ${item.name}: ${err.message || 'unknown error'} — record it manually.`, { duration: 8000 })
+          toast.error(`Sale completed, but couldn't log the dispensing record for ${item.name}: ${err.message || 'unknown error'}, record it manually.`, { duration: 8000 })
         })
       }
       setPrescriptionForm({ customerName: '', prescriberName: '', prescriberLicenseNo: '' })
@@ -679,7 +679,7 @@ export default function POS() {
           idLast4: ageVerifyForm.idLast4.trim() || null,
           userId: user?.id || null,
         }).catch((err) => {
-          toast.error(`Sale completed, but couldn't log the age verification for ${item.name}: ${err.message || 'unknown error'} — record it manually.`, { duration: 8000 })
+          toast.error(`Sale completed, but couldn't log the age verification for ${item.name}: ${err.message || 'unknown error'}, record it manually.`, { duration: 8000 })
         })
       }
       setAgeVerifyForm({ verified: false, idType: '', idLast4: '' })
@@ -744,7 +744,7 @@ export default function POS() {
 
   return (
     <div className="relative flex h-[calc(100vh-4rem)] flex-col md:flex-row">
-      {/* Product Area — full screen on mobile, flex-1 on desktop */}
+      {/* Product Area, full screen on mobile, flex-1 on desktop */}
       <div className="flex flex-1 flex-col overflow-hidden">
         {/* Search + Filters */}
         <div className="border-b border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
@@ -761,7 +761,7 @@ export default function POS() {
                 placeholder="Search by name, SKU, or barcode..."
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
               />
-              {/* Suggestive search — matching products drop down as you type */}
+              {/* Suggestive search, matching products drop down as you type */}
               {searchFocused && search.trim().length > 0 && filtered.length > 0 && (
                 <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
                   {filtered.slice(0, 8).map((p) => (
@@ -796,14 +796,14 @@ export default function POS() {
             {!isDemoRoute() && (
               <button
                 onClick={() => setShowNoSaleModal(true)}
-                title="Open the drawer without a sale (making change, till float) — logged for review"
+                title="Open the drawer without a sale (making change, till float), logged for review"
                 className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
               >
                 <DoorOpen className="h-4 w-4" />
                 <span className="hidden sm:inline">No Sale</span>
               </button>
             )}
-            {/* SOS — deliberately unobtrusive, not a big red alarm button:
+            {/* SOS, deliberately unobtrusive, not a big red alarm button:
                 a duress alert only works if pressing it doesn't visibly
                 announce itself either. See handleSos's own comment. */}
             {!isDemoRoute() && (
@@ -893,7 +893,7 @@ export default function POS() {
         </div>
       </div>
 
-      {/* Mobile floating cart button — hidden on desktop */}
+      {/* Mobile floating cart button, hidden on desktop */}
       <button
         onClick={() => setShowMobileCart(true)}
         className={`fixed bottom-6 right-6 z-40 flex items-center gap-2.5 rounded-full px-5 py-3.5 text-sm font-bold text-white shadow-2xl transition-transform active:scale-95 md:hidden ${
@@ -911,11 +911,11 @@ export default function POS() {
         )}
       </button>
 
-      {/* Cart Panel — full-screen overlay on mobile, fixed sidebar on desktop.
+      {/* Cart Panel, full-screen overlay on mobile, fixed sidebar on desktop.
           Width is a clamp (proportional, not a rigid px value) so it doesn't
           eat a disproportionate share of the screen on POS terminals whose
           viewport sits right at the mobile/desktop breakpoint boundary, or
-          when zoomed — it scales with the available width instead of
+          when zoomed, it scales with the available width instead of
           staying fixed while the product grid squeezes down around it. */}
       <div className={`
         flex flex-col bg-white dark:bg-slate-950
@@ -935,7 +935,7 @@ export default function POS() {
             <span className="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-400">
               {cart.items.length} items
             </span>
-            {/* Close button — mobile only */}
+            {/* Close button, mobile only */}
             <button
               onClick={() => setShowMobileCart(false)}
               className="ml-2 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 md:hidden"
@@ -943,7 +943,7 @@ export default function POS() {
               <X className="h-5 w-5" />
             </button>
           </div>
-          {/* Drive-through / Counter toggle — restaurant only */}
+          {/* Drive-through / Counter toggle, restaurant only */}
           {isRestaurant && (
             <div className="flex gap-0 overflow-hidden rounded-xl mx-4 mb-3 border border-slate-200 dark:border-slate-700">
               <button
@@ -972,7 +972,7 @@ export default function POS() {
           )}
         </div>
 
-        {/* Cart Items — min-h keeps at least a product or two visible even
+        {/* Cart Items, min-h keeps at least a product or two visible even
             when the footer below (payment methods, totals, buttons) is at
             its tallest; overflow-auto scrolls the rest. */}
         <div className="min-h-[120px] flex-1 overflow-auto p-4">
@@ -1044,11 +1044,11 @@ export default function POS() {
           </AnimatePresence>
         </div>
 
-        {/* Payment Method + Totals + Checkout — one compact block (was two
+        {/* Payment Method + Totals + Checkout, one compact block (was two
             separately-padded sections) so the cart items area above keeps
             as much of the sidebar's height as possible. */}
         <div className="max-h-[52%] flex-shrink-0 overflow-y-auto border-t border-slate-200 p-3 dark:border-slate-800">
-          {/* Customer Details — optional, goes on the receipt and feeds the
+          {/* Customer Details, optional, goes on the receipt and feeds the
               customers table (retention: the vendor can contact customers
               again afterwards). Gated tenant-wide by the
               features.customer_details add-on -- the whole section (button
@@ -1164,7 +1164,7 @@ export default function POS() {
             ))}
           </div>
 
-          {/* Cash tendered / change — optional; only relevant for cash sales */}
+          {/* Cash tendered / change, optional; only relevant for cash sales */}
           {cart.paymentMethod === 'cash' && (
             <div className="mt-2 rounded-xl border border-slate-200 p-2.5 dark:border-slate-700">
               <div className="flex items-center justify-between gap-2">
@@ -1235,11 +1235,11 @@ export default function POS() {
             <p className="mb-1 text-xs font-medium text-amber-600 dark:text-amber-400">
               {cart.discountAuthId
                 ? 'Discount authorized by manager.'
-                : `Needs manager authorization (over 10% off) — you'll be asked at checkout.`}
+                : `Needs manager authorization (over 10% off), you'll be asked at checkout.`}
             </p>
           )}
 
-          {/* Salesperson — optional, distinct from the cashier. Silent on
+          {/* Salesperson, optional, distinct from the cashier. Silent on
               the receipt entirely unless one is actually picked/typed. Gated
               tenant-wide by Settings > General > "Salesperson at Checkout"
               (default off) -- when the tenant hasn't turned it on, this
@@ -1381,7 +1381,7 @@ export default function POS() {
                 : isRestaurant ? 'Place Order' : 'Complete Sale'}
           </Button>
 
-          {/* Paynow hosted checkout — redirects to Paynow, returns to /payment/return */}
+          {/* Paynow hosted checkout, redirects to Paynow, returns to /payment/return */}
           <button
             onClick={handlePaynowCheckout}
             disabled={cart.items.length === 0 || paynowLoading}
@@ -1398,7 +1398,7 @@ export default function POS() {
         </div>
       </div>
 
-      {/* Pharmacy Mode — capture prescriber/customer details before charging
+      {/* Pharmacy Mode, capture prescriber/customer details before charging
           for a prescription/controlled item. One capture covers every
           qualifying line in the basket. */}
       {showPrescriptionModal && (
@@ -1406,7 +1406,7 @@ export default function POS() {
           <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-900">
             <h3 className="text-base font-bold text-slate-900 dark:text-white">Prescription Details Required</h3>
             <p className="mt-1 text-sm text-slate-500">
-              This sale includes {pharmacyItems.length === 1 ? pharmacyItems[0].name : `${pharmacyItems.length} controlled/prescription items`} — capture the prescriber before completing the sale.
+              This sale includes {pharmacyItems.length === 1 ? pharmacyItems[0].name : `${pharmacyItems.length} controlled/prescription items`}, capture the prescriber before completing the sale.
             </p>
             <div className="mt-4 space-y-3">
               {!isDemoRoute() && filedPrescriptions.length > 0 && (
@@ -1427,9 +1427,9 @@ export default function POS() {
                     }}
                     className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   >
-                    <option value="">— Type prescriber details below —</option>
+                    <option value="">- Type prescriber details below -</option>
                     {filedPrescriptions.map((p) => (
-                      <option key={p.id} value={p.id}>{p.customers?.name || p.patient_name || 'Unnamed'} — {p.doctors?.name ? `Dr. ${p.doctors.name}` : (p.doctor_name || 'no doctor on file')}</option>
+                      <option key={p.id} value={p.id}>{p.customers?.name || p.patient_name || 'Unnamed'}, {p.doctors?.name ? `Dr. ${p.doctors.name}` : (p.doctor_name || 'no doctor on file')}</option>
                     ))}
                   </select>
                 </div>
@@ -1485,14 +1485,14 @@ export default function POS() {
         </div>
       )}
 
-      {/* Bar/Liquor Store Mode — ID/age verification before charging for a
+      {/* Bar/Liquor Store Mode, ID/age verification before charging for a
           restricted item. */}
       {showAgeVerifyModal && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 px-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-900">
             <h3 className="text-base font-bold text-slate-900 dark:text-white">Age Verification Required</h3>
             <p className="mt-1 text-sm text-slate-500">
-              This sale includes {barItems.length === 1 ? barItems[0].name : `${barItems.length} age-restricted items`} — confirm ID has been checked before completing the sale.
+              This sale includes {barItems.length === 1 ? barItems[0].name : `${barItems.length} age-restricted items`}, confirm ID has been checked before completing the sale.
             </p>
             <div className="mt-4 space-y-3">
               <label className="flex items-start gap-2 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">
@@ -1546,7 +1546,7 @@ export default function POS() {
         </div>
       )}
 
-      {/* Discount >10% — a manager/supervisor/vendor must authorize with
+      {/* Discount >10%, a manager/supervisor/vendor must authorize with
           their own login before checkout can proceed. process_checkout
           enforces this server-side regardless of anything client-side. */}
       {showDiscountAuthModal && (
@@ -1554,7 +1554,7 @@ export default function POS() {
           <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-900">
             <h3 className="text-base font-bold text-slate-900 dark:text-white">Manager Authorization Required</h3>
             <p className="mt-1 text-sm text-slate-500">
-              This sale has a {Math.ceil(cart.getEffectiveDiscountPct())}% discount — a shop manager, supervisor or
+              This sale has a {Math.ceil(cart.getEffectiveDiscountPct())}% discount, a shop manager, supervisor or
               the vendor needs to sign in to authorize it.
             </p>
             <div className="mt-4 space-y-3">
@@ -1600,14 +1600,14 @@ export default function POS() {
         </div>
       )}
 
-      {/* No-Sale — opening the drawer outside a completed sale. Never
+      {/* No-Sale, opening the drawer outside a completed sale. Never
           blocked on manager approval (see Security.jsx's own comment on
           why), just a required reason and a log entry queued for review. */}
       {showNoSaleModal && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 px-4">
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-900">
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">Open Drawer — No Sale</h3>
-            <p className="mt-1 text-sm text-slate-500">This is logged and reviewed by a manager — a reason is required.</p>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">Open Drawer, No Sale</h3>
+            <p className="mt-1 text-sm text-slate-500">This is logged and reviewed by a manager, a reason is required.</p>
             <div className="mt-4 space-y-3">
               <div>
                 <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Reason</label>
@@ -1651,7 +1651,7 @@ export default function POS() {
         </div>
       )}
 
-      {/* Receipt Modal — ZIMRA Receipt48 format */}
+      {/* Receipt Modal, ZIMRA Receipt48 format */}
       {showReceipt && receiptData && (
         <ZimraReceipt
           receipt={receiptData}

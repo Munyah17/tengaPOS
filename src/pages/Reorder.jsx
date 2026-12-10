@@ -44,10 +44,10 @@ export default function Reorder() {
     if (selectedItems.length === 0) { toast.error('Select at least one product'); return }
     setGenerating(true)
     try {
-      const lines = selectedItems.map((i) => `${i.name}${i.sku ? ` (${i.sku})` : ''} — reorder ${i.suggestedQty} ${i.unit || 'unit'}${i.suggestedQty === 1 ? '' : 's'}`)
+      const lines = selectedItems.map((i) => `${i.name}${i.sku ? ` (${i.sku})` : ''}, reorder ${i.suggestedQty} ${i.unit || 'unit'}${i.suggestedQty === 1 ? '' : 's'}`)
       await createRequisition(tenant.id, user?.id, {
         branchId: branch?.id || null,
-        purpose: `Stock reorder — ${selectedItems.length} low-stock item${selectedItems.length === 1 ? '' : 's'}:\n${lines.join('\n')}`,
+        purpose: `Stock reorder ${selectedItems.length} low-stock item${selectedItems.length === 1 ? '' : 's'}:\n${lines.join('\n')}`,
         amountRequested: Math.round(estimatedTotal * 100) / 100,
         notes: 'Auto-generated draft from the Reorder suggestions page.',
       })
@@ -64,7 +64,7 @@ export default function Reorder() {
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Reorder Suggestions</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Products at or below their low-stock threshold — pick what to reorder and draft a requisition.
+            Products at or below their low-stock threshold, pick what to reorder and draft a requisition.
           </p>
         </div>
         <Button onClick={handleGenerate} disabled={generating || selectedItems.length === 0}>

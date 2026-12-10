@@ -136,7 +136,7 @@ export default function Requests() {
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Requests</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Approvals waiting on you — {requests.total} pending
+            Approvals waiting on you, {requests.total} pending
           </p>
         </div>
         <button
@@ -153,7 +153,7 @@ export default function Requests() {
         <div className="flex h-40 items-center justify-center text-slate-500">Loading…</div>
       ) : (
         <div className="space-y-5">
-          {/* Shop Manager config changes — applied immediately, revert automatically if not approved within 48h */}
+          {/* Shop Manager config changes, applied immediately, revert automatically if not approved within 48h */}
           <Section icon={ClipboardEdit} title="Config Changes" count={requests.configChanges.length}>
             {requests.configChanges.map((c) => {
               const diff = diffValues(c.old_values, c.new_values)
@@ -168,18 +168,18 @@ export default function Requests() {
                       <div className="mt-1 space-y-0.5">
                         {diff.map((d) => (
                           <p key={d.label} className="text-xs text-slate-500">
-                            {d.label}: <span className="line-through">{String(d.from ?? '—')}</span> → <span className="font-medium text-slate-700 dark:text-slate-300">{String(d.to ?? '—')}</span>
+                            {d.label}: <span className="line-through">{String(d.from ?? '-')}</span> → <span className="font-medium text-slate-700 dark:text-slate-300">{String(d.to ?? '-')}</span>
                           </p>
                         ))}
                       </div>
                     )}
                     <p className="mt-0.5 text-xs text-amber-500">
-                      Already live — reverts automatically in {hoursLeft}h if not approved · submitted {when(c.created_at)}
+                      Already live, reverts automatically in {hoursLeft}h if not approved · submitted {when(c.created_at)}
                     </p>
                   </div>
                   <div className="flex flex-shrink-0 gap-2">
                     <ActionButton tone="approve" onClick={() => act(approveConfigChange, 'Approved')(c.id)}>Approve</ActionButton>
-                    <ActionButton tone="reject" onClick={() => act(rejectConfigChange, 'Rejected — reverted')(c.id)}>Reject</ActionButton>
+                    <ActionButton tone="reject" onClick={() => act(rejectConfigChange, 'Rejected, reverted')(c.id)}>Reject</ActionButton>
                   </div>
                 </div>
               )
@@ -192,7 +192,7 @@ export default function Requests() {
               <div key={c.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                    {c.branches?.name || 'Tenant-wide default'} — {TEMPLATE_LABELS[c.template_mode] || c.template_mode}
+                    {c.branches?.name || 'Tenant-wide default'}, {TEMPLATE_LABELS[c.template_mode] || c.template_mode}
                   </p>
                   <p className="mt-0.5 text-xs text-slate-500">
                     {[c.store_name, c.store_address].filter(Boolean).join(' · ') || 'No store details set'}
@@ -203,7 +203,7 @@ export default function Requests() {
                   </p>
                 </div>
                 <div className="flex flex-shrink-0 gap-2">
-                  <ActionButton tone="approve" onClick={() => act(approveReceiptConfig, 'Receipt config approved — now live')(c.id)}>Approve</ActionButton>
+                  <ActionButton tone="approve" onClick={() => act(approveReceiptConfig, 'Receipt config approved, now live')(c.id)}>Approve</ActionButton>
                   <ActionButton tone="reject" onClick={() => act(rejectReceiptConfig, 'Change rejected')(c.id)}>Reject</ActionButton>
                 </div>
               </div>
@@ -216,7 +216,7 @@ export default function Requests() {
               <div key={v.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                    Order {v.orders?.order_no || '—'}
+                    Order {v.orders?.order_no || '-'}
                     {v.amount != null && <span className="ml-2 text-red-500">{fmt(v.amount)}</span>}
                   </p>
                   <p className="mt-0.5 text-xs text-slate-500">
@@ -229,7 +229,7 @@ export default function Requests() {
                     <ActionButton tone="approve" onClick={() => act(approveVoid, 'Void approved')(v.id)}>Approve</ActionButton>
                   )}
                   {v.status === 'approved' && (
-                    <ActionButton tone="validate" onClick={() => act(validateVoid, 'Void validated — stock restored')(v.id)}>Validate</ActionButton>
+                    <ActionButton tone="validate" onClick={() => act(validateVoid, 'Void validated, stock restored')(v.id)}>Validate</ActionButton>
                   )}
                   <ActionButton tone="reject" onClick={() => rejectWithReason(rejectVoid, 'Void rejected')(v.id)}>Reject</ActionButton>
                 </div>
@@ -243,7 +243,7 @@ export default function Requests() {
               <div key={r.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                    Order {r.orders?.order_no || '—'}
+                    Order {r.orders?.order_no || '-'}
                     {r.amount != null && <span className="ml-2 text-purple-500">{fmt(r.amount)}</span>}
                   </p>
                   <p className="mt-0.5 text-xs text-slate-500">
@@ -264,7 +264,7 @@ export default function Requests() {
             ))}
           </Section>
 
-          {/* Payments needing manual review — approval needs a confirmation
+          {/* Payments needing manual review, approval needs a confirmation
               note, so it stays on the Payments page with its modal */}
           <Section icon={CreditCard} title="Payments Awaiting Review" count={requests.payments.length}>
             {requests.payments.map((s) => (
@@ -290,7 +290,7 @@ export default function Requests() {
           {requests.total === 0 && (
             <div className="flex flex-col items-center gap-2 py-10 text-slate-400">
               <Inbox className="h-10 w-10 opacity-40" />
-              <p className="text-sm font-medium">All caught up — nothing needs your approval</p>
+              <p className="text-sm font-medium">All caught up, nothing needs your approval</p>
             </div>
           )}
         </div>
@@ -300,8 +300,8 @@ export default function Requests() {
           onClose={() => setValidatingReturnId(null)}
           onSubmit={async (goodsCondition, notes) => {
             await act(validateReturn, goodsCondition === 'sellable'
-              ? 'Return validated — stock restored, refund recorded'
-              : 'Return validated — refund recorded, stock left unchanged')(validatingReturnId, goodsCondition, notes)
+              ? 'Return validated, stock restored, refund recorded'
+              : 'Return validated, refund recorded, stock left unchanged')(validatingReturnId, goodsCondition, notes)
             setValidatingReturnId(null)
           }}
         />

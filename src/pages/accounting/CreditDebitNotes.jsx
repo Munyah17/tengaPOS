@@ -82,8 +82,8 @@ export default function CreditDebitNotes() {
                     <td className="px-4 py-3">
                       <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold capitalize ${n.note_type === 'credit' ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300' : 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300'}`}>{n.note_type}</span>
                     </td>
-                    <td className="px-4 py-3 text-sm text-slate-700 dark:text-slate-300">{n.customers?.name || n.suppliers?.name || '—'}</td>
-                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{n.reason || '—'}</td>
+                    <td className="px-4 py-3 text-sm text-slate-700 dark:text-slate-300">{n.customers?.name || n.suppliers?.name || '-'}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{n.reason || '-'}</td>
                     <td className="px-4 py-3 text-sm font-semibold text-slate-900 dark:text-white">{fmt(n.amount)}</td>
                   </tr>
                 ))}
@@ -108,7 +108,7 @@ export default function CreditDebitNotes() {
           <div>
             <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{form.partyType === 'customer' ? 'Customer' : 'Supplier'}</label>
             <select value={form.partyId} onChange={(e) => setForm((f) => ({ ...f, partyId: e.target.value }))} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white">
-              <option value="">—</option>
+              <option value="">-</option>
               {partyOptions.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </div>

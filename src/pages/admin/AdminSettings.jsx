@@ -140,7 +140,7 @@ export default function AdminSettings() {
           </button>
         </form>
 
-        {/* Platform configuration — Super Admin only */}
+        {/* Platform configuration, Super Admin only */}
         {isSuperAdmin && (
           <>
             <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
@@ -179,7 +179,7 @@ export default function AdminSettings() {
                   <span className="text-xs text-slate-600 dark:text-slate-400">Hosted checkout · keys in Supabase secrets</span>
                 </div>
                 <p className="pt-1 text-xs text-slate-500">
-                  Card details never touch tengaPOS — payments run on the providers' hosted pages
+                  Card details never touch tengaPOS, payments run on the providers' hosted pages
                   and webhooks activate plans automatically. Collected payments show on <b>Billing &amp; Revenue</b>.
                 </p>
               </div>
@@ -197,7 +197,7 @@ export default function AdminSettings() {
                 </div>
                 <div className="rounded-xl border border-slate-100 px-4 py-3 dark:border-white/5">
                   <p className="font-semibold text-slate-900 dark:text-white">Audit Trail</p>
-                  <p className="mt-1 text-xs text-slate-500">Approvals, suspensions, account changes, and payments are logged — see Audit Logs.</p>
+                  <p className="mt-1 text-xs text-slate-500">Approvals, suspensions, account changes, and payments are logged, see Audit Logs.</p>
                 </div>
                 <div className="rounded-xl border border-slate-100 px-4 py-3 dark:border-white/5">
                   <p className="font-semibold text-slate-900 dark:text-white">Account Control</p>

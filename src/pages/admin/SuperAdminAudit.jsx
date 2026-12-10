@@ -31,7 +31,7 @@ export default function SuperAdminAudit() {
       <div className="mb-6">
         <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Audit Logs</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Every platform-level action — approvals, suspensions, plan changes, broadcasts
+          Every platform-level action, approvals, suspensions, plan changes, broadcasts
         </p>
       </div>
 
@@ -40,7 +40,7 @@ export default function SuperAdminAudit() {
       ) : logs.length === 0 ? (
         <div className="flex h-40 flex-col items-center justify-center gap-2 text-slate-500">
           <Shield className="h-8 w-8 opacity-30" />
-          <span className="text-sm">No audit entries yet — actions are recorded from now on</span>
+          <span className="text-sm">No audit entries yet, actions are recorded from now on</span>
         </div>
       ) : (
         <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10">
@@ -58,7 +58,7 @@ export default function SuperAdminAudit() {
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-slate-900 dark:text-white">
                     {meta.label}
-                    {log.details?.tenant_name && <span className="font-normal text-slate-500"> — {log.details.tenant_name}</span>}
+                    {log.details?.tenant_name && <span className="font-normal text-slate-500">, {log.details.tenant_name}</span>}
                   </p>
                   <p className="text-xs text-slate-500">
                     by {log.actor_email || 'unknown'}

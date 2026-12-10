@@ -21,7 +21,7 @@ export default function ValidateReturnModal({ onClose, onSubmit }) {
       <div onClick={(e) => e.stopPropagation()} className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
         <h3 className="mb-1 font-bold text-slate-900 dark:text-white">Confirm Goods Received</h3>
         <p className="mb-3 text-xs text-slate-500">
-          Physically inspect the returned goods before validating — this is what actually restores stock.
+          Physically inspect the returned goods before validating, this is what actually restores stock.
         </p>
         <div className="space-y-1.5">
           {CONDITIONS.map((c) => (

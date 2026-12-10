@@ -35,3 +35,4 @@ DESKTOP-LICENSE-KEY-LOCAL.txt
 # build artifacts / shell junk
 *.apk
 nul
+lintbase/

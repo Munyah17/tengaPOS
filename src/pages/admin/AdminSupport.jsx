@@ -71,7 +71,7 @@ function NewTicketModal({ tenants, onClose, onCreated }) {
           onChange={(e) => setTenantId(e.target.value)}
           className="mt-1 mb-3 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-white/10 dark:bg-slate-800 dark:text-white"
         >
-          <option value="">— No tenant / internal —</option>
+          <option value="">- No tenant / internal -</option>
           {tenants.map((t) => (
             <option key={t.id} value={t.id}>{t.name}</option>
           ))}
@@ -188,7 +188,7 @@ export default function AdminSupport() {
       ) : tickets.length === 0 ? (
         <div className="flex h-40 flex-col items-center justify-center gap-2 text-slate-500">
           <LifeBuoy className="h-8 w-8 opacity-30" />
-          <span className="text-sm">No support tickets — log one when a client reports an issue</span>
+          <span className="text-sm">No support tickets, log one when a client reports an issue</span>
         </div>
       ) : (
         <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10">

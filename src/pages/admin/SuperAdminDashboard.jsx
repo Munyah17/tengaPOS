@@ -98,10 +98,10 @@ export default function SuperAdminDashboard() {
       {/* Header */}
       <div>
         <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Platform Dashboard</h1>
-        <p className="text-slate-600 dark:text-slate-400 mt-1">Full platform control — tenants, revenue, and operations</p>
+        <p className="text-slate-600 dark:text-slate-400 mt-1">Full platform control, tenants, revenue, and operations</p>
       </div>
 
-      {/* Pending approvals — the action queue, front and centre */}
+      {/* Pending approvals, the action queue, front and centre */}
       {pending.length > 0 && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 dark:border-amber-700/60 dark:bg-amber-900/20 p-5">
           <div className="flex items-center gap-2 mb-4">
@@ -138,7 +138,7 @@ export default function SuperAdminDashboard() {
         </div>
       )}
 
-      {/* Key metrics — real data only */}
+      {/* Key metrics, real data only */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           icon={Building2}
@@ -216,7 +216,7 @@ export default function SuperAdminDashboard() {
                       </span>
                     </td>
                     <td className="py-3 px-4 text-sm text-slate-600 dark:text-slate-400">
-                      {PLANS[tenant.plan_type]?.label || '—'}
+                      {PLANS[tenant.plan_type]?.label || '-'}
                     </td>
                     <td className="py-3 px-4 text-sm text-slate-600 dark:text-slate-400">
                       {new Date(tenant.created_at).toLocaleDateString('en-GB')}

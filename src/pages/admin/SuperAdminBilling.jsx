@@ -62,13 +62,13 @@ function CreateInvoiceModal({ tenants, onClose, onCreated }) {
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-500">Tenant</label>
             <select value={form.tenant_id} onChange={(e) => set('tenant_id', e.target.value)} required className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-800 dark:text-white">
-              <option value="">— Select tenant —</option>
+              <option value="">- Select tenant -</option>
               {tenants.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
           </div>
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-500">Description</label>
-            <input value={form.description} onChange={(e) => set('description', e.target.value)} required placeholder="e.g. BYOD Monthly Fee — August 2026" className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-800 dark:text-white" />
+            <input value={form.description} onChange={(e) => set('description', e.target.value)} required placeholder="e.g. BYOD Monthly Fee, August 2026" className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-800 dark:text-white" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -93,7 +93,7 @@ function CreateInvoiceModal({ tenants, onClose, onCreated }) {
                 <option value="halfyear">Every 6 months</option>
                 <option value="yearly">Yearly</option>
               </select>
-              <p className="mt-1 text-[11px] text-slate-400">No auto-charging yet — use "Generate Next Invoice" on the row when the next one is due.</p>
+              <p className="mt-1 text-[11px] text-slate-400">No auto-charging yet, use "Generate Next Invoice" on the row when the next one is due.</p>
             </div>
           )}
         </div>
@@ -268,7 +268,7 @@ export default function SuperAdminBilling() {
       <div className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-white/10 dark:bg-white/5">
         <h2 className="mb-4 text-lg font-bold text-slate-900 dark:text-white">Invoices</h2>
         {invoices.length === 0 ? (
-          <p className="py-8 text-center text-sm text-slate-500">No invoices yet — create one to charge a tenant.</p>
+          <p className="py-8 text-center text-sm text-slate-500">No invoices yet, create one to charge a tenant.</p>
         ) : (
           <div className="space-y-2">
             {invoices.map((inv) => (
@@ -314,7 +314,7 @@ export default function SuperAdminBilling() {
         <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
           <div className="flex items-center gap-2 text-sm text-slate-500"><DollarSign className="h-4 w-4" /> Once-Off Plan Value</div>
           <p className="mt-2 text-3xl font-extrabold text-slate-900 dark:text-white">${onceOffTotal.toFixed(2)}</p>
-          <p className="mt-1 text-xs text-slate-400">Standard & Pro — free renewal, Ts & Cs apply</p>
+          <p className="mt-1 text-xs text-slate-400">Standard & Pro, free renewal, Ts & Cs apply</p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
           <div className="flex items-center gap-2 text-sm text-slate-500"><Receipt className="h-4 w-4" /> Payments Collected</div>
@@ -324,7 +324,7 @@ export default function SuperAdminBilling() {
         <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
           <div className="flex items-center gap-2 text-sm text-slate-500"><Briefcase className="h-4 w-4" /> Custom-Quote Accounts</div>
           <p className="mt-2 text-3xl font-extrabold text-slate-900 dark:text-white">{customQuote.length}</p>
-          <p className="mt-1 text-xs text-slate-400">Business / Enterprise — billed separately</p>
+          <p className="mt-1 text-xs text-slate-400">Business / Enterprise, billed separately</p>
         </div>
       </div>
 

@@ -75,7 +75,7 @@ export default function SuperAdminVersions() {
     setPublishing(true)
     try {
       const { data: announcement, error: annErr } = await supabase.from('announcements').insert({
-        title: `${version.trim()} — ${title.trim()}`,
+        title: `${version.trim()} ${title.trim()}`,
         body: formatAnnouncementBody(cleanChanges),
         audience: 'all',
         is_published: true,

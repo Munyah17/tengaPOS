@@ -106,7 +106,7 @@ export default function Settings() {
       } else if (tries > 20) {
         clearInterval(timer)
         setConfirmingRef(false)
-        toast('Still confirming — this updates automatically once it clears.', { icon: '⏳' })
+        toast('Still confirming, this updates automatically once it clears.', { icon: '⏳' })
       }
     }, 3000)
     return () => clearInterval(timer)
@@ -167,9 +167,9 @@ export default function Settings() {
 
   // ─── Receipts Config: real, persisted receipt branding/paper/template ───
   const RECEIPT_TEMPLATES = [
-    { key: 'zimra_default', label: 'ZIMRA Default Receipt', hint: 'Standard ZIMRA-format receipt — no customisation.' },
+    { key: 'zimra_default', label: 'ZIMRA Default Receipt', hint: 'Standard ZIMRA-format receipt, no customisation.' },
     { key: 'zimra_customized', label: 'ZIMRA + Customisation', hint: 'ZIMRA format, with your own store info and footer message.' },
-    { key: 'fully_customized', label: 'Fully Customized Receipt', hint: 'Your own layout — hides the ZIMRA fiscal section even if fiscalisation is active.' },
+    { key: 'fully_customized', label: 'Fully Customized Receipt', hint: 'Your own layout, hides the ZIMRA fiscal section even if fiscalisation is active.' },
   ]
   const [branches, setBranches] = useState([])
   const [receiptConfigs, setReceiptConfigs] = useState([])
@@ -248,7 +248,7 @@ export default function Settings() {
           bank_details: receiptForm.bankDetails,
           com_port: receiptForm.comPort,
         })
-        toast.success("Receipt config updated — awaiting the owner's approval (reverts automatically in 48h if not approved)")
+        toast.success("Receipt config updated, awaiting the owner's approval (reverts automatically in 48h if not approved)")
         loadPendingChanges()
       } else {
         await submitReceiptConfig({ ...receiptForm, branchId: scopeBranchId || null })
@@ -269,7 +269,7 @@ export default function Settings() {
     try {
       const url = await uploadDocumentLogo(tenant.id, file)
       setReceiptForm((f) => ({ ...f, logoUrl: url }))
-      toast.success('Logo uploaded — click Save to apply it to quotes and invoices')
+      toast.success('Logo uploaded, click Save to apply it to quotes and invoices')
     } catch (err) {
       toast.error(err.message || 'Failed to upload logo')
     } finally {
@@ -749,7 +749,7 @@ export default function Settings() {
           name: businessName.trim(),
           currency,
         })
-        toast.success("Settings updated — awaiting the owner's approval (reverts automatically in 48h if not approved)")
+        toast.success("Settings updated, awaiting the owner's approval (reverts automatically in 48h if not approved)")
         loadPendingChanges()
       } else {
         const { error } = await supabase
@@ -953,19 +953,19 @@ export default function Settings() {
       return
     }
     if (!isSupabaseConfigured) {
-      toast.error('Service not available — contact support')
+      toast.error('Service not available, contact support')
       return
     }
     setPingLoading(true)
     try {
       await pingDevice({ tenantId: tenant?.id, deviceID: fiscalForm.deviceID })
-      toast.success('Device reachable — connection OK')
+      toast.success('Device reachable, connection OK')
     } catch (err) {
       const msg = err?.message || ''
       if (msg.includes('not found') || msg.includes('404')) {
-        toast.error('ZIMRA service unavailable — contact support')
+        toast.error('ZIMRA service unavailable, contact support')
       } else {
-        toast.error('ZIMRA device unreachable — check device ID and ZIMRA FDMS status')
+        toast.error('ZIMRA device unreachable, check device ID and ZIMRA FDMS status')
       }
     } finally {
       setPingLoading(false)
@@ -1000,7 +1000,7 @@ export default function Settings() {
       </div>
 
       <div className="flex gap-6">
-        {/* Sidebar — desktop only */}
+        {/* Sidebar, desktop only */}
         <div className="hidden w-56 flex-shrink-0 md:block">
           <div className="space-y-1">
             {visibleSections.map((section) => (
@@ -1034,7 +1034,7 @@ export default function Settings() {
 
                 {isShopManager && findPendingChange('general') && (
                   <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-700/60 dark:bg-amber-900/20 dark:text-amber-300">
-                    Awaiting the owner's approval — reverts automatically in {hoursLeft(findPendingChange('general').expires_at)}h if not approved.
+                    Awaiting the owner's approval, reverts automatically in {hoursLeft(findPendingChange('general').expires_at)}h if not approved.
                   </div>
                 )}
 
@@ -1060,9 +1060,9 @@ export default function Settings() {
                   </select>
                 </div>
 
-                {/* VAT — free, but platform-gated: the Vendor must request it
+                {/* VAT, free, but platform-gated: the Vendor must request it
                     and have it verified/approved before it can be turned on.
-                    Once unlocked, it's a normal free switch — Vendor-only,
+                    Once unlocked, it's a normal free switch, Vendor-only,
                     Shop Managers see it greyed out, never editable. */}
                 {!vatUnlocked ? (
                   !isShopManager && (
@@ -1075,7 +1075,7 @@ export default function Settings() {
                       ) : (
                         <>
                           <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">
-                            Free — we just verify your VAT registration first.
+                            Free, we just verify your VAT registration first.
                           </p>
                           <div className="mt-3 space-y-2">
                             <input
@@ -1109,7 +1109,7 @@ export default function Settings() {
                     <div className="flex items-center justify-between">
                       <div>
                         <span className="text-sm font-semibold text-slate-900 dark:text-white">VAT (Value Added Tax)</span>
-                        <p className="text-xs text-slate-500">Shelf prices already include VAT — nothing is added at checkout.</p>
+                        <p className="text-xs text-slate-500">Shelf prices already include VAT, nothing is added at checkout.</p>
                       </div>
                       <label className={`relative inline-flex items-center ${isShopManager ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
                         <input
@@ -1174,7 +1174,7 @@ export default function Settings() {
                 {posMode === 'pharmacy' && (
                   <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
                     <span className="text-sm font-semibold text-slate-900 dark:text-white">Health263 Facility ID</span>
-                    <p className="mb-2 text-xs text-slate-500">Optional — reserved for a future health263.system integration. Nothing reads this yet.</p>
+                    <p className="mb-2 text-xs text-slate-500">Optional, reserved for a future health263.system integration. Nothing reads this yet.</p>
                     <input
                       type="text"
                       value={health263FacilityId}
@@ -1340,7 +1340,7 @@ export default function Settings() {
                         )}
                       </div>
                       <p className="text-xs text-slate-500">
-                        Accept EcoCash, OneMoney, InnBucks and Omari via Paynow hosted checkout. Each vendor uses their own Paynow account — TengaPOS never touches payment data.
+                        Accept EcoCash, OneMoney, InnBucks and Omari via Paynow hosted checkout. Each vendor uses their own Paynow account, TengaPOS never touches payment data.
                       </p>
                     </div>
                   </div>
@@ -1406,7 +1406,7 @@ export default function Settings() {
                   <div>
                     <h3 className="text-lg font-bold text-slate-900 dark:text-white">ZIMRA Fiscalisation</h3>
                     <p className="text-sm text-slate-500">
-                      Optional add-on — issue ZIMRA-compliant receipts and file fiscal day returns.
+                      Optional add-on, issue ZIMRA-compliant receipts and file fiscal day returns.
                       From ${fiscalPricing.monthly?.price ?? 20}/month.
                     </p>
                   </div>
@@ -1475,8 +1475,8 @@ export default function Settings() {
                           {fiscalRequesting
                             ? 'Processing…'
                             : fiscalPayMethod === 'cash'
-                              ? `Request Fiscalisation — $${fiscalPricing[fiscalPeriod]?.price} cash`
-                              : `Request Fiscalisation — pay $${fiscalPricing[fiscalPeriod]?.price} now`}
+                              ? `Request Fiscalisation $${fiscalPricing[fiscalPeriod]?.price} cash`
+                              : `Request Fiscalisation, pay $${fiscalPricing[fiscalPeriod]?.price} now`}
                         </button>
                       </>
                     )}
@@ -1499,7 +1499,7 @@ export default function Settings() {
                         ? 'Request this add-on above before you can turn it on'
                         : fiscalForm.isEnabled
                         ? 'Receipts will be submitted to ZIMRA FDMS on each sale'
-                        : 'Disabled — the fields below are locked until you enable it'}
+                        : 'Disabled, the fields below are locked until you enable it'}
                     </p>
                   </div>
                   <label className={`relative inline-flex items-center ${fiscalUnlocked ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}`}>
@@ -1702,7 +1702,7 @@ export default function Settings() {
                   <div>
                     <h3 className="text-lg font-bold text-slate-900 dark:text-white">Accounting & ERP</h3>
                     <p className="text-sm text-slate-500">
-                      Optional add-on — HR & Payroll and Invoicing, in one bundle. ${ERP_PRICING.monthly.price}/month.
+                      Optional add-on, HR & Payroll and Invoicing, in one bundle. ${ERP_PRICING.monthly.price}/month.
                     </p>
                   </div>
                   {erpUnlocked && (
@@ -1769,8 +1769,8 @@ export default function Settings() {
                           {erpRequesting
                             ? 'Processing…'
                             : erpPayMethod === 'cash'
-                              ? `Request Accounting & ERP — $${ERP_PRICING[erpPeriod]?.price} cash`
-                              : `Request Accounting & ERP — pay $${ERP_PRICING[erpPeriod]?.price} now`}
+                              ? `Request Accounting & ERP $${ERP_PRICING[erpPeriod]?.price} cash`
+                              : `Request Accounting & ERP, pay $${ERP_PRICING[erpPeriod]?.price} now`}
                         </button>
                       </>
                     )}
@@ -1882,7 +1882,7 @@ export default function Settings() {
                   <div>
                     <h3 className="text-lg font-bold text-slate-900 dark:text-white">AI Insights</h3>
                     <p className="text-sm text-slate-500">
-                      Optional add-on — AI-powered sales, pricing, and stock recommendations. ${AI_PRICING.monthly.price}/month.
+                      Optional add-on, AI-powered sales, pricing, and stock recommendations. ${AI_PRICING.monthly.price}/month.
                     </p>
                   </div>
                   {aiUnlocked && (
@@ -1949,8 +1949,8 @@ export default function Settings() {
                           {aiRequesting
                             ? 'Processing…'
                             : aiPayMethod === 'cash'
-                              ? `Request AI Insights — $${AI_PRICING[aiPeriod]?.price} cash`
-                              : `Request AI Insights — pay $${AI_PRICING[aiPeriod]?.price} now`}
+                              ? `Request AI Insights $${AI_PRICING[aiPeriod]?.price} cash`
+                              : `Request AI Insights, pay $${AI_PRICING[aiPeriod]?.price} now`}
                         </button>
                       </>
                     )}
@@ -1978,7 +1978,7 @@ export default function Settings() {
                   <div>
                     <h3 className="text-lg font-bold text-slate-900 dark:text-white">WhatsApp Receipts</h3>
                     <p className="text-sm text-slate-500">
-                      Optional add-on — push a PDF receipt straight to a customer's WhatsApp from the receipt screen. ${WHATSAPP_PRICING.monthly.price}/month.
+                      Optional add-on, push a PDF receipt straight to a customer's WhatsApp from the receipt screen. ${WHATSAPP_PRICING.monthly.price}/month.
                     </p>
                   </div>
                   {whatsappUnlocked && (
@@ -1993,7 +1993,7 @@ export default function Settings() {
                   <div className="rounded-2xl border-2 border-green-300 bg-green-50 p-5 dark:border-green-700/50 dark:bg-green-900/20">
                     <h4 className="font-bold text-green-900 dark:text-green-200">Activate WhatsApp Receipts</h4>
                     <p className="mt-1 text-sm text-green-800 dark:text-green-300">
-                      Choose a period and pay online — it unlocks automatically.
+                      Choose a period and pay online, it unlocks automatically.
                     </p>
                     <div className="mt-3 grid grid-cols-2 gap-2">
                       {Object.entries(WHATSAPP_PRICING).map(([key, p]) => (
@@ -2034,7 +2034,7 @@ export default function Settings() {
                       disabled={whatsappRequesting}
                       className="mt-4 w-full rounded-xl bg-green-600 py-2.5 text-sm font-bold text-white hover:bg-green-700 disabled:opacity-60 sm:w-auto sm:px-6"
                     >
-                      {whatsappRequesting ? 'Processing…' : `Subscribe — pay $${WHATSAPP_PRICING[whatsappPeriod]?.price} now`}
+                      {whatsappRequesting ? 'Processing…' : `Subscribe, pay $${WHATSAPP_PRICING[whatsappPeriod]?.price} now`}
                     </button>
                   </div>
                 )}
@@ -2072,12 +2072,12 @@ export default function Settings() {
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <p className="text-xs font-semibold uppercase text-slate-400">Brand Name</p>
-                        <p className="text-sm text-slate-900 dark:text-white">{tenant.whitelabel.brand_name || '—'}</p>
+                        <p className="text-sm text-slate-900 dark:text-white">{tenant.whitelabel.brand_name || '-'}</p>
                       </div>
                       <div>
                         <p className="text-xs font-semibold uppercase text-slate-400">Support Contact</p>
                         <p className="text-sm text-slate-900 dark:text-white">
-                          {tenant.whitelabel.support_email || tenant.whitelabel.support_phone || '—'}
+                          {tenant.whitelabel.support_email || tenant.whitelabel.support_phone || '-'}
                         </p>
                       </div>
                       {tenant.whitelabel.tagline && (
@@ -2143,14 +2143,14 @@ export default function Settings() {
                 <div>
                   <h3 className="text-lg font-bold text-slate-900 dark:text-white">Receipts Config</h3>
                   <p className="mt-1 text-sm text-slate-500">
-                    What actually prints on the receipt — store details, TIN, paper size, and layout.
+                    What actually prints on the receipt, store details, TIN, paper size, and layout.
                     {role === 'shop_manager' && " Changes take effect right away, but revert automatically if the business owner hasn't approved them within 48 hours."}
                   </p>
                 </div>
 
                 {isShopManager && findPendingChange('receipts_config', scopeBranchId || null) && (
                   <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-700/60 dark:bg-amber-900/20 dark:text-amber-300">
-                    Awaiting the owner's approval — reverts automatically in {hoursLeft(findPendingChange('receipts_config', scopeBranchId || null).expires_at)}h if not approved.
+                    Awaiting the owner's approval, reverts automatically in {hoursLeft(findPendingChange('receipts_config', scopeBranchId || null).expires_at)}h if not approved.
                   </div>
                 )}
 
@@ -2163,7 +2163,7 @@ export default function Settings() {
                     {pendingConfigs.map((c) => (
                       <div key={c.id} className="flex items-center justify-between gap-3 rounded-lg bg-white p-3 text-sm dark:bg-slate-900">
                         <span className="text-slate-700 dark:text-slate-300">
-                          {c.branches?.name || 'Unknown branch'} — {RECEIPT_TEMPLATES.find(t => t.key === c.template_mode)?.label}
+                          {c.branches?.name || 'Unknown branch'}, {RECEIPT_TEMPLATES.find(t => t.key === c.template_mode)?.label}
                         </span>
                         <div className="flex flex-shrink-0 gap-2">
                           <button onClick={() => handleApproveReceiptConfig(c.id)} className="rounded-lg bg-green-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-700">Approve</button>
@@ -2174,7 +2174,7 @@ export default function Settings() {
                   </div>
                 )}
 
-                {/* Scope selector — every branch can carry its own template/details
+                {/* Scope selector, every branch can carry its own template/details
                     entirely independent of the others; this is a picker, not a
                     single all-or-one-branch choice. Each chip shows what that
                     branch is currently set to, so it's clear at a glance which
@@ -2215,7 +2215,7 @@ export default function Settings() {
                   )}
                   {role === 'vendor' && (
                     <p className="mt-1.5 text-xs text-slate-500">
-                      Each branch keeps its own store name, address, TIN, and template — pick a branch above, set what you want, and save. Branches left on "Using default" print with the tenant-wide default you set for "All Branches."
+                      Each branch keeps its own store name, address, TIN, and template, pick a branch above, set what you want, and save. Branches left on "Using default" print with the tenant-wide default you set for "All Branches."
                     </p>
                   )}
                 </div>
@@ -2351,7 +2351,7 @@ export default function Settings() {
                   </div>
                   <div>
                     <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">VAT Registration No.</label>
-                    {/* VAT is switched off for this tenant (General settings) —
+                    {/* VAT is switched off for this tenant (General settings) -
                         field stays visible but locked, and never prints. */}
                     <input
                       type="text"
@@ -2379,7 +2379,7 @@ export default function Settings() {
                 <div>
                   <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
                     Custom Lines (optional)
-                    <span className="ml-2 font-normal text-slate-400">Website, socials, return policy — anything else you want printed</span>
+                    <span className="ml-2 font-normal text-slate-400">Website, socials, return policy, anything else you want printed</span>
                   </label>
                   <div className="space-y-2">
                     {receiptForm.customLines.map((line, i) => (
@@ -2459,7 +2459,7 @@ export default function Settings() {
                     />
                     <p className="mt-1 text-xs text-slate-500">
                       For a Bluetooth thermal printer that only supports classic Bluetooth (most cheap/generic printers,
-                      e.g. MPT-11) — Web Bluetooth can't reach these at all. Pair it in Windows' own Bluetooth settings
+                      e.g. MPT-11), Web Bluetooth can't reach these at all. Pair it in Windows' own Bluetooth settings
                       first (it'll appear as a COM port there), enter that port here, and the TengaPOS Print Agent will
                       send print jobs straight to it. Leave blank to print via the normal Windows printer/spooler instead.
                     </p>
@@ -2494,7 +2494,7 @@ export default function Settings() {
                 <h3 className="text-lg font-bold text-slate-900 dark:text-white">Notifications</h3>
                 <p className="text-sm text-slate-500">
                   Low-stock alerts, kitchen order updates, and platform announcements appear automatically
-                  in the bell icon at the top of every page — no setup needed.
+                  in the bell icon at the top of every page, no setup needed.
                 </p>
               </div>
             )}
@@ -2508,7 +2508,7 @@ export default function Settings() {
                     <div>
                       <span className="text-sm font-semibold text-slate-900 dark:text-white">Download Your Data</span>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        Export all your products, orders, transactions, staff, branches, and tasks as a single file —
+                        Export all your products, orders, transactions, staff, branches, and tasks as a single file -
                         useful for backups or if you close your account.
                       </p>
                     </div>
@@ -2531,7 +2531,7 @@ export default function Settings() {
                   <span className="text-sm font-semibold text-red-700 dark:text-red-400">Delete Test Data</span>
                   <p className="mt-0.5 text-xs text-slate-500">
                     For clearing out test sales made while setting up, before you go live. Permanently deletes
-                    orders, transactions, quotations/invoices, and job cards created in the date range below —
+                    orders, transactions, quotations/invoices, and job cards created in the date range below -
                     products, customers, staff, and branches are never touched. This does not restore stock
                     quantities changed by the deleted sales. This cannot be undone.
                   </p>

@@ -151,7 +151,7 @@ function RestaurantOrders({ orders }) {
                 <span className={isOverdue ? 'font-bold text-red-600 dark:text-red-400' : ''}>{order.elapsed}m ago</span>
                 <span className="font-semibold text-slate-800 dark:text-slate-200">{formatCurrency(order.total)}</span>
               </div>
-              {/* Ring Kitchen — optional, for when order is delayed */}
+              {/* Ring Kitchen, optional, for when order is delayed */}
               <button
                 onClick={() => ringKitchen(order.id)}
                 disabled={hasRinged}
@@ -290,7 +290,7 @@ export default function Orders() {
       categories,
       categoryList: categories.join(', '),
       total: parseFloat(o.total),
-      method: o.payment_method || '—',
+      method: o.payment_method || '-',
       status: o.status,
       _raw: o,
     }
@@ -341,7 +341,7 @@ export default function Orders() {
             <div className="flex flex-wrap items-center gap-2">
               <DateInput value={dateFrom} onChange={e => setDateFrom(e.target.value)} placeholder="From" className="w-36" />
               <TimeField value={timeFrom} onChange={e => setTimeFrom(e.target.value)} />
-              <span className="text-xs text-slate-400">—</span>
+              <span className="text-xs text-slate-400">-</span>
               <DateInput value={dateTo} onChange={e => setDateTo(e.target.value)} placeholder="To" className="w-36" />
               <TimeField value={timeTo} onChange={e => setTimeTo(e.target.value)} />
               {!isToday && (
@@ -364,7 +364,7 @@ export default function Orders() {
               <button
                 onClick={() => setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))}
                 className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-                title={sortDir === 'desc' ? 'Descending — click for ascending' : 'Ascending — click for descending'}
+                title={sortDir === 'desc' ? 'Descending, click for ascending' : 'Ascending, click for descending'}
               >
                 <ArrowUpDown className="h-4 w-4" />
               </button>
@@ -376,7 +376,7 @@ export default function Orders() {
       {!isRestaurant && (
         <p className="mb-4 text-xs text-slate-500">
           {isToday ? "Today's orders" : 'Showing orders for selected date range'}
-          {' — '}{orders.length} order{orders.length !== 1 ? 's' : ''} · Total {formatCurrency(ordersTotal)}
+          {', '}{orders.length} order{orders.length !== 1 ? 's' : ''} · Total {formatCurrency(ordersTotal)}
         </p>
       )}
 
@@ -396,7 +396,7 @@ export default function Orders() {
               {orders.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="py-16 text-center text-sm text-slate-400">
-                    No orders yet — complete a sale on the POS to see it here.
+                    No orders yet, complete a sale on the POS to see it here.
                   </td>
                 </tr>
               ) : orders.map((order) => (
@@ -409,10 +409,10 @@ export default function Orders() {
                   <td className="px-4 py-3 text-sm font-mono font-medium text-slate-900 dark:text-white">{order.id}</td>
                   <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{formatDateTime(order.date)}</td>
                   <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{order.customer}</td>
-                  <td className="px-4 py-3 max-w-[260px] truncate text-sm font-medium text-slate-800 dark:text-slate-200" title={order.itemNames}>{order.itemNames || '—'}</td>
+                  <td className="px-4 py-3 max-w-[260px] truncate text-sm font-medium text-slate-800 dark:text-slate-200" title={order.itemNames}>{order.itemNames || '-'}</td>
                   <td className="px-4 py-3">
                     {order.categories.length === 0 ? (
-                      <span className="text-sm text-slate-400">—</span>
+                      <span className="text-sm text-slate-400">-</span>
                     ) : (
                       <div className="flex flex-wrap gap-1 max-w-[160px]">
                         {order.categories.slice(0, 2).map((c) => (
@@ -486,7 +486,7 @@ export default function Orders() {
               </div>
               <div>
                 <p className="text-slate-400">Served by</p>
-                <p className="font-medium text-slate-900 dark:text-white">{viewOrder._raw.users?.name || '—'}</p>
+                <p className="font-medium text-slate-900 dark:text-white">{viewOrder._raw.users?.name || '-'}</p>
               </div>
             </div>
             <div>

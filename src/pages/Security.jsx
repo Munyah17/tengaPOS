@@ -102,7 +102,7 @@ export default function Security() {
       <div className="mb-6">
         <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Security</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          No-Sale drawer opens and SOS alerts — the two things that previously left zero trace.
+          No-Sale drawer opens and SOS alerts, the two things that previously left zero trace.
         </p>
       </div>
 
@@ -141,10 +141,10 @@ export default function Security() {
                   {events.map((e) => (
                     <tr key={e.id} className="border-b border-slate-100 dark:border-slate-800">
                       <td className="px-4 py-2 text-sm text-slate-500">{formatDateTime(e.created_at)}</td>
-                      <td className="px-4 py-2 text-sm font-medium text-slate-900 dark:text-white">{e.opener?.name || '—'}</td>
-                      <td className="px-4 py-2 text-sm text-slate-500">{e.branches?.name || '—'}</td>
+                      <td className="px-4 py-2 text-sm font-medium text-slate-900 dark:text-white">{e.opener?.name || '-'}</td>
+                      <td className="px-4 py-2 text-sm text-slate-500">{e.branches?.name || '-'}</td>
                       <td className="px-4 py-2 text-sm text-slate-500">{DRAWER_REASONS[e.reason] || e.reason}</td>
-                      <td className="px-4 py-2 text-sm text-slate-500">{e.note || '—'}</td>
+                      <td className="px-4 py-2 text-sm text-slate-500">{e.note || '-'}</td>
                       <td className="px-4 py-2"><StatusBadge status={e.status} /></td>
                       <td className="px-4 py-2 text-right">
                         {e.status === 'pending' ? (
@@ -165,7 +165,7 @@ export default function Security() {
                             </button>
                           </>
                         ) : (
-                          <span className="text-xs text-slate-400">by {e.reviewer?.name || '—'}</span>
+                          <span className="text-xs text-slate-400">by {e.reviewer?.name || '-'}</span>
                         )}
                       </td>
                     </tr>
@@ -178,7 +178,7 @@ export default function Security() {
       ) : (
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
           {alerts.length === 0 ? (
-            <p className="py-10 text-center text-sm text-slate-400">No SOS alerts have ever been triggered — good.</p>
+            <p className="py-10 text-center text-sm text-slate-400">No SOS alerts have ever been triggered, good.</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full">
@@ -193,8 +193,8 @@ export default function Security() {
                   {alerts.map((a) => (
                     <tr key={a.id} className={`border-b border-slate-100 dark:border-slate-800 ${!a.resolved ? 'bg-red-50 dark:bg-red-950/20' : ''}`}>
                       <td className="px-4 py-2 text-sm text-slate-500">{formatDateTime(a.created_at)}</td>
-                      <td className="px-4 py-2 text-sm font-medium text-slate-900 dark:text-white">{a.triggerer?.name || '—'}</td>
-                      <td className="px-4 py-2 text-sm text-slate-500">{a.branches?.name || '—'}</td>
+                      <td className="px-4 py-2 text-sm font-medium text-slate-900 dark:text-white">{a.triggerer?.name || '-'}</td>
+                      <td className="px-4 py-2 text-sm text-slate-500">{a.branches?.name || '-'}</td>
                       <td className="px-4 py-2">
                         {a.resolved
                           ? <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-bold text-green-700 dark:bg-green-950 dark:text-green-400"><CheckCircle2 className="h-3 w-3" /> Resolved</span>
@@ -210,7 +210,7 @@ export default function Security() {
                             <CheckCircle2 className="h-3.5 w-3.5" /> Mark Resolved
                           </button>
                         ) : (
-                          <span className="text-xs text-slate-400">by {a.resolver?.name || '—'}{a.resolved_note ? ` — ${a.resolved_note}` : ''}</span>
+                          <span className="text-xs text-slate-400">by {a.resolver?.name || '-'}{a.resolved_note ? ` ${a.resolved_note}` : ''}</span>
                         )}
                       </td>
                     </tr>
@@ -226,7 +226,7 @@ export default function Security() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 dark:bg-slate-900">
             <h3 className="mb-1 text-lg font-bold text-slate-900 dark:text-white">Flag this drawer event</h3>
-            <p className="mb-3 text-sm text-slate-500">The drawer already opened — this marks it for follow-up, not a reversal.</p>
+            <p className="mb-3 text-sm text-slate-500">The drawer already opened, this marks it for follow-up, not a reversal.</p>
             <textarea
               value={flagNote}
               onChange={(e) => setFlagNote(e.target.value)}

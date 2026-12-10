@@ -31,7 +31,7 @@ const sections = [
   },
   {
     title: 'Governing law',
-    body: 'These terms are governed by the laws of Zimbabwe. Contact us first to resolve any dispute — WhatsApp +263 773 909 307.',
+    body: 'These terms are governed by the laws of Zimbabwe. Contact us first to resolve any dispute, WhatsApp +263 773 909 307.',
   },
 ]
 

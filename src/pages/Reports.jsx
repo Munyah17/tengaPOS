@@ -137,7 +137,7 @@ export default function Reports() {
 
       if (format === 'csv') exportToCSV(rows, filename, undefined, summaryRows)
       else if (format === 'excel') exportToExcel(rows, filename, undefined, summaryRows)
-      else exportToPDF(rows, TRANSACTION_COLUMNS, `Sales Report — ${label}`, filename, tenant?.whitelabel?.enabled ? tenant.whitelabel.primary_color : null, summaryRows)
+      else exportToPDF(rows, TRANSACTION_COLUMNS, `Sales Report ${label}`, filename, tenant?.whitelabel?.enabled ? tenant.whitelabel.primary_color : null, summaryRows)
       toast.success(`Exported ${rows.length} transaction${rows.length !== 1 ? 's' : ''}`)
       setExportOpen(false)
     } catch (err) {
@@ -235,7 +235,7 @@ export default function Reports() {
                   placeholder="e.g. 50.00"
                   className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                 />
-                <p className="mt-1 text-[10px] text-slate-400">Leave blank to skip — the export will still include a Total row.</p>
+                <p className="mt-1 text-[10px] text-slate-400">Leave blank to skip, the export will still include a Total row.</p>
               </div>
 
               <div className="mt-3 grid grid-cols-3 gap-1.5">
@@ -267,7 +267,7 @@ export default function Reports() {
         </div>
       </div>
 
-      {/* Period selector — filters the summary cards and branch breakdown below.
+      {/* Period selector, filters the summary cards and branch breakdown below.
           Grid, not flex-wrap: 4 items at intrinsic widths wrapped Custom
           onto its own row on a phone -- a grid forces all 4 into one neat
           row/columns instead. */}
@@ -331,7 +331,7 @@ export default function Reports() {
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <DateInput value={reportCustomStart} onChange={(e) => setReportCustomStart(e.target.value)} placeholder="From" className="w-36" />
           <TimeField value={reportCustomStartTime} onChange={(e) => setReportCustomStartTime(e.target.value)} label="" />
-          <span className="text-xs text-slate-400">—</span>
+          <span className="text-xs text-slate-400">-</span>
           <DateInput value={reportCustomEnd} onChange={(e) => setReportCustomEnd(e.target.value)} placeholder="To" className="w-36" />
           <TimeField value={reportCustomEndTime} onChange={(e) => setReportCustomEndTime(e.target.value)} label="" />
         </div>
@@ -367,7 +367,7 @@ export default function Reports() {
         <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 py-24 dark:border-slate-700">
           <BarChart3 className="mb-3 h-12 w-12 text-slate-300 dark:text-slate-700" />
           <p className="text-sm font-medium text-slate-500">No sales data yet</p>
-          <p className="mt-1 text-xs text-slate-400">Start selling on the POS — charts will populate automatically</p>
+          <p className="mt-1 text-xs text-slate-400">Start selling on the POS, charts will populate automatically</p>
         </div>
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">

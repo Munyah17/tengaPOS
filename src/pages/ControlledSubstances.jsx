@@ -59,7 +59,7 @@ export default function ControlledSubstances() {
           <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900 dark:text-white">
             <ShieldAlert className="h-5 w-5 text-brand-600" /> Controlled Substances
           </h1>
-          <p className="text-sm text-slate-500">Running audit trail for every controlled-substance movement — dispensed, received, and adjusted.</p>
+          <p className="text-sm text-slate-500">Running audit trail for every controlled-substance movement, dispensed, received, and adjusted.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <DateInput value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} placeholder="From" className="w-36" />
@@ -100,7 +100,7 @@ export default function ControlledSubstances() {
                     </td>
                     <td className={`px-4 py-3 text-sm font-medium ${r.qty < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>{r.qty > 0 ? '+' : ''}{r.qty}</td>
                     <td className="px-4 py-3 text-sm font-semibold text-slate-900 dark:text-white">{r.balance}</td>
-                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{r.schedule || '—'}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{r.schedule || '-'}</td>
                     <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{r.by}</td>
                   </tr>
                 )

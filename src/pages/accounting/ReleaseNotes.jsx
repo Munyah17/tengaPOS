@@ -55,7 +55,7 @@ export default function ReleaseNotes() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">Release Notes</h2>
-          <p className="text-sm text-slate-500">Goods-issued tracking — does not affect inventory stock</p>
+          <p className="text-sm text-slate-500">Goods-issued tracking, does not affect inventory stock</p>
         </div>
         <div className="flex gap-2">
           <button onClick={load} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /></button>
@@ -90,7 +90,7 @@ export default function ReleaseNotes() {
             <div>
               <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Customer</label>
               <select value={form.customerId} onChange={(e) => setForm((f) => ({ ...f, customerId: e.target.value }))} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white">
-                <option value="">—</option>
+                <option value="">-</option>
                 {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>

@@ -123,7 +123,7 @@ export function useTenantNotifications({ tenantId, posMode, role, userId, limit 
       // Keyed by count so a NEW request re-flags unread even if an earlier
       // batch was marked read
       id: `requests-${pendingApprovals}`,
-      text: `${pendingApprovals} approval${pendingApprovals !== 1 ? 's' : ''} waiting for you — open Requests`,
+      text: `${pendingApprovals} approval${pendingApprovals !== 1 ? 's' : ''} waiting for you, open Requests`,
       time: 'now',
       ts: new Date().toISOString(),
       icon: Inbox,
@@ -133,7 +133,7 @@ export function useTenantNotifications({ tenantId, posMode, role, userId, limit 
       const hoursLeft = Math.max(0, Math.round((new Date(c.expires_at) - Date.now()) / 3600000))
       return {
         id: `pending-change-${c.id}`,
-        text: `Your ${CONFIG_AREA_LABEL[c.config_area] || c.config_area} change is awaiting approval — reverts in ${hoursLeft}h if not approved`,
+        text: `Your ${CONFIG_AREA_LABEL[c.config_area] || c.config_area} change is awaiting approval, reverts in ${hoursLeft}h if not approved`,
         time: 'now',
         ts: new Date().toISOString(),
         icon: ClipboardEdit,

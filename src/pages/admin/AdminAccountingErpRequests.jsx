@@ -120,7 +120,7 @@ export default function AdminAccountingErpRequests() {
       <div className="mb-6">
         <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Accounting & ERP Requests</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Cash payment approvals + manual activation ($5/month) — covers HR & Payroll and Invoicing.
+          Cash payment approvals + manual activation ($5/month), covers HR & Payroll and Invoicing.
         </p>
       </div>
 
@@ -132,7 +132,7 @@ export default function AdminAccountingErpRequests() {
         {loading ? (
           <p className="py-6 text-center text-sm text-slate-500">Loading…</p>
         ) : pending.length === 0 ? (
-          <p className="py-6 text-center text-sm text-slate-500">No pending requests — all caught up.</p>
+          <p className="py-6 text-center text-sm text-slate-500">No pending requests, all caught up.</p>
         ) : (
           <div className="space-y-2">
             {pending.map((req) => (
@@ -175,7 +175,7 @@ export default function AdminAccountingErpRequests() {
             onChange={(e) => setAssignTenant(e.target.value)}
             className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none dark:border-white/10 dark:bg-slate-800 dark:text-white"
           >
-            <option value="">— Select business —</option>
+            <option value="">- Select business -</option>
             {tenants.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}{t.features?.accounting_erp ? ' (already active)' : ''}

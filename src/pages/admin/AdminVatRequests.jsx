@@ -86,7 +86,7 @@ export default function AdminVatRequests() {
       <div className="mb-6">
         <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">VAT Requests</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Vendors must request VAT before they can charge it — verify their VAT registration, then approve.
+          Vendors must request VAT before they can charge it, verify their VAT registration, then approve.
         </p>
       </div>
 
@@ -98,7 +98,7 @@ export default function AdminVatRequests() {
         {loading ? (
           <p className="py-6 text-center text-sm text-slate-500">Loading…</p>
         ) : pending.length === 0 ? (
-          <p className="py-6 text-center text-sm text-slate-500">No pending requests — all caught up.</p>
+          <p className="py-6 text-center text-sm text-slate-500">No pending requests, all caught up.</p>
         ) : (
           <div className="space-y-2">
             {pending.map((req) => (

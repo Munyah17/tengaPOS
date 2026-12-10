@@ -73,7 +73,7 @@ function RecordPaymentModal({ doc, currency, onClose, onPaid }) {
   }
 
   return (
-    <Modal isOpen={!!doc} onClose={onClose} title={`Payments — ${doc.doc_number}`}>
+    <Modal isOpen={!!doc} onClose={onClose} title={`Payments ${doc.doc_number}`}>
       <div className="mb-4 grid grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-center dark:border-slate-800 dark:bg-slate-800/50">
         <div><p className="text-xs text-slate-400">Total</p><p className="font-bold text-slate-900 dark:text-white">{fmt(doc.total)}</p></div>
         <div><p className="text-xs text-slate-400">Paid</p><p className="font-bold text-green-600 dark:text-green-400">{fmt(paidSoFar)}</p></div>
@@ -121,7 +121,7 @@ function RecordPaymentModal({ doc, currency, onClose, onPaid }) {
             <div key={p.id} className={`flex items-center justify-between rounded-xl border border-slate-100 px-3 py-2 text-sm dark:border-slate-800 ${p.voided_at ? 'opacity-50' : ''}`}>
               <div>
                 <p className="font-semibold text-slate-900 dark:text-white">{fmt(p.amount)} {p.voided_at && <span className="text-xs font-normal text-red-500">(voided)</span>}</p>
-                <p className="text-xs text-slate-400">{formatDateTime(p.paid_at)} · {p.method} · {p.users?.name || '—'}</p>
+                <p className="text-xs text-slate-400">{formatDateTime(p.paid_at)} · {p.method} · {p.users?.name || '-'}</p>
               </div>
               {!p.voided_at && (
                 <button onClick={() => handleVoid(p.id)} disabled={voidingId === p.id} className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-500 disabled:opacity-50 dark:hover:bg-red-950">
@@ -174,7 +174,7 @@ export default function Invoicing({ standalone = false } = {}) {
       const url = await uploadDocumentLogo(tenant.id, file)
       await submitReceiptConfig({ ...receiptConfig, branchId: null, logoUrl: url })
       useReceiptConfigStore.setState({ logoUrl: url })
-      toast.success('Logo added — it now prints on your quotes and invoices')
+      toast.success('Logo added, it now prints on your quotes and invoices')
     } catch (err) {
       toast.error(err.message || 'Failed to upload logo')
     } finally {
@@ -443,7 +443,7 @@ export default function Invoicing({ standalone = false } = {}) {
       {role === 'vendor' && !receiptConfig.logoUrl && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-dashed border-brand-300 bg-brand-50 px-4 py-3 dark:border-brand-700/50 dark:bg-brand-950/20">
           <p className="text-sm text-brand-800 dark:text-brand-300">
-            <b>Add your logo</b> — it'll print on every quote and invoice you send.
+            <b>Add your logo</b>, it'll print on every quote and invoice you send.
           </p>
           <label className="inline-flex flex-shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60">
             {uploadingLogo ? 'Uploading…' : 'Upload Logo'}
@@ -452,7 +452,7 @@ export default function Invoicing({ standalone = false } = {}) {
         </div>
       )}
 
-      {/* Type tabs — standalone (Workshop) mode shows these too: job cards
+      {/* Type tabs, standalone (Workshop) mode shows these too: job cards
           can now produce real invoices (JobCards.jsx -> "Invoice"), which
           need somewhere to be viewed/printed/paid. */}
       <div className="mb-4 inline-flex overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
@@ -477,7 +477,7 @@ export default function Invoicing({ standalone = false } = {}) {
           </div>
         ) : filtered.length === 0 ? (
           <div className="py-12 text-center text-sm text-slate-400">
-            No {docType === 'invoice' ? 'invoices' : 'quotations'} yet — click "New {docType === 'invoice' ? 'Invoice' : 'Quotation'}" to create one.
+            No {docType === 'invoice' ? 'invoices' : 'quotations'} yet, click "New {docType === 'invoice' ? 'Invoice' : 'Quotation'}" to create one.
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -569,7 +569,7 @@ export default function Invoicing({ standalone = false } = {}) {
                 className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               >
                 <option value="">Type new customer details below…</option>
-                {customers.map((c) => <option key={c.id} value={c.id}>{c.name}{c.phone ? ` — ${c.phone}` : ''}</option>)}
+                {customers.map((c) => <option key={c.id} value={c.id}>{c.name}{c.phone ? ` ${c.phone}` : ''}</option>)}
               </select>
             </div>
           )}
@@ -618,7 +618,7 @@ export default function Invoicing({ standalone = false } = {}) {
                 <div key={i} className="grid grid-cols-2 gap-2 sm:grid-cols-12 sm:items-start">
                   <div className="relative col-span-2 sm:col-span-3">
                     <input
-                      type="text" placeholder="Description — type an SKU or product name" value={item.description}
+                      type="text" placeholder="Description, type an SKU or product name" value={item.description}
                       onChange={(e) => { updateItem(i, 'description', e.target.value); setAutocompleteRow(i) }}
                       onFocus={() => setAutocompleteRow(i)}
                       onBlur={() => setTimeout(() => setAutocompleteRow((r) => (r === i ? null : r)), 150)}
@@ -642,7 +642,7 @@ export default function Invoicing({ standalone = false } = {}) {
                   </div>
                   <div className="col-span-1 flex flex-col gap-0.5 sm:col-span-2">
                     {item.is_service ? (
-                      <span className="flex h-[38px] items-center justify-center text-[10px] font-semibold uppercase text-slate-400" title="Service line — quantity doesn't apply">Service</span>
+                      <span className="flex h-[38px] items-center justify-center text-[10px] font-semibold uppercase text-slate-400" title="Service line, quantity doesn't apply">Service</span>
                     ) : (
                       // type="text" + inputMode="decimal": type="number"
                       // renders up/down spinner arrows (which also fight

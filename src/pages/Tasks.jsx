@@ -188,7 +188,7 @@ function TaskChat({ taskId, tenantId, myId }) {
       setComments((prev) => [...prev, row])
       setText('')
     } catch (err) {
-      toast.error(navigator.onLine ? (err.message || 'Failed to send message') : "You're offline — this needs a connection to save")
+      toast.error(navigator.onLine ? (err.message || 'Failed to send message') : "You're offline, this needs a connection to save")
     } finally {
       setSending(false)
     }
@@ -203,7 +203,7 @@ function TaskChat({ taskId, tenantId, myId }) {
         {loading ? (
           <p className="py-3 text-center text-xs text-slate-400">Loading…</p>
         ) : comments.length === 0 ? (
-          <p className="py-3 text-center text-xs text-slate-400">No messages yet — ask a question here.</p>
+          <p className="py-3 text-center text-xs text-slate-400">No messages yet, ask a question here.</p>
         ) : (
           comments.map((c) => (
             <div key={c.id} className={`max-w-[85%] rounded-xl px-3 py-2 text-sm ${c.author_id === myId ? 'ml-auto bg-brand-600 text-white' : 'bg-white text-slate-700 dark:bg-slate-900 dark:text-slate-200'}`}>
@@ -331,18 +331,18 @@ export default function Tasks() {
         })
         setTasks(prev => prev.map(t => t.id === optimistic.id ? dbRowToTask(created) : t))
       } catch (err) {
-        toast.error('Saved locally — sync error: ' + (err.message || ''))
+        toast.error('Saved locally, sync error: ' + (err.message || ''))
       }
     }
   }
 
-  const offlineMsg = () => (navigator.onLine ? undefined : "You're offline — this needs a connection to save")
+  const offlineMsg = () => (navigator.onLine ? undefined : "You're offline, this needs a connection to save")
 
   const accept = async (id) => {
     setTasks(prev => prev.map(t => t.id === id ? { ...t, status: 'in_progress', acceptedAt: new Date().toISOString() } : t))
     try {
       await updateTaskStatus(id, 'in_progress')
-      toast.success('Task accepted — get to it!')
+      toast.success('Task accepted, get to it!')
     } catch (err) {
       setTasks(prev => prev.map(t => t.id === id ? { ...t, status: 'pending', acceptedAt: null } : t))
       toast.error(offlineMsg() || err.message || 'Failed to accept task')
@@ -445,7 +445,7 @@ export default function Tasks() {
           {filteredTasks.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 py-16 dark:border-slate-700">
               <CheckCircle className="mb-3 h-10 w-10 text-slate-300 dark:text-slate-700" />
-              <p className="text-sm font-medium text-slate-500">{canAssign ? 'No tasks yet — assign one to staff' : 'No tasks assigned to you'}</p>
+              <p className="text-sm font-medium text-slate-500">{canAssign ? 'No tasks yet, assign one to staff' : 'No tasks assigned to you'}</p>
             </div>
           ) : filteredTasks.map((task) => {
             const StatusIcon = STATUS_ICON[task.status] || Clock
@@ -486,7 +486,7 @@ export default function Tasks() {
                         <span className={`flex items-center gap-1 ${isOverdue ? 'font-bold text-red-500' : ''}`}>
                           <Calendar className="h-3 w-3" />
                           Due {task.deadline}
-                          {isOverdue && ' — OVERDUE'}
+                          {isOverdue && ', OVERDUE'}
                         </span>
                       )}
                       {task.proofs?.length > 0 && (

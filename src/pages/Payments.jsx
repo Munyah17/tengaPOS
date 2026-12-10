@@ -38,7 +38,7 @@ function StatusBadge({ status }) {
 
 function ItemsPreview({ items }) {
   const [open, setOpen] = useState(false)
-  if (!items?.length) return <span className="text-slate-400">—</span>
+  if (!items?.length) return <span className="text-slate-400">-</span>
   return (
     <div>
       <button
@@ -57,7 +57,7 @@ function ItemsPreview({ items }) {
             className="mt-1 space-y-0.5 overflow-hidden text-xs text-slate-600 dark:text-slate-400"
           >
             {items.map((i, idx) => (
-              <li key={idx}>{i.name}{i.qty > 1 ? ` ×${i.qty}` : ''} — ${parseFloat(i.price).toFixed(2)}</li>
+              <li key={idx}>{i.name}{i.qty > 1 ? ` ×${i.qty}` : ''} ${parseFloat(i.price).toFixed(2)}</li>
             ))}
           </motion.ul>
         )}
@@ -177,7 +177,7 @@ export default function Payments() {
     try {
       if (modal.action === 'approve') {
         await approvePaymentSession(session.id, user?.id, note)
-        toast.success('Payment approved — transaction recorded')
+        toast.success('Payment approved, transaction recorded')
       } else {
         await declinePaymentSession(session.id, user?.id, note)
         toast.success('Payment declined')
@@ -301,7 +301,7 @@ export default function Payments() {
                       {s.paynow_reference ? (
                         <span className="font-mono text-xs text-slate-700 dark:text-slate-300">{s.paynow_reference}</span>
                       ) : (
-                        <span className="text-xs text-slate-400">—</span>
+                        <span className="text-xs text-slate-400">-</span>
                       )}
                     </td>
                     <td className="px-4 py-3">
@@ -326,7 +326,7 @@ export default function Payments() {
                           </button>
                         </div>
                       ) : (
-                        <span className="text-xs text-slate-400">—</span>
+                        <span className="text-xs text-slate-400">-</span>
                       )}
                     </td>
                   </motion.tr>

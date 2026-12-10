@@ -111,13 +111,13 @@ export default function EyePrescriptions() {
                 <tr><td colSpan={7} className="py-12 text-center text-sm text-slate-400">{rows.length === 0 ? 'No eye prescriptions filed yet.' : 'No records match your search.'}</td></tr>
               ) : filtered.map((r) => (
                 <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50">
-                  <td className="px-4 py-3 text-sm font-medium text-slate-900 dark:text-white">{r.customers?.name || r.patient_name || '—'}</td>
-                  <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{r.doctors?.name ? `Dr. ${r.doctors.name}` : '—'}</td>
-                  <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{[r.od_sphere, r.od_cylinder, r.od_axis].filter((v) => v !== null).join(' / ') || '—'}</td>
-                  <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{[r.os_sphere, r.os_cylinder, r.os_axis].filter((v) => v !== null).join(' / ') || '—'}</td>
-                  <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{r.pd ?? '—'}</td>
-                  <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{r.prescription_date ? formatDate(r.prescription_date) : '—'}</td>
-                  <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{r.expiry_date ? formatDate(r.expiry_date) : '—'}</td>
+                  <td className="px-4 py-3 text-sm font-medium text-slate-900 dark:text-white">{r.customers?.name || r.patient_name || '-'}</td>
+                  <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{r.doctors?.name ? `Dr. ${r.doctors.name}` : '-'}</td>
+                  <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{[r.od_sphere, r.od_cylinder, r.od_axis].filter((v) => v !== null).join(' / ') || '-'}</td>
+                  <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{[r.os_sphere, r.os_cylinder, r.os_axis].filter((v) => v !== null).join(' / ') || '-'}</td>
+                  <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{r.pd ?? '-'}</td>
+                  <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{r.prescription_date ? formatDate(r.prescription_date) : '-'}</td>
+                  <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{r.expiry_date ? formatDate(r.expiry_date) : '-'}</td>
                 </tr>
               ))}
             </tbody>
@@ -137,7 +137,7 @@ export default function EyePrescriptions() {
               }}
               className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             >
-              <option value="">— Not on file —</option>
+              <option value="">- Not on file -</option>
               {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
@@ -148,7 +148,7 @@ export default function EyePrescriptions() {
           <div>
             <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Doctor / Optometrist</label>
             <select value={form.doctorId} onChange={(e) => setForm((f) => ({ ...f, doctorId: e.target.value }))} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white">
-              <option value="">— None —</option>
+              <option value="">- None -</option>
               {doctors.map((d) => <option key={d.id} value={d.id}>Dr. {d.name}</option>)}
             </select>
           </div>

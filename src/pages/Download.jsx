@@ -17,12 +17,12 @@ const DL_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/desktop-licens
 const REQUIREMENTS = [
   'Windows 10 or 11 (64-bit)',
   '~250 MB free disk space',
-  'Internet needed once — to activate your license. After that it works fully offline.',
+  'Internet needed once, to activate your license. After that it works fully offline.',
   'A $150 once-off license code (buy in your tengaPOS account)',
 ]
 
 const STEPS = [
-  { n: '1', title: 'Download the installer', text: 'Click Download — the link is signed fresh for every click and always serves the latest stable release.' },
+  { n: '1', title: 'Download the installer', text: 'Click Download, the link is signed fresh for every click and always serves the latest stable release.' },
   { n: '2', title: 'Run the installer', text: 'Open the .exe and follow the setup wizard. Your data stays on this PC.' },
   { n: '3', title: 'Activate with your code', text: 'Type in the TGA-… activation code from your tengaPOS account (Buy Desktop License). The app unlocks instantly.' },
 ]
@@ -63,7 +63,7 @@ export default function Download() {
               Download tengaPOS Desktop
             </h1>
             <p className="mx-auto mt-4 max-w-xl text-lg text-slate-500 dark:text-slate-400">
-              The offline till — sells through load-shedding and dead zones.
+              The offline till, sells through load-shedding and dead zones.
               Once-off $150 license, no subscription.
             </p>
           </motion.div>
@@ -173,7 +173,7 @@ export default function Download() {
             <Link to="/register" className="font-semibold text-brand-600 hover:underline dark:text-brand-400">
               Create an account <ArrowRight className="inline h-3 w-3" />
             </Link>{' '}
-            — buy the once-off desktop license from the Desktop App page after signing in.
+           , buy the once-off desktop license from the Desktop App page after signing in.
           </div>
         </motion.div>
       </section>

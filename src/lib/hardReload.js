@@ -33,6 +33,6 @@ export async function hardReload() {
       const keys = await caches.keys()
       await Promise.all(keys.map((k) => caches.delete(k)))
     }
-  } catch { /* best-effort — still reload below even if this couldn't complete */ }
+  } catch { /* best-effort, still reload below even if this couldn't complete */ }
   window.location.reload()
 }

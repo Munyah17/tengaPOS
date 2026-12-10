@@ -42,12 +42,12 @@ const ATTRIBUTE_PRESETS = ['Weight', 'Volume', 'Color', 'Size']
 
 const VAT_TREATMENTS = [
   { key: 'standard', label: 'Standard-rated', hint: 'VAT charged at the normal rate' },
-  { key: 'zero_rated', label: 'Zero-rated', hint: '0% VAT — still a taxable supply (e.g. basic foodstuffs, exports)' },
+  { key: 'zero_rated', label: 'Zero-rated', hint: '0% VAT, still a taxable supply (e.g. basic foodstuffs, exports)' },
   { key: 'exempt', label: 'Exempt', hint: 'Outside VAT entirely (e.g. medicines, education)' },
 ]
 
 const DISPENSING_CLASSES = [
-  { key: 'otc', label: 'Over-the-counter', hint: 'No prescription needed — sells like any other product' },
+  { key: 'otc', label: 'Over-the-counter', hint: 'No prescription needed, sells like any other product' },
   { key: 'prescription', label: 'Prescription required', hint: 'POS requires customer + prescriber details before this can be sold' },
   { key: 'controlled', label: 'Controlled substance', hint: 'Same as prescription, plus a schedule/class recorded on every dispense' },
 ]
@@ -172,7 +172,7 @@ export default function Inventory() {
         // cache warm in the background, so it's rarely more than a minute stale.
         const cached = await getOfflineProducts(tenant.id)
         if (cached.length > 0) {
-          toast('Offline — showing cached inventory', { icon: '📴' })
+          toast('Offline, showing cached inventory', { icon: '📴' })
           return cached
         }
         throw new Error('Failed to load products')
@@ -200,7 +200,7 @@ export default function Inventory() {
       // Requests only — nothing moves until a manager dispatches it and the
       // destination signs for it (see the sign-off modal below).
       await requestStockTransfer(tenant.id, transferForm.productId, transferForm.toBranchId, qty, transferForm.note.trim() || null)
-      toast.success('Transfer requested — awaiting authorization')
+      toast.success('Transfer requested, awaiting authorization')
       loadTransfers()
       setShowTransfer(false)
     } catch (err) {
@@ -208,7 +208,7 @@ export default function Inventory() {
       // it moves no stock by itself.
       if (isNetworkError(err)) {
         await queueOfflineAction('request_stock_transfer', { tenantId: tenant.id, productId: transferForm.productId, toBranchId: transferForm.toBranchId, qty, note: transferForm.note.trim() || null })
-        toast('Offline — transfer request saved, will sync automatically', { icon: '📴' })
+        toast('Offline, transfer request saved, will sync automatically', { icon: '📴' })
         setShowTransfer(false)
       } else {
         toast.error(err.message || 'Failed to request transfer')
@@ -234,7 +234,7 @@ export default function Inventory() {
         toast.success('Transfer authorized and dispatched')
       } else if (signOff.mode === 'receive') {
         await receiveStockTransfer(signOff.transfer.id, signature, signOffForm.note.trim() || null)
-        toast.success('Transfer received — stock added at destination')
+        toast.success('Transfer received, stock added at destination')
       } else {
         await cancelStockTransfer(signOff.transfer.id)
         toast.success('Transfer cancelled')
@@ -271,7 +271,7 @@ export default function Inventory() {
         // inserts/edits already get.
         queryClient.setQueryData(['products', tenant.id], (old) =>
           (old || []).map((p) => p.id === receiveForm.productId ? { ...p, stock: (p.stock ?? 0) + qty, stock_qty: (p.stock_qty ?? 0) + qty } : p))
-        toast('Offline — stock added, will sync automatically', { icon: '📴' })
+        toast('Offline, stock added, will sync automatically', { icon: '📴' })
         setShowReceive(false)
       } else {
         toast.error(err.message || 'Failed to add stock')
@@ -311,7 +311,7 @@ export default function Inventory() {
         await queueOfflineAction('adjust_stock', { tenantId: tenant.id, productId: adjustForm.productId, delta, note: adjustForm.note.trim() || null })
         queryClient.setQueryData(['products', tenant.id], (old) =>
           (old || []).map((p) => p.id === adjustForm.productId ? { ...p, stock: newQty, stock_qty: newQty } : p))
-        toast('Offline — correction saved, will sync automatically', { icon: '📴' })
+        toast('Offline, correction saved, will sync automatically', { icon: '📴' })
         setShowAdjust(false)
       } else {
         toast.error(err.message || 'Failed to adjust stock')
@@ -383,7 +383,7 @@ export default function Inventory() {
     let extraBranchIds = []
     try {
       extraBranchIds = await fetchProductBranches(p.id)
-    } catch { /* non-fatal — just starts with none pre-selected */ }
+    } catch { /* non-fatal, just starts with none pre-selected */ }
     const branchIds = [...new Set([p.branch_id, ...extraBranchIds].filter(Boolean))]
     setForm({
       name: p.name,
@@ -517,7 +517,7 @@ export default function Inventory() {
         } else {
           queryClient.setQueryData(['products', tenant.id], (old) => [...(old || []), { ...payload, id: `offline-${Date.now()}`, stock: payload.stock }])
         }
-        toast('Offline — product saved, will sync automatically', { icon: '📴' })
+        toast('Offline, product saved, will sync automatically', { icon: '📴' })
         setShowAdd(false)
         return
       }
@@ -538,7 +538,7 @@ export default function Inventory() {
       } catch {
         // Network/server error mid-save — queue it rather than lose the edit
         await queueOfflineInventoryWrite(editTarget ? 'update' : 'insert', tenant.id, payload, editTarget?.id)
-        toast('Connection issue — product saved, will sync automatically', { icon: '📴' })
+        toast('Connection issue, product saved, will sync automatically', { icon: '📴' })
         setShowAdd(false)
         return
       }
@@ -567,7 +567,7 @@ export default function Inventory() {
       queryClient.setQueryData(['products', tenant.id], (old) => (old || []).filter(p => p.id !== id))
       toast.success('Product deleted')
     } catch (err) {
-      toast.error(navigator.onLine ? (err.message || 'Failed to delete') : "You're offline — deleting needs a connection")
+      toast.error(navigator.onLine ? (err.message || 'Failed to delete') : "You're offline, deleting needs a connection")
     }
   }
 
@@ -578,7 +578,7 @@ export default function Inventory() {
       const data = await parseCSV(file)
       const rows = filterValidImportRows(data)
       if (rows.length === 0) {
-        toast.error('No valid rows found — check the template format')
+        toast.error('No valid rows found, check the template format')
         return
       }
       setSaving(true)
@@ -613,12 +613,12 @@ export default function Inventory() {
       queryClient.invalidateQueries({ queryKey: ['products', tenant.id] })
       setShowImport(false)
       if (failedChunks.length > 0) {
-        toast.error(`${inserted} of ${total} imported — ${failedChunks.length} batch(es) failed: ${failedChunks[0].message}`)
+        toast.error(`${inserted} of ${total} imported ${failedChunks.length} batch(es) failed: ${failedChunks[0].message}`)
       } else {
-        toast.success(`${inserted} of ${total} products imported — add photos from the product list when ready`)
+        toast.success(`${inserted} of ${total} products imported, add photos from the product list when ready`)
       }
     } catch {
-      toast.error('Failed to parse file — use the downloaded template format')
+      toast.error('Failed to parse file, use the downloaded template format')
     } finally {
       setSaving(false)
       setImportProgress(null)
@@ -744,7 +744,7 @@ export default function Inventory() {
               <tbody>
                 {filtered.length === 0 ? (
                   <tr><td colSpan={branches.length > 1 ? 7 : 6} className="py-12 text-center text-sm text-slate-400">
-                    {products.length === 0 ? 'No products yet — add your first product to get started.' : 'No products match your search.'}
+                    {products.length === 0 ? 'No products yet, add your first product to get started.' : 'No products match your search.'}
                   </td></tr>
                 ) : filtered.map(product => {
                   const stockQty = product.stock_qty ?? product.stock ?? 0
@@ -770,16 +770,16 @@ export default function Inventory() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{product.sku || '—'}</td>
+                      <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{product.sku || '-'}</td>
                       <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">
                         {product.category
                           ? <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{product.category}</span>
-                          : '—'}
+                          : '-'}
                       </td>
                       {branches.length > 1 && (
                         <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">
                           {product.branch_id
-                            ? branches.find((b) => b.id === product.branch_id)?.name || '—'
+                            ? branches.find((b) => b.id === product.branch_id)?.name || '-'
                             : 'Shared'}
                         </td>
                       )}
@@ -838,10 +838,10 @@ export default function Inventory() {
                 {receipts.map((r) => (
                   <tr key={r.id} className="border-b border-slate-100 dark:border-slate-800">
                     <td className="px-4 py-2 text-xs text-slate-500">{formatDateTime(r.created_at)}</td>
-                    <td className="px-4 py-2 text-sm text-slate-700 dark:text-slate-300">{r.products?.name || '—'}</td>
+                    <td className="px-4 py-2 text-sm text-slate-700 dark:text-slate-300">{r.products?.name || '-'}</td>
                     <td className="px-4 py-2 text-sm font-semibold text-green-600 dark:text-green-400">+{r.qty}</td>
-                    <td className="px-4 py-2 text-xs text-slate-500">{r.users?.name || '—'}</td>
-                    <td className="px-4 py-2 text-xs text-slate-400">{r.note || '—'}</td>
+                    <td className="px-4 py-2 text-xs text-slate-500">{r.users?.name || '-'}</td>
+                    <td className="px-4 py-2 text-xs text-slate-400">{r.note || '-'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -871,14 +871,14 @@ export default function Inventory() {
                 {adjustments.map((a) => (
                   <tr key={a.id} className="border-b border-slate-100 dark:border-slate-800">
                     <td className="px-4 py-2 text-xs text-slate-500">{formatDateTime(a.created_at)}</td>
-                    <td className="px-4 py-2 text-sm text-slate-700 dark:text-slate-300">{a.products?.name || '—'}</td>
+                    <td className="px-4 py-2 text-sm text-slate-700 dark:text-slate-300">{a.products?.name || '-'}</td>
                     <td className="px-4 py-2 text-sm text-slate-500">{a.previous_qty}</td>
                     <td className="px-4 py-2 text-sm font-semibold text-slate-900 dark:text-white">{a.new_qty}</td>
                     <td className={`px-4 py-2 text-sm font-semibold ${a.delta >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500'}`}>
                       {a.delta >= 0 ? '+' : ''}{a.delta}
                     </td>
-                    <td className="px-4 py-2 text-xs text-slate-500">{a.users?.name || '—'}</td>
-                    <td className="px-4 py-2 text-xs text-slate-400">{a.note || '—'}</td>
+                    <td className="px-4 py-2 text-xs text-slate-500">{a.users?.name || '-'}</td>
+                    <td className="px-4 py-2 text-xs text-slate-400">{a.note || '-'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -903,7 +903,7 @@ export default function Inventory() {
                 <option key={p.id} value={p.id}>{p.name} (current stock: {p.stock_qty ?? 0})</option>
               ))}
             </select>
-            <p className="mt-1 text-xs text-slate-400">Adding a brand-new product instead? Use "Add Product" — this is only for topping up something you already stock.</p>
+            <p className="mt-1 text-xs text-slate-400">Adding a brand-new product instead? Use "Add Product", this is only for topping up something you already stock.</p>
           </div>
           <div>
             <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Quantity to Add</label>
@@ -930,7 +930,7 @@ export default function Inventory() {
             />
           </div>
           <p className="text-xs text-slate-500">
-            This adds to the current stock — it never overwrites it, and every addition is logged above with who did it and when.
+            This adds to the current stock, it never overwrites it, and every addition is logged above with who did it and when.
           </p>
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" type="button" onClick={() => setShowReceive(false)}>Cancel</Button>
@@ -939,7 +939,7 @@ export default function Inventory() {
         </form>
       </Modal>
 
-      {/* Adjust Stock Modal — a direct correction (can go up or down),
+      {/* Adjust Stock Modal, a direct correction (can go up or down),
           distinct from Add Stock (always additive, for deliveries). Safe
           against the same stale-snapshot problem the disabled Edit Product
           stock field had: adjust_stock locks the row and computes the
@@ -989,7 +989,7 @@ export default function Inventory() {
             />
           </div>
           <p className="text-xs text-slate-500">
-            Sets stock to exactly this number — use this for corrections. Every adjustment is logged below with who made it and the reason.
+            Sets stock to exactly this number, use this for corrections. Every adjustment is logged below with who made it and the reason.
           </p>
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" type="button" onClick={() => setShowAdjust(false)}>Cancel</Button>
@@ -998,7 +998,7 @@ export default function Inventory() {
         </form>
       </Modal>
 
-      {/* Branch-to-branch stock transfers — request -> authorize/dispatch
+      {/* Branch-to-branch stock transfers, request -> authorize/dispatch
           -> receive, each step signed. Only Vendor/managers authorize;
           only destination-branch staff (or managers) sign for receipt. */}
       {branches.length > 1 && transfers.length > 0 && (
@@ -1006,7 +1006,7 @@ export default function Inventory() {
           <div className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">Stock Transfers</h2>
             <p className="mt-0.5 text-xs text-slate-400">
-              Stock only moves once a manager authorizes dispatch and the receiving branch signs — every step is recorded below.
+              Stock only moves once a manager authorizes dispatch and the receiving branch signs, every step is recorded below.
             </p>
           </div>
           <div className="overflow-x-auto">
@@ -1034,9 +1034,9 @@ export default function Inventory() {
                   return (
                     <tr key={t.id} className="border-b border-slate-100 dark:border-slate-800">
                       <td className="px-4 py-2 text-xs text-slate-500">{formatDateTime(t.created_at)}</td>
-                      <td className="px-4 py-2 text-sm text-slate-700 dark:text-slate-300">{t.products?.name || '—'}</td>
+                      <td className="px-4 py-2 text-sm text-slate-700 dark:text-slate-300">{t.products?.name || '-'}</td>
                       <td className="px-4 py-2 text-sm text-slate-500">
-                        {t.from_branch?.name || 'Unassigned'} → {t.to_branch?.name || '—'}
+                        {t.from_branch?.name || 'Unassigned'} → {t.to_branch?.name || '-'}
                       </td>
                       <td className="px-4 py-2 text-sm font-semibold text-slate-900 dark:text-white">{t.qty}</td>
                       <td className="px-4 py-2">
@@ -1045,7 +1045,7 @@ export default function Inventory() {
                         </span>
                       </td>
                       <td className="px-4 py-2 text-xs text-slate-500">
-                        <div>Req: {t.requester?.name || t.users?.name || '—'}</div>
+                        <div>Req: {t.requester?.name || t.users?.name || '-'}</div>
                         {(t.approver || t.source_signed_by) && <div>Auth: {t.source_signed_by || t.approver?.name}</div>}
                         {(t.receiver || t.dest_signed_by) && <div>Rcv: {t.dest_signed_by || t.receiver?.name}</div>}
                         {t.receive_note && <div className="text-slate-400">Note: {t.receive_note}</div>}
@@ -1067,7 +1067,7 @@ export default function Inventory() {
                               Cancel
                             </button>
                           )}
-                          {!canDispatch && !canReceive && !canCancel && <span className="text-xs text-slate-300">—</span>}
+                          {!canDispatch && !canReceive && !canCancel && <span className="text-xs text-slate-300">-</span>}
                         </div>
                       </td>
                     </tr>
@@ -1079,7 +1079,7 @@ export default function Inventory() {
         </div>
       )}
 
-      {/* Request Stock Transfer Modal — creates a pending request only;
+      {/* Request Stock Transfer Modal, creates a pending request only;
           a manager must authorize dispatch and the destination branch must
           sign for receipt before any stock actually moves. */}
       <Modal isOpen={showTransfer} onClose={() => setShowTransfer(false)} title="Request Stock Transfer">
@@ -1095,7 +1095,7 @@ export default function Inventory() {
               <option value="">Select product…</option>
               {products.filter((p) => p.branch_id).map((p) => {
                 const homeBranch = branches.find((b) => b.id === p.branch_id)
-                return <option key={p.id} value={p.id}>{p.name}{homeBranch ? ` — ${homeBranch.name}` : ''} (stock: {p.stock_qty ?? p.stock ?? 0})</option>
+                return <option key={p.id} value={p.id}>{p.name}{homeBranch ? ` ${homeBranch.name}` : ''} (stock: {p.stock_qty ?? p.stock ?? 0})</option>
               })}
             </select>
           </div>
@@ -1137,7 +1137,7 @@ export default function Inventory() {
             />
           </div>
           <p className="text-xs text-slate-500">
-            This only raises a request — no stock moves yet. A manager must authorize dispatch (signed), then the destination branch signs for receipt before the quantity lands there.
+            This only raises a request, no stock moves yet. A manager must authorize dispatch (signed), then the destination branch signs for receipt before the quantity lands there.
           </p>
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" type="button" onClick={() => setShowTransfer(false)}>Cancel</Button>
@@ -1146,7 +1146,7 @@ export default function Inventory() {
         </form>
       </Modal>
 
-      {/* Sign-off modal shared by authorize/dispatch, receive, and cancel —
+      {/* Sign-off modal shared by authorize/dispatch, receive, and cancel -
           the typed name is the signature recorded against the transfer. */}
       <Modal
         isOpen={!!signOff}
@@ -1160,23 +1160,23 @@ export default function Inventory() {
             <div className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800">
               <p className="font-semibold text-slate-900 dark:text-white">{signOff.transfer.products?.name || 'Product'}</p>
               <p className="text-slate-500">
-                {signOff.transfer.qty} × {signOff.transfer.from_branch?.name || 'Unassigned'} → {signOff.transfer.to_branch?.name || '—'}
+                {signOff.transfer.qty} × {signOff.transfer.from_branch?.name || 'Unassigned'} → {signOff.transfer.to_branch?.name || '-'}
               </p>
               {signOff.transfer.note && <p className="mt-1 text-xs text-slate-400">Note: {signOff.transfer.note}</p>}
             </div>
             {signOff.mode === 'dispatch' && (
               <p className="text-xs text-slate-500">
-                Authorizing deducts {signOff.transfer.qty} from {signOff.transfer.from_branch?.name || 'the source branch'} immediately — it lands at {signOff.transfer.to_branch?.name} only when they sign for receipt. You can't authorize a transfer you requested yourself.
+                Authorizing deducts {signOff.transfer.qty} from {signOff.transfer.from_branch?.name || 'the source branch'} immediately, it lands at {signOff.transfer.to_branch?.name} only when they sign for receipt. You can't authorize a transfer you requested yourself.
               </p>
             )}
             {signOff.mode === 'receive' && (
               <p className="text-xs text-slate-500">
-                Confirms {signOff.transfer.qty} of {signOff.transfer.products?.name || 'the product'} physically arrived — the destination branch's stock is credited now.
+                Confirms {signOff.transfer.qty} of {signOff.transfer.products?.name || 'the product'} physically arrived, the destination branch's stock is credited now.
               </p>
             )}
             <div>
               <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
-                Signature — type your full name {signOff.mode !== 'cancel' && <span className="text-red-500">*</span>}
+                Signature, type your full name {signOff.mode !== 'cancel' && <span className="text-red-500">*</span>}
               </label>
               <input
                 type="text" value={signOffForm.signature} autoFocus
@@ -1208,7 +1208,7 @@ export default function Inventory() {
       {/* Add / Edit Modal */}
       <Modal isOpen={showAdd} onClose={() => setShowAdd(false)} title={editTarget ? 'Edit Product' : 'Add Product'}>
         <form onSubmit={handleSave} className="space-y-4">
-          {/* Product vs Service — a service (labour, consultations, wheel
+          {/* Product vs Service, a service (labour, consultations, wheel
               alignment, etc.) never restocks, so it has no quantity field
               and is never blocked by "insufficient stock" at checkout. */}
           <div>
@@ -1230,11 +1230,11 @@ export default function Inventory() {
               </button>
             </div>
             {form.isService && (
-              <p className="mt-1.5 text-xs text-slate-500">No stock quantity — services never run out.</p>
+              <p className="mt-1.5 text-xs text-slate-500">No stock quantity, services never run out.</p>
             )}
           </div>
 
-          {/* Product image — mandatory unless overridden */}
+          {/* Product image, mandatory unless overridden */}
           <div>
             <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
               Product Image {!form.imageUnavailable && <span className="text-red-500">*</span>}
@@ -1373,7 +1373,7 @@ export default function Inventory() {
                   type="text"
                   value={form.controlledSchedule}
                   onChange={e => setForm({ ...form, controlledSchedule: e.target.value })}
-                  placeholder="Schedule / class — e.g. Schedule II"
+                  placeholder="Schedule / class, e.g. Schedule II"
                   className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               )}
@@ -1494,7 +1494,7 @@ export default function Inventory() {
                 <button type="button" onClick={addPriceTier} className="text-xs font-semibold text-orange-600 hover:underline dark:text-orange-400">+ Add Tier</button>
               </div>
               <p className="mb-2 text-xs text-slate-500">
-                Charge a lower price per unit once a customer buys enough — e.g. 10+ at $4.50 instead of the regular price. The highest tier a sale qualifies for applies automatically.
+                Charge a lower price per unit once a customer buys enough, e.g. 10+ at $4.50 instead of the regular price. The highest tier a sale qualifies for applies automatically.
               </p>
               {form.priceTiers.length > 0 && (
                 <div className="space-y-2">
@@ -1528,7 +1528,7 @@ export default function Inventory() {
               <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Branches</label>
               <p className="mb-1.5 text-xs text-slate-500">
                 {form.branchIds.length === 0
-                  ? 'Not attached to a branch — visible at every branch.'
+                  ? 'Not attached to a branch, visible at every branch.'
                   : 'Only visible/sellable at the branches checked below.'}
               </p>
               <div className="grid grid-cols-2 gap-1.5">
@@ -1564,7 +1564,7 @@ export default function Inventory() {
         <div className="space-y-4">
           <p className="text-sm text-slate-600 dark:text-slate-400">
             Add your whole inventory in one upload. Download the CSV template, fill it in, then upload it back.
-            Prices are VAT-inclusive — enter the shelf price customers actually pay.
+            Prices are VAT-inclusive, enter the shelf price customers actually pay.
           </p>
           <Button variant="secondary" onClick={generateTemplate}><Download className="h-4 w-4" /> Download CSV Template</Button>
           {importProgress ? (
@@ -1584,12 +1584,12 @@ export default function Inventory() {
             <div className="rounded-xl border-2 border-dashed border-slate-300 p-8 text-center dark:border-slate-700">
               <Upload className="mx-auto mb-2 h-8 w-8 text-slate-400" />
               <p className="text-sm text-slate-600 dark:text-slate-400">Drop your CSV file here or click to browse</p>
-              <p className="mt-1 text-xs text-slate-400">Handles huge catalogs — thousands of products import in batches with live progress.</p>
+              <p className="mt-1 text-xs text-slate-400">Handles huge catalogs, thousands of products import in batches with live progress.</p>
               <input type="file" accept=".csv,.xlsx,.xls" onChange={handleImport} disabled={saving} className="mt-3 text-sm" />
             </div>
           )}
           <p className="text-xs text-slate-500">
-            Imported products are flagged "Image Not Available" — add photos individually afterwards from the product list.
+            Imported products are flagged "Image Not Available", add photos individually afterwards from the product list.
           </p>
         </div>
       </Modal>

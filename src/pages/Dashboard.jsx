@@ -209,7 +209,7 @@ export default function Dashboard() {
       <div className="mb-6">
         <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Dashboard</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          Welcome to tengaPOS, {profile?.name || 'there'} — your portal is ready
+          Welcome to tengaPOS, {profile?.name || 'there'}, your portal is ready
         </p>
       </div>
 
@@ -222,7 +222,7 @@ export default function Dashboard() {
             <Sparkles className="mt-0.5 h-5 w-5 flex-shrink-0 text-green-600 dark:text-green-400" />
             <div>
               <p className="font-semibold text-green-900 dark:text-green-200">
-                Free trial — {trialDaysLeft} day{trialDaysLeft !== 1 ? 's' : ''} left
+                Free trial, {trialDaysLeft} day{trialDaysLeft !== 1 ? 's' : ''} left
               </p>
               <p className="text-sm text-green-800 dark:text-green-300">
                 You have full access to everything. Choose a plan any time to keep going after the trial.
@@ -271,7 +271,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* SOS alerts — deliberately its own banner, not folded into the
+      {/* SOS alerts, deliberately its own banner, not folded into the
           dismissible review nudge below: a duress/panic alert should
           never be one accidental "x" away from being forgotten. Stays
           up for every open alert until each one is actually resolved on
@@ -295,7 +295,7 @@ export default function Dashboard() {
       )}
 
       {/* Cash-Up / Refund Auditing / Discount Reviews / Drawer Events
-          nudge — these habits only actually close the loopholes they're
+          nudge, these habits only actually close the loopholes they're
           built for if the vendor is prompted to open them, not left to
           remember. */}
       {role === 'vendor' && (vendorNudges?.cashUpMissingToday || vendorNudges?.refundsThisWeek > 0 || vendorNudges?.pendingDiscountReviews > 0 || vendorNudges?.pendingDrawerReviews > 0) && !sessionDismissed.has(nudgesNoticeId) && (
@@ -441,7 +441,7 @@ export default function Dashboard() {
             </div>
             <div>
               <p className="text-xs text-slate-500">Top Technician</p>
-              <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">{topTech ? `${topTech[0]} (${formatCurrency(topTech[1])})` : '—'}</p>
+              <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">{topTech ? `${topTech[0]} (${formatCurrency(topTech[1])})` : '-'}</p>
             </div>
           </div>
         </div>
@@ -673,7 +673,7 @@ export default function Dashboard() {
         </ResponsiveContainer>
       </motion.div>
 
-      {/* Verify Today's Orders / Revenue — every completed transaction today,
+      {/* Verify Today's Orders / Revenue, every completed transaction today,
           listed by receipt number so the headline figures can be checked
           against the till. In workshop mode each receipt is tagged with the
           job card it billed, and the footer splits job-card billings from
@@ -690,7 +690,7 @@ export default function Dashboard() {
                   <div key={`${t.reference || 'tx'}-${i}`} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-800">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="truncate text-sm font-medium text-slate-900 dark:text-white">{t.reference || '—'}</span>
+                        <span className="truncate text-sm font-medium text-slate-900 dark:text-white">{t.reference || '-'}</span>
                         {job && (
                           <span className="flex-shrink-0 rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700 dark:bg-red-900/40 dark:text-red-300">
                             Job card {job.job_card_no || ''}
@@ -698,7 +698,7 @@ export default function Dashboard() {
                         )}
                       </div>
                       <div className="text-xs text-slate-500">
-                        {new Date(t.created_at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })} · {t.method || '—'}
+                        {new Date(t.created_at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })} · {t.method || '-'}
                       </div>
                     </div>
                     <span className="flex-shrink-0 text-sm font-bold text-slate-900 dark:text-white">{formatCurrency(Number(t.amount) || 0)}</span>
@@ -721,7 +721,7 @@ export default function Dashboard() {
         )}
       </Modal>
 
-      {/* Verify Jobs Completed / workshop Revenue — every job card marked
+      {/* Verify Jobs Completed / workshop Revenue, every job card marked
           completed today, by job card number, so the workshop figures can be
           checked against the cards themselves. */}
       <Modal isOpen={verifyModal === 'jobs'} onClose={() => setVerifyModal(null)} title="Today's Completed Jobs" size="lg">

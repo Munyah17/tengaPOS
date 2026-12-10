@@ -215,7 +215,7 @@ export default function App() {
           <Route path="/get-license" element={<GetLicense />} />
           <Route path="/demo" element={<Demo />} />
           <Route path="/login" element={<Login />} />
-          {/* Staff sign-in — separate from client /login. /super-admin is
+          {/* Staff sign-in, separate from client /login. /super-admin is
               Super Admin only; /admin (unauthenticated) lands here too. */}
           <Route path="/super-admin" element={<StaffLogin variant="super" />} />
           <Route path="/admin/login" element={<StaffLogin variant="staff" />} />
@@ -223,7 +223,7 @@ export default function App() {
           <Route path="/dining" element={<Dining />} />
           <Route path="/pending" element={<PendingApproval />} />
           <Route path="/checkout" element={<Checkout />} />
-          {/* Public developer docs for the Public API — no auth required */}
+          {/* Public developer docs for the Public API, no auth required */}
           <Route path="/developers" element={<ApiDocs />} />
           {/* Public legal pages linked from the landing footer */}
           <Route path="/privacy" element={<Privacy />} />
@@ -283,7 +283,7 @@ export default function App() {
             <Route path="settings" element={<RequireNav navKey="settings"><Settings /></RequireNav>} />
             {/* Unknown /app/* paths used to fall through to the global
                 catch-all and eject signed-in users to the public landing
-                page — send them back to their own dashboard instead. */}
+                page, send them back to their own dashboard instead. */}
             <Route path="*" element={<AppIndexRedirect />} />
           </Route>
 

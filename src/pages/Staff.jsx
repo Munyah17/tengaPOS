@@ -153,7 +153,7 @@ export default function Staff() {
       // unique constraint on employee_no at all), so anything else was being
       // mislabeled as a username conflict, hiding what actually failed.
       const msg = err.message || ''
-      toast.error(msg.includes('users_tenant_username_key') ? 'That username is already taken in your business — try another' : (msg || 'Failed to save details'))
+      toast.error(msg.includes('users_tenant_username_key') ? 'That username is already taken in your business, try another' : (msg || 'Failed to save details'))
     } finally {
       setSavingUsername(false)
     }
@@ -163,7 +163,7 @@ export default function Staff() {
     let extraIds = []
     try {
       extraIds = await fetchUserBranches(member.id)
-    } catch { /* non-fatal — starts with none pre-selected */ }
+    } catch { /* non-fatal, starts with none pre-selected */ }
     setBranchesEdit({ id: member.id, name: member.name, homeBranchId: member.branch_id, extraIds })
   }
 
@@ -196,7 +196,7 @@ export default function Staff() {
           <p className="text-sm text-slate-500">
             {isShopManager
               ? 'Plan working hours and rotations for your branch'
-              : 'Add and manage your team — accounts are created instantly, no invitations'}
+              : 'Add and manage your team, accounts are created instantly, no invitations'}
           </p>
         </div>
         {!isShopManager && (
@@ -232,7 +232,7 @@ export default function Staff() {
               </thead>
               <tbody>
                 {staff.length === 0 ? (
-                  <tr><td colSpan={6} className="py-12 text-center text-sm text-slate-400">No staff yet — add your first team member.</td></tr>
+                  <tr><td colSpan={6} className="py-12 text-center text-sm text-slate-400">No staff yet, add your first team member.</td></tr>
                 ) : staff.map(member => (
                   <motion.tr
                     key={member.id}
@@ -252,7 +252,7 @@ export default function Staff() {
                       </div>
                     </td>
                     <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{member.email}</td>
-                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{member.username || '—'}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{member.username || '-'}</td>
                     <td className="px-4 py-3">
                       <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${roleColors[member.role] || roleColors.cashier}`}>
                         {roleLabels[member.role] || member.role}
@@ -272,7 +272,7 @@ export default function Staff() {
                         >
                           <Pencil className="h-4 w-4" />
                         </button>
-                        {/* Branch grants are Vendor-only — a shop_manager's
+                        {/* Branch grants are Vendor-only, a shop_manager's
                             own branches are assigned by the Vendor too. */}
                         {role === 'vendor' && member.role !== 'vendor' && branches.length > 1 && (
                           <button
@@ -317,11 +317,11 @@ export default function Staff() {
       </div>
       )}
 
-      {/* Add Staff Modal — creates a real account instantly, no invitation */}
+      {/* Add Staff Modal, creates a real account instantly, no invitation */}
       <Modal isOpen={showAdd} onClose={() => setShowAdd(false)} title="Add Staff Member">
         <form onSubmit={handleAddStaff} className="space-y-4">
           <p className="text-sm text-slate-500">
-            The account is created instantly with the password you set — share the credentials with your staff member.
+            The account is created instantly with the password you set, share the credentials with your staff member.
           </p>
           <div>
             <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Full Name</label>
@@ -353,7 +353,7 @@ export default function Staff() {
               value={form.username}
               onChange={(e) => setForm((f) => ({ ...f, username: e.target.value }))}
               className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-              placeholder="e.g. rudo.c — lets them sign in without typing an email"
+              placeholder="e.g. rudo.c, lets them sign in without typing an email"
             />
           </div>
           <div>
@@ -429,7 +429,7 @@ export default function Staff() {
             <div>
               <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Username</label>
               <p className="mb-1.5 text-xs text-slate-500">
-                Optional. Lets this person sign in with a username instead of their email — either one works. Leave blank to remove it.
+                Optional. Lets this person sign in with a username instead of their email, either one works. Leave blank to remove it.
               </p>
               <input
                 type="text"
@@ -455,7 +455,7 @@ export default function Staff() {
             <div>
               <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Job Title</label>
               <p className="mb-1.5 text-xs text-slate-500">
-                Optional. Display/reporting only — doesn't change their login permissions, which are still governed by their Role above.
+                Optional. Display/reporting only, doesn't change their login permissions, which are still governed by their Role above.
               </p>
               <input
                 type="text"
@@ -482,7 +482,7 @@ export default function Staff() {
         )}
       </Modal>
 
-      {/* Assign extra branches — beyond their one home branch */}
+      {/* Assign extra branches, beyond their one home branch */}
       <Modal isOpen={!!branchesEdit} onClose={() => setBranchesEdit(null)} title={`Branches for ${branchesEdit?.name || ''}`}>
         {branchesEdit && (
           <div className="space-y-4">

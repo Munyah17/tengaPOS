@@ -25,7 +25,7 @@ export default function SuperAdminCompliance() {
       <div className="mb-6">
         <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">ZIMRA Compliance</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Fiscalisation status across all tenants — device registration and fiscal day state
+          Fiscalisation status across all tenants, device registration and fiscal day state
         </p>
       </div>
 
@@ -47,7 +47,7 @@ export default function SuperAdminCompliance() {
       ) : rows.length === 0 ? (
         <div className="flex h-40 flex-col items-center justify-center gap-2 text-slate-500">
           <Eye className="h-8 w-8 opacity-30" />
-          <span className="text-sm">No fiscal configurations yet — tenants set these up under Settings → ZIMRA Fiscal</span>
+          <span className="text-sm">No fiscal configurations yet, tenants set these up under Settings → ZIMRA Fiscal</span>
         </div>
       ) : (
         <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10">

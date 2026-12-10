@@ -90,7 +90,7 @@ export default function SuperAdminAnnouncements() {
       <div className="mb-6">
         <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Announcements</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Broadcast system messages to tenant dashboards — maintenance windows, new features, notices
+          Broadcast system messages to tenant dashboards, maintenance windows, new features, notices
         </p>
       </div>
 

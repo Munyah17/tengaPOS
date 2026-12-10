@@ -94,7 +94,7 @@ export default function CashManagement() {
                     <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{formatDateTime(t.created_at)}</td>
                     <td className="px-4 py-3 text-sm capitalize text-slate-700 dark:text-slate-300">{t.account}{t.type === 'transfer' && ` → ${t.to_account}`}</td>
                     <td className="px-4 py-3 text-sm capitalize text-slate-600 dark:text-slate-400">{t.type}</td>
-                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{t.description || '—'}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{t.description || '-'}</td>
                     <td className="px-4 py-3 text-sm font-semibold text-slate-900 dark:text-white">{fmt(t.amount)}</td>
                   </tr>
                 ))}

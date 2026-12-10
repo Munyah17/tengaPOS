@@ -37,7 +37,7 @@ export default function Modal({ isOpen, onClose, title, children, size = 'md' })
                 <X className="h-5 w-5" />
               </button>
             </div>
-            {/* Content scrolls inside the modal — never past the screen edges */}
+            {/* Content scrolls inside the modal, never past the screen edges */}
             <div className="min-h-0 flex-1 overflow-y-auto">
               {children}
             </div>

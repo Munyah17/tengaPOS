@@ -81,8 +81,8 @@ export default function PettyCash() {
                     <td className="px-4 py-3">
                       <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${t.type === 'topup' ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300' : 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300'}`}>{t.type === 'topup' ? 'Top-up' : 'Expense'}</span>
                     </td>
-                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{t.description || '—'}</td>
-                    <td className="px-4 py-3 text-sm text-slate-500">{t.users?.name || '—'}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{t.description || '-'}</td>
+                    <td className="px-4 py-3 text-sm text-slate-500">{t.users?.name || '-'}</td>
                     <td className={`px-4 py-3 text-sm font-semibold ${t.type === 'topup' ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>{t.type === 'topup' ? '+' : '-'}{fmt(t.amount)}</td>
                   </tr>
                 ))}
@@ -111,7 +111,7 @@ export default function PettyCash() {
             <div>
               <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Branch</label>
               <select value={form.branchId} onChange={(e) => setForm((f) => ({ ...f, branchId: e.target.value }))} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white">
-                <option value="">—</option>
+                <option value="">-</option>
                 {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
               </select>
             </div>

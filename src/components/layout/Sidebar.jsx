@@ -45,15 +45,15 @@ const ALL_NAV_ITEMS = [
   { key: 'security', icon: DoorOpen, label: 'Security', path: '/app/security' },
   { key: 'discount_reviews', icon: Percent, label: 'Discount Reviews', path: '/app/discount-reviews' },
   { key: 'reports', icon: BarChart3, label: 'Reports', path: '/app/reports' },
-  { key: 'insights', icon: Sparkles, label: 'AI Insights', path: '/app/insights', addonFeature: 'ai_insights', addonTitle: 'AI Insights is an optional add-on — request it in Settings' },
+  { key: 'insights', icon: Sparkles, label: 'AI Insights', path: '/app/insights', addonFeature: 'ai_insights', addonTitle: 'AI Insights is an optional add-on, request it in Settings' },
   { key: 'staff', icon: Users, label: 'Staff Management', path: '/app/staff' },
   { key: 'tasks', icon: ListTodo, label: 'Tasks', path: '/app/tasks' },
   { key: 'branches', icon: Store, label: 'Branches', path: '/app/branches' },
-  { key: 'fiscalisation', icon: Cpu, label: 'Fiscalisation', path: '/app/fiscalisation', addonFeature: 'fiscalisation', addonTitle: 'ZIMRA Fiscalisation is an optional add-on — request it in Settings' },
+  { key: 'fiscalisation', icon: Cpu, label: 'Fiscalisation', path: '/app/fiscalisation', addonFeature: 'fiscalisation', addonTitle: 'ZIMRA Fiscalisation is an optional add-on, request it in Settings' },
   { key: 'payments', icon: CreditCard, label: 'Payments', path: '/app/payments' },
   {
     key: 'accounting_erp', icon: Calculator, label: 'Accounting & ERP',
-    addonFeature: 'accounting_erp', addonTitle: 'Accounting & ERP is an optional add-on — request it in Settings',
+    addonFeature: 'accounting_erp', addonTitle: 'Accounting & ERP is an optional add-on, request it in Settings',
     children: [
       { key: 'hr', icon: BriefcaseBusiness, label: 'HR & Payroll', path: '/app/hr' },
       { key: 'customers', icon: Users, label: 'Customers', path: '/app/customers' },
@@ -121,7 +121,7 @@ export default function Sidebar({ open = false, onClose }) {
 
   return (
     <>
-      {/* Mobile backdrop — clicks close the sidebar */}
+      {/* Mobile backdrop, clicks close the sidebar */}
       <AnimatePresence>
         {open && (
           <motion.div

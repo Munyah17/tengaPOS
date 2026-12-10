@@ -69,7 +69,7 @@ export default function Features() {
             Everything you need to run your business
           </h2>
           <p className="mx-auto mt-4 max-w-2xl text-lg text-slate-600 dark:text-slate-400">
-            From point of sale to inventory, analytics to compliance — tengaPOS is the
+            From point of sale to inventory, analytics to compliance, tengaPOS is the
             complete operating system for African retail and restaurant businesses.
           </p>
         </motion.div>

@@ -60,12 +60,12 @@ const BUSINESS_MODES = [
 ]
 
 const BACKUP_OPTIONS = [
-  { key: 'daily_cloud',    label: 'Daily — Cloud' },
-  { key: 'weekly_cloud',   label: 'Weekly — Cloud' },
-  { key: 'monthly_cloud',  label: 'Monthly — Cloud' },
-  { key: 'daily_local',    label: 'Daily — Local' },
-  { key: 'weekly_local',   label: 'Weekly — Local' },
-  { key: 'monthly_local',  label: 'Monthly — Local' },
+  { key: 'daily_cloud',    label: 'Daily, Cloud' },
+  { key: 'weekly_cloud',   label: 'Weekly, Cloud' },
+  { key: 'monthly_cloud',  label: 'Monthly, Cloud' },
+  { key: 'daily_local',    label: 'Daily, Local' },
+  { key: 'weekly_local',   label: 'Weekly, Local' },
+  { key: 'monthly_local',  label: 'Monthly, Local' },
 ]
 
 // ─── Toggle component ─────────────────────────────────────────────────────────
@@ -186,7 +186,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
     try {
       const { error } = await supabase.rpc('confirm_cash_signup', { p_checkout_id: pendingCashCheckout.id })
       if (error) throw error
-      toast.success(`${tenant.name}'s cash payment confirmed — plan activated`)
+      toast.success(`${tenant.name}'s cash payment confirmed, plan activated`)
       setPendingCashCheckout(null)
       onSaved()
     } catch (err) {
@@ -246,7 +246,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
       // which storage key to use.
       const newTab = window.open('/app/dashboard', '_blank')
       if (!newTab) {
-        toast('Pop-up blocked — opening here instead. Allow pop-ups for tengapos.co.zw to keep your Super Admin panel open in its own tab next time.', { icon: '⚠️', duration: 6000 })
+        toast('Pop-up blocked, opening here instead. Allow pop-ups for tengapos.co.zw to keep your Super Admin panel open in its own tab next time.', { icon: '⚠️', duration: 6000 })
         window.location.href = '/app/dashboard'
       } else {
         setImpersonating(false)
@@ -520,7 +520,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
           </button>
         </div>
 
-        {/* Tabs — Super Admin has full control on every tab, regardless of plan */}
+        {/* Tabs, Super Admin has full control on every tab, regardless of plan */}
         <div className="flex flex-shrink-0 gap-1 overflow-x-auto border-b border-white/10 px-4 pt-3">
           {TABS.map((t) => {
             const premium = ['Branding', 'Backups', 'Team'].includes(t) && !currentIsHighTier
@@ -533,7 +533,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
                     ? 'border-b-2 border-indigo-500 text-indigo-400'
                     : 'text-slate-500 hover:text-slate-300'
                 }`}
-                title={premium ? 'Normally a Business/Enterprise feature — you can still configure it' : undefined}
+                title={premium ? 'Normally a Business/Enterprise feature, you can still configure it' : undefined}
               >
                 {t}
                 {premium && <Crown className="h-3 w-3 text-amber-600" />}
@@ -544,7 +544,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5">
-          {/* ── Application tab — everything typed at signup ── */}
+          {/* ── Application tab, everything typed at signup ── */}
           {tab === 'Application' && (
             <div className="space-y-4">
               {(tenant.status === 'rejected' || tenant.status === 'stalled') && (
@@ -585,7 +585,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
                 <div>
                   <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">Industry</label>
                   <select value={appForm.industry} onChange={(e) => setApp('industry', e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-white/10 dark:bg-slate-800 dark:text-white">
-                    <option value="">—</option>
+                    <option value="">-</option>
                     {INDUSTRIES.map((i) => <option key={i.key} value={i.key}>{i.label}</option>)}
                   </select>
                 </div>
@@ -693,7 +693,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
               {onTrial && (
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-green-500/20 bg-green-500/5 px-4 py-3">
                   <p className="text-sm text-green-500 dark:text-green-400">
-                    On free trial — {new Date(tenant.trial_ends_at) > new Date()
+                    On free trial, {new Date(tenant.trial_ends_at) > new Date()
                       ? `ends ${new Date(tenant.trial_ends_at).toLocaleDateString('en-ZW', { day: 'numeric', month: 'short' })}`
                       : 'expired'}
                   </p>
@@ -726,7 +726,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
               {pendingCashCheckout && (
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3">
                   <p className="text-sm text-amber-500 dark:text-amber-400">
-                    Cash payment pending — {PLANS[pendingCashCheckout.plan_type]?.label || pendingCashCheckout.plan_type}, ${pendingCashCheckout.amount}
+                    Cash payment pending, {PLANS[pendingCashCheckout.plan_type]?.label || pendingCashCheckout.plan_type}, ${pendingCashCheckout.amount}
                   </p>
                   <button
                     onClick={confirmCashPayment}
@@ -811,7 +811,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
             <div className="space-y-4">
               <div className="flex items-center gap-2 rounded-xl border border-purple-500/20 bg-purple-500/5 px-4 py-3 text-sm text-purple-300">
                 <Palette className="h-4 w-4 flex-shrink-0" />
-                Full white-label — the tenant's brand replaces tengaPOS branding in their portal.
+                Full white-label, the tenant's brand replaces tengaPOS branding in their portal.
               </div>
 
               <div className="flex items-center justify-between rounded-xl border border-white/10 px-4 py-3">
@@ -843,7 +843,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
                 </div>
               ))}
 
-              {/* Industry vertical — filtering today, per-vertical presets later */}
+              {/* Industry vertical, filtering today, per-vertical presets later */}
               <div>
                 <label className="text-xs font-semibold text-slate-400">Industry / Business Type</label>
                 <select
@@ -856,7 +856,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
                 </select>
               </div>
 
-              {/* Brand colours — picker + hex, side by side */}
+              {/* Brand colours, picker + hex, side by side */}
               <div className="grid grid-cols-2 gap-3">
                 {[
                   { key: 'primary_color',   label: 'Primary Colour (themes the whole portal)' },
@@ -886,7 +886,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
               <div className="flex items-center justify-between rounded-xl border border-white/10 px-4 py-3">
                 <div>
                   <p className="text-sm font-semibold text-slate-900 dark:text-white">Hide "Powered by" line</p>
-                  <p className="text-xs text-slate-500">Receipts show only the client's brand — no powered-by mention at all</p>
+                  <p className="text-xs text-slate-500">Receipts show only the client's brand, no powered-by mention at all</p>
                 </div>
                 <Toggle value={!!whitelabel.hide_powered_by} onChange={(v) => setWL('hide_powered_by', v)} />
               </div>
@@ -1015,7 +1015,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
                     !technicianId ? 'border-indigo-500 bg-indigo-500/10' : 'border-slate-200 hover:border-slate-300 dark:border-white/10 dark:hover:border-white/20'
                   }`}
                 >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 dark:bg-slate-700 text-xs font-bold text-slate-400">—</span>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 dark:bg-slate-700 text-xs font-bold text-slate-400">-</span>
                   <span className="text-sm text-slate-400">No dedicated technician</span>
                 </button>
 
@@ -1062,7 +1062,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 py-3 text-sm font-bold text-slate-900 dark:text-white hover:bg-green-700 disabled:opacity-60"
               >
                 <CheckCircle className="h-4 w-4" />
-                {saving ? 'Saving…' : `Approve & Activate — ${PLANS[planType]?.label}`}
+                {saving ? 'Saving…' : `Approve & Activate ${PLANS[planType]?.label}`}
               </button>
               <div className="flex gap-2">
                 {isPending && (
@@ -1098,7 +1098,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
             <button
               onClick={viewAsTenant}
               disabled={impersonating}
-              title="Signs you in as this business's owner — full rights, for support and operations"
+              title="Signs you in as this business's owner, full rights, for support and operations"
               className="flex w-full items-center justify-center gap-2 rounded-xl border border-indigo-500/30 bg-indigo-500/10 py-2.5 text-sm font-semibold text-indigo-400 hover:bg-indigo-500/20 disabled:opacity-60"
             >
               <Eye className="h-4 w-4" />
@@ -1137,7 +1137,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
             </button>
           )}
 
-          {/* Danger zone — Super Admin only */}
+          {/* Danger zone, Super Admin only */}
           {isSuperAdminUser && tenant.status !== 'deleted' && (
             <div className="mt-1 flex gap-2 border-t border-white/10 pt-3">
               <button
@@ -1184,7 +1184,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
               <>
                 <h3 className="mb-1 font-bold text-slate-900 dark:text-white">Permanently delete {tenant.name}</h3>
                 <p className="mb-3 text-xs text-red-400">
-                  This erases the tenant and every product, order, transaction, and staff account tied to it — it cannot be undone.
+                  This erases the tenant and every product, order, transaction, and staff account tied to it, it cannot be undone.
                   Type <b>{tenant.name}</b> to confirm.
                 </p>
                 <input
@@ -1295,7 +1295,7 @@ function CreateTenantModal({ onClose, onCreated }) {
         features: DEFAULT_FEATURES[form.planType] || {},
         currency: form.currency,
       })
-      toast.success(`${form.businessName} created — ${form.ownerName} can sign in now`)
+      toast.success(`${form.businessName} created ${form.ownerName} can sign in now`)
       onCreated(data)
     } catch (err) {
       toast.error(err.message || 'Failed to create tenant')
@@ -1310,7 +1310,7 @@ function CreateTenantModal({ onClose, onCreated }) {
         <div className="flex flex-shrink-0 items-center justify-between border-b border-white/10 p-5">
           <div>
             <p className="font-bold text-slate-900 dark:text-white">Create Tenant</p>
-            <p className="text-xs text-slate-500">Sets up the business and its owner account immediately — no approval step needed.</p>
+            <p className="text-xs text-slate-500">Sets up the business and its owner account immediately, no approval step needed.</p>
           </div>
           <button onClick={onClose} className="flex-shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-white/10 hover:text-white">
             <XCircle className="h-5 w-5" />
@@ -1549,7 +1549,7 @@ export default function AdminTenants() {
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-white/5">
               {filtered.map((tenant) => {
-                const fmt = (d) => d ? new Date(d).toLocaleDateString('en-ZW', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'
+                const fmt = (d) => d ? new Date(d).toLocaleDateString('en-ZW', { year: 'numeric', month: 'short', day: 'numeric' }) : '-'
                 return (
                   <tr key={tenant.id} className="text-slate-700 dark:text-slate-300">
                     <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">{tenant.name}</td>
@@ -1558,7 +1558,7 @@ export default function AdminTenants() {
                     <td className="px-4 py-3">{fmt(tenant.approved_at || tenant.plan_start_date)}</td>
                     <td className="px-4 py-3">{fmt(tenant.suspended_at)}</td>
                     <td className="px-4 py-3">{fmt(tenant.terminated_at)}</td>
-                    <td className="px-4 py-3 max-w-xs truncate" title={tenant.termination_reason || ''}>{tenant.termination_reason || '—'}</td>
+                    <td className="px-4 py-3 max-w-xs truncate" title={tenant.termination_reason || ''}>{tenant.termination_reason || '-'}</td>
                   </tr>
                 )
               })}

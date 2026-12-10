@@ -270,7 +270,7 @@ export const useAuthStore = create(
             const { data: resolvedEmail, error: resolveErr } = await withTimeout(
               supabase.rpc('resolve_login_email', { p_username: identifier, p_email: usernameEmail }),
               15000,
-              'Slow or no connection — check your network and try again',
+              'Slow or no connection, check your network and try again',
             )
             if (resolveErr || !resolvedEmail) {
               set({ isLoading: false })
@@ -285,7 +285,7 @@ export const useAuthStore = create(
           const { data, error } = await withTimeout(
             supabase.auth.signInWithPassword({ email, password }),
             15000,
-            'Slow or no connection — check your network and try again',
+            'Slow or no connection, check your network and try again',
           )
 
           if (error) {
@@ -296,7 +296,7 @@ export const useAuthStore = create(
           const profileData = await withTimeout(
             loadProfile(),
             15000,
-            'Slow or no connection — check your network and try again',
+            'Slow or no connection, check your network and try again',
           )
 
           if (profileData.is_locked) {
@@ -468,7 +468,7 @@ export const useAuthStore = create(
           if (authErr && isStaleJwtError(authErr.message) && await refreshSessionOnce(supabase)) {
             ;({ data: { user: serverUser }, error: authErr } = await supabase.auth.getUser())
           }
-          if (authErr || !serverUser) return // couldn't reach/validate — inconclusive, not a mismatch
+          if (authErr || !serverUser) return // couldn't reach/validate, inconclusive, not a mismatch
 
           if (serverUser.id !== cached.user.id) {
             // Session token resolves to a different user than what's cached.

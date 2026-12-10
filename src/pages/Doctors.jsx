@@ -83,7 +83,7 @@ export default function Doctors() {
           <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900 dark:text-white">
             <Stethoscope className="h-5 w-5 text-brand-600" /> Doctors
           </h1>
-          <p className="text-sm text-slate-500">Prescriber directory — used to verify and file prescriptions.</p>
+          <p className="text-sm text-slate-500">Prescriber directory, used to verify and file prescriptions.</p>
         </div>
         <div className="flex gap-2">
           <button onClick={load} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
@@ -115,10 +115,10 @@ export default function Doctors() {
                 ) : filtered.map((d) => (
                   <motion.tr key={d.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="border-b border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50">
                     <td className="px-4 py-3 text-sm font-medium text-slate-900 dark:text-white">Dr. {d.name}</td>
-                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{d.specialty || '—'}</td>
-                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{d.license_no || '—'}</td>
-                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{d.phone || '—'}</td>
-                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{d.email || '—'}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{d.specialty || '-'}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{d.license_no || '-'}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{d.phone || '-'}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{d.email || '-'}</td>
                     {canManage && (
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-1">

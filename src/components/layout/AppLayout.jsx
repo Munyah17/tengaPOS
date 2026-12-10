@@ -161,7 +161,7 @@ export default function AppLayout() {
           || effective[0]
           || null
         if (target && target.id !== store.branch?.id) store.setActiveBranch(target)
-      } catch { /* offline — keep the last-known branch, RLS still guards data */ }
+      } catch { /* offline, keep the last-known branch, RLS still guards data */ }
     })()
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -196,7 +196,7 @@ export default function AppLayout() {
       // pending-sync badge is where they review/retry/discard it.
       onFailed: ({ permanentlyFailed }) => {
         toast.error(
-          `${permanentlyFailed} offline sale${permanentlyFailed !== 1 ? 's' : ''} couldn't sync — check the sync icon in the top bar`,
+          `${permanentlyFailed} offline sale${permanentlyFailed !== 1 ? 's' : ''} couldn't sync, check the sync icon in the top bar`,
           { duration: 8000 },
         )
       },
@@ -288,7 +288,7 @@ export default function AppLayout() {
           <div className="flex flex-shrink-0 flex-wrap items-center justify-between gap-2 bg-amber-500 px-4 py-2 text-sm text-white">
             <span className="flex items-center gap-1.5 font-semibold">
               <Gamepad2 className="h-4 w-4" />
-              Live Demo — sample data only, nothing here is saved
+              Live Demo, sample data only, nothing here is saved
             </span>
             <div className="flex items-center gap-2">
               <select
@@ -312,7 +312,7 @@ export default function AppLayout() {
         {impersonatingTenant && (
           <div className="flex flex-shrink-0 flex-wrap items-center justify-between gap-2 bg-indigo-600 px-4 py-2 text-sm text-white">
             <span>
-              Viewing as <b>{impersonatingTenant}</b> — actions here are real and affect their account.
+              Viewing as <b>{impersonatingTenant}</b>, actions here are real and affect their account.
             </span>
             <button
               onClick={exitImpersonation}

@@ -188,14 +188,14 @@ export default function Transactions() {
         id: t.reference || t.id,
         orderId: t.order_id,
         date: t.created_at,
-        cashier: t.users?.name || '—',
-        items: t.orders?.order_items?.reduce((s, i) => s + i.qty, 0) ?? '—',
+        cashier: t.users?.name || '-',
+        items: t.orders?.order_items?.reduce((s, i) => s + i.qty, 0) ?? '-',
         lineItems: t.orders?.order_items || [],
         subtotal: t.orders?.subtotal ?? t.amount,
         tax: t.orders?.tax_amount ?? 0,
         total: parseFloat(t.amount),
         method: t.method,
-        branch: t.branches?.name || '—',
+        branch: t.branches?.name || '-',
       }))
     }),
     enabled: !!tenant?.id,
@@ -225,7 +225,7 @@ export default function Transactions() {
   const submitVoidRequest = async (reason) => {
     try {
       await requestVoid(voidTarget, reason)
-      toast.success('Void requested — awaiting approval')
+      toast.success('Void requested, awaiting approval')
       setVoidTarget(null)
       refreshVoids()
     } catch (err) {
@@ -235,7 +235,7 @@ export default function Transactions() {
       // app's approval tiers exist to close, not something to automate).
       if (isNetworkError(err)) {
         await queueOfflineAction('void_request', { orderId: voidTarget, reason })
-        toast('Offline — void request saved, will submit automatically', { icon: '📴' })
+        toast('Offline, void request saved, will submit automatically', { icon: '📴' })
         setVoidTarget(null)
       } else {
         toast.error(err.message || 'Failed to request void')
@@ -246,7 +246,7 @@ export default function Transactions() {
   const handleApprove = async (voidId) => {
     try {
       await approveVoid(voidId)
-      toast.success('Void approved — awaiting Vendor validation')
+      toast.success('Void approved, awaiting Vendor validation')
       refreshVoids()
     } catch (err) {
       toast.error(err.message || 'Failed to approve void')
@@ -256,7 +256,7 @@ export default function Transactions() {
   const handleValidate = async (voidId) => {
     try {
       await validateVoid(voidId)
-      toast.success('Void validated — stock restored')
+      toast.success('Void validated, stock restored')
       refreshVoids()
       transactionsQuery.refetch()
     } catch (err) {
@@ -293,13 +293,13 @@ export default function Transactions() {
   const submitReturnRequest = async (reason, amount) => {
     try {
       await requestReturn(returnTarget.orderId, reason, amount)
-      toast.success('Return requested — awaiting approval')
+      toast.success('Return requested, awaiting approval')
       setReturnTarget(null)
       refreshReturns()
     } catch (err) {
       if (isNetworkError(err)) {
         await queueOfflineAction('return_request', { orderId: returnTarget.orderId, reason, refundAmount: amount })
-        toast('Offline — return request saved, will submit automatically', { icon: '📴' })
+        toast('Offline, return request saved, will submit automatically', { icon: '📴' })
         setReturnTarget(null)
       } else {
         toast.error(err.message || 'Failed to request return')
@@ -310,7 +310,7 @@ export default function Transactions() {
   const handleApproveReturn = async (returnId) => {
     try {
       await approveReturn(returnId)
-      toast.success('Return approved — awaiting Vendor validation')
+      toast.success('Return approved, awaiting Vendor validation')
       refreshReturns()
     } catch (err) {
       toast.error(err.message || 'Failed to approve return')
@@ -323,8 +323,8 @@ export default function Transactions() {
       setValidatingReturnId(null)
       toast.success(
         goodsCondition === 'sellable'
-          ? 'Return validated — stock restored, refund recorded'
-          : 'Return validated — refund recorded, stock left unchanged'
+          ? 'Return validated, stock restored, refund recorded'
+          : 'Return validated, refund recorded, stock left unchanged'
       )
       refreshReturns()
       transactionsQuery.refetch()
@@ -409,7 +409,7 @@ export default function Transactions() {
           <div className="flex flex-wrap items-center gap-2">
             <DateInput value={dateFrom} onChange={e => setDateFrom(e.target.value)} placeholder="From" className="w-36" />
             <TimeField value={timeFrom} onChange={e => setTimeFrom(e.target.value)} />
-            <span className="text-xs text-slate-400">—</span>
+            <span className="text-xs text-slate-400">-</span>
             <DateInput value={dateTo} onChange={e => setDateTo(e.target.value)} placeholder="To" className="w-36" />
             <TimeField value={timeTo} onChange={e => setTimeTo(e.target.value)} />
             {!isToday && (
@@ -432,7 +432,7 @@ export default function Transactions() {
             <button
               onClick={() => setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))}
               className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-              title={sortDir === 'desc' ? 'Descending — click for ascending' : 'Ascending — click for descending'}
+              title={sortDir === 'desc' ? 'Descending, click for ascending' : 'Ascending, click for descending'}
             >
               <ArrowUpDown className="h-4 w-4" />
             </button>
@@ -445,7 +445,7 @@ export default function Transactions() {
       </div>
       <p className="mb-4 text-xs text-slate-500">
         {isToday ? "Today's transactions" : 'Showing transactions for selected date range'}
-        {' — '}{transactions.length} transaction{transactions.length !== 1 ? 's' : ''} · Total {formatCurrency(transactionsTotal)}
+        {', '}{transactions.length} transaction{transactions.length !== 1 ? 's' : ''} · Total {formatCurrency(transactionsTotal)}
       </p>
 
       {voidedStats.count > 0 && (
@@ -487,7 +487,7 @@ export default function Transactions() {
               {transactions.length === 0 ? (
                 <tr>
                   <td colSpan={isWorkshop ? 12 : 11} className="py-16 text-center text-sm text-slate-400">
-                    No transactions yet — complete a sale on the POS to see it here.
+                    No transactions yet, complete a sale on the POS to see it here.
                   </td>
                 </tr>
               ) : transactions.map((t) => (

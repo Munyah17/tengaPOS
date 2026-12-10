@@ -112,7 +112,7 @@ export default function AdminDashboard() {
                 recentTickets.map(ticket => (
                   <tr key={ticket.id} className="border-b border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/50">
                     <td className="py-3 px-4 font-mono text-xs text-slate-600 dark:text-slate-400">TKT-{String(ticket.ticket_no).padStart(4, '0')}</td>
-                    <td className="py-3 px-4 text-slate-900 dark:text-white">{ticket.subject}{ticket.tenants?.name ? ` — ${ticket.tenants.name}` : ''}</td>
+                    <td className="py-3 px-4 text-slate-900 dark:text-white">{ticket.subject}{ticket.tenants?.name ? ` ${ticket.tenants.name}` : ''}</td>
                     <td className="py-3 px-4">
                       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                         ticket.status === 'resolved'

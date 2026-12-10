@@ -49,7 +49,7 @@ function KPICard({ icon: Icon, label, value, sub, color = 'indigo', delta }) {
       <div className="flex items-start justify-between">
         <div className="min-w-0 flex-1">
           <p className="text-sm text-slate-400">{label}</p>
-          <p className="mt-1 text-3xl font-extrabold text-slate-900 dark:text-white">{value ?? '—'}</p>
+          <p className="mt-1 text-3xl font-extrabold text-slate-900 dark:text-white">{value ?? '-'}</p>
           {sub && <p className="mt-1 text-xs text-slate-500">{sub}</p>}
           {delta != null && (
             <p className={`mt-1 text-xs font-semibold ${delta >= 0 ? 'text-green-400' : 'text-red-400'}`}>
@@ -200,7 +200,7 @@ export default function AdminReports() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Platform Analytics</h1>
-          <p className="mt-1 text-sm text-slate-400">Business intelligence — all tenants, all accounts</p>
+          <p className="mt-1 text-sm text-slate-400">Business intelligence, all tenants, all accounts</p>
         </div>
         <button
           onClick={load}
@@ -345,7 +345,7 @@ export default function AdminReports() {
                 const PlanIcon = plan?.icon
                 const renewal = t.next_renewal_date
                   ? new Date(t.next_renewal_date).toLocaleDateString('en-ZW', { day: 'numeric', month: 'short', year: '2-digit' })
-                  : '—'
+                  : '-'
                 const joined = new Date(t.created_at).toLocaleDateString('en-ZW', { day: 'numeric', month: 'short', year: '2-digit' })
                 const featureCount = Object.values(t.features || {}).filter((v) => v === true).length
                 const renewalDays = t.next_renewal_date
@@ -376,7 +376,7 @@ export default function AdminReports() {
                         <span className={`flex items-center gap-1 text-xs font-semibold ${plan.color}`}>
                           <PlanIcon className="h-3 w-3" />{plan.label}
                         </span>
-                      ) : <span className="text-slate-600">—</span>}
+                      ) : <span className="text-slate-600">-</span>}
                     </td>
                     <td className="px-4 py-3 text-slate-300">{t.user_count}</td>
                     <td className="px-4 py-3">
@@ -389,7 +389,7 @@ export default function AdminReports() {
                             </p>
                           )}
                         </div>
-                      ) : <span className="text-slate-600">—</span>}
+                      ) : <span className="text-slate-600">-</span>}
                     </td>
                     <td className="px-4 py-3 text-slate-500 text-xs">{joined}</td>
                     <td className="px-4 py-3">

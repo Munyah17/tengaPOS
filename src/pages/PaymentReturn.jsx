@@ -127,7 +127,7 @@ export default function PaymentReturn() {
             </h1>
             <p className="mb-5 text-center text-sm text-slate-500">
               {timedOut && status === 'pending'
-                ? 'No confirmation within 30 seconds — treat this as failed for now. If money left your account, it will reflect once Paynow confirms; check Transactions shortly.'
+                ? 'No confirmation within 30 seconds, treat this as failed for now. If money left your account, it will reflect once Paynow confirms; check Transactions shortly.'
                 : ui.sub}
             </p>
 

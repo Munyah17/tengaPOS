@@ -107,7 +107,7 @@ export default function Checkout() {
       if (data?.status === 'paid') {
         clearInterval(timer)
         await initAuth()
-        toast.success('Payment confirmed — welcome aboard!')
+        toast.success('Payment confirmed, welcome aboard!')
         navigate('/app/dashboard')
       } else if (tries > 20) {
         clearInterval(timer)
@@ -148,7 +148,7 @@ export default function Checkout() {
         // confirm once the cash payment's actually been received.
         setCashSubmitted(true)
         setRedirecting(false)
-        toast.success("Request sent — we'll activate your account once payment is confirmed")
+        toast.success("Request sent, we'll activate your account once payment is confirmed")
         return
       }
       if (!data?.url) throw new Error('No checkout URL returned')
@@ -186,7 +186,7 @@ export default function Checkout() {
             <h1 className="text-2xl font-extrabold text-white sm:text-3xl">Hosting payment due</h1>
             <p className="mt-2 text-sm text-slate-400">
               {tenant?.plan_type === 'standard_plan' || tenant?.plan_type === 'pro_package'
-                ? 'Your hardware is already yours — this keeps your account, data, and support active.'
+                ? 'Your hardware is already yours, this keeps your account, data, and support active.'
                 : 'This keeps your account, data, and support active.'} Your data is safe either way.
             </p>
           </div>
@@ -235,7 +235,7 @@ export default function Checkout() {
                 className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-3.5 text-sm font-bold text-white transition-colors hover:bg-brand-700 disabled:opacity-60"
               >
                 {redirecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
-                {redirecting ? 'Redirecting…' : provider === 'cash' ? `Request Cash Payment — $${hostingAmount}` : `Continue to secure checkout — $${hostingAmount}`}
+                {redirecting ? 'Redirecting…' : provider === 'cash' ? `Request Cash Payment $${hostingAmount}` : `Continue to secure checkout $${hostingAmount}`}
               </button>
             </>
           )}
@@ -257,7 +257,7 @@ export default function Checkout() {
           {hasPaidPlan ? (
             <p className="mt-2 text-sm text-slate-400">Manage or change your subscription</p>
           ) : (
-            <p className="mt-2 text-sm text-slate-400">Secure checkout — powered by Stripe & Paynow</p>
+            <p className="mt-2 text-sm text-slate-400">Secure checkout, powered by Stripe & Paynow</p>
           )}
           {trialDiscountActive && (
             <p className="mt-2 text-sm text-green-300"><b>10% off is applied automatically</b> for a limited time.</p>
@@ -336,7 +336,7 @@ export default function Checkout() {
                 className="mt-0.5 h-4 w-4"
               />
               <span>
-                <b className="text-white">Add physical onboarding — +$30</b>
+                <b className="text-white">Add physical onboarding, +$30</b>
                 <br />
                 <span className="text-xs text-slate-400">Our team sets it up in person. The in-app self-serve walkthrough is free either way.</span>
               </span>
@@ -386,13 +386,13 @@ export default function Checkout() {
             {redirecting
               ? 'Redirecting to secure checkout…'
               : provider === 'cash'
-                ? `Request Cash Payment — $${finalPrice(PLANS.find((p) => p.key === selectedPlan)) + (wantsOnboarding && PLANS.find((p) => p.key === selectedPlan)?.onboardingEligible ? 30 : 0)}`
-                : `Continue to secure checkout — $${finalPrice(PLANS.find((p) => p.key === selectedPlan)) + (wantsOnboarding && PLANS.find((p) => p.key === selectedPlan)?.onboardingEligible ? 30 : 0)}`}
+                ? `Request Cash Payment $${finalPrice(PLANS.find((p) => p.key === selectedPlan)) + (wantsOnboarding && PLANS.find((p) => p.key === selectedPlan)?.onboardingEligible ? 30 : 0)}`
+                : `Continue to secure checkout $${finalPrice(PLANS.find((p) => p.key === selectedPlan)) + (wantsOnboarding && PLANS.find((p) => p.key === selectedPlan)?.onboardingEligible ? 30 : 0)}`}
           </button>
 
           <p className="mt-3 text-center text-xs text-white">
             {provider === 'cash'
-              ? "We'll confirm your payment manually and activate your account — usually within a business day."
+              ? "We'll confirm your payment manually and activate your account, usually within a business day."
               : `You'll be redirected to ${provider === 'stripe' ? 'Stripe' : 'Paynow'}'s secure hosted page. tengaPOS never sees or stores your payment details.`}
           </p>
           </>

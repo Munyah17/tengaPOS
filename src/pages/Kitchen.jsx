@@ -181,7 +181,7 @@ export default function Kitchen() {
       await advanceKitchenOrder(id, next)
     } catch (err) {
       setLiveOrders(prev => prev.map(o => o.id === id ? { ...o, status: order.status } : o))
-      toast.error(navigator.onLine ? (err.message || 'Failed to update order') : "You're offline — this needs a connection to save")
+      toast.error(navigator.onLine ? (err.message || 'Failed to update order') : "You're offline, this needs a connection to save")
     }
   }
 
@@ -197,7 +197,7 @@ export default function Kitchen() {
         next.splice(prevIndex, 0, order)
         return next
       })
-      toast.error(navigator.onLine ? (err.message || 'Failed to complete order') : "You're offline — this needs a connection to save")
+      toast.error(navigator.onLine ? (err.message || 'Failed to complete order') : "You're offline, this needs a connection to save")
     }
   }
 

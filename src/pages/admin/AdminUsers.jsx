@@ -105,7 +105,7 @@ function CreateUserModal({ tenants, onClose, onDone }) {
               required
               className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-white/10 dark:bg-slate-800 dark:text-white"
             >
-              <option value="">— Select business —</option>
+              <option value="">- Select business -</option>
               {tenants.map((t) => (
                 <option key={t.id} value={t.id}>{t.name}</option>
               ))}
@@ -153,7 +153,7 @@ function CreateUserModal({ tenants, onClose, onDone }) {
                 disabled={!form.tenant_id}
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-slate-800 dark:text-white"
               >
-                <option value="">{form.tenant_id ? '— Select branch —' : 'Select a business first'}</option>
+                <option value="">{form.tenant_id ? '- Select branch -' : 'Select a business first'}</option>
                 {branches.map((b) => (
                   <option key={b.id} value={b.id}>{b.name}</option>
                 ))}
@@ -250,7 +250,7 @@ function EditUserModal({ user, tenants, onClose, onDone }) {
   }
 
   const inputClass = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-slate-800 dark:text-white'
-  const fmtDate = (iso) => iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'
+  const fmtDate = (iso) => iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 py-6 backdrop-blur-sm">
@@ -265,7 +265,7 @@ function EditUserModal({ user, tenants, onClose, onDone }) {
           </button>
         </div>
 
-        {/* Account activity — service-role auth data */}
+        {/* Account activity, service-role auth data */}
         <div className="mb-4 grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-white/10 dark:bg-white/5 sm:grid-cols-3">
           <div><span className="block text-slate-400">Last sign-in</span><span className="font-semibold text-slate-700 dark:text-slate-200">{fmtDate(authInfo?.last_sign_in_at)}</span></div>
           <div><span className="block text-slate-400">Created</span><span className="font-semibold text-slate-700 dark:text-slate-200">{fmtDate(authInfo?.created_at)}</span></div>
@@ -350,7 +350,7 @@ function EditUserModal({ user, tenants, onClose, onDone }) {
                 disabled={saving}
                 onClick={() => runAction(
                   () => invokeManageUser({ action: 'force_logout', user_id: user.id }),
-                  'All sessions revoked — user signed out everywhere',
+                  'All sessions revoked, user signed out everywhere',
                 )}
                 className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
               >
@@ -361,7 +361,7 @@ function EditUserModal({ user, tenants, onClose, onDone }) {
                 disabled={saving}
                 onClick={() => runAction(
                   () => invokeManageUser({ action: isBanned ? 'unban' : 'ban', user_id: user.id }),
-                  isBanned ? 'Ban lifted' : 'User banned — sign-in blocked',
+                  isBanned ? 'Ban lifted' : 'User banned, sign-in blocked',
                   { confirm: isBanned ? null : `Ban ${user.name || user.email}? They will be blocked from signing in until unbanned.` },
                 )}
                 className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold disabled:opacity-60 ${
@@ -552,7 +552,7 @@ export default function AdminUsers() {
                   <span className="truncate">{user.email}</span>
                   <span className="flex items-center gap-1">
                     <Building2 className="h-3 w-3" />
-                    {user.tenants?.name || '—'}
+                    {user.tenants?.name || '-'}
                   </span>
                   {user.is_locked && user.locked_reason && (
                     <span className="truncate text-amber-500">{user.locked_reason}</span>

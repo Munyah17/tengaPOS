@@ -18,7 +18,7 @@ const VARIANTS = {
   super: {
     icon: ShieldCheck,
     title: 'Super Admin Portal',
-    subtitle: 'Restricted — platform owner access only',
+    subtitle: 'Restricted, platform owner access only',
     accent: 'text-red-400',
     accentBg: 'bg-red-500/10 border-red-500/30',
     button: 'bg-red-600 hover:bg-red-700',
@@ -28,7 +28,7 @@ const VARIANTS = {
   staff: {
     icon: Headset,
     title: 'Operations Portal',
-    subtitle: 'tengaPOS staff — Admin & Technical Support',
+    subtitle: 'tengaPOS staff, Admin & Technical Support',
     accent: 'text-indigo-400',
     accentBg: 'bg-indigo-500/10 border-indigo-500/30',
     button: 'bg-indigo-600 hover:bg-indigo-700',

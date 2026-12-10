@@ -94,7 +94,7 @@ export default function PendingApproval() {
 
           <h1 className="text-xl font-extrabold text-white">{copy.title}</h1>
           <p className="mt-2 text-sm text-slate-400">
-            Hi <span className="font-semibold text-white">{profile?.name || 'there'}</span> —
+            Hi <span className="font-semibold text-white">{profile?.name || 'there'}</span> -
             your business <span className="font-semibold text-amber-400">{tenant?.name}</span> {copy.lead}
           </p>
 

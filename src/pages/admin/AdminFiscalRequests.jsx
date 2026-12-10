@@ -128,7 +128,7 @@ export default function AdminFiscalRequests() {
         {loading ? (
           <p className="py-6 text-center text-sm text-slate-500">Loading…</p>
         ) : pending.length === 0 ? (
-          <p className="py-6 text-center text-sm text-slate-500">No pending requests — all caught up.</p>
+          <p className="py-6 text-center text-sm text-slate-500">No pending requests, all caught up.</p>
         ) : (
           <div className="space-y-2">
             {pending.map((req) => (
@@ -172,7 +172,7 @@ export default function AdminFiscalRequests() {
             onChange={(e) => setAssignTenant(e.target.value)}
             className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none dark:border-white/10 dark:bg-slate-800 dark:text-white"
           >
-            <option value="">— Select business —</option>
+            <option value="">- Select business -</option>
             {tenants.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}{t.features?.fiscalisation ? ' (already active)' : ''}

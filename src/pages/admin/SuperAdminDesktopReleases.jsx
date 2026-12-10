@@ -92,7 +92,7 @@ export default function SuperAdminDesktopReleases() {
   const confirmWithdraw = async () => {
     try {
       await patchRelease(withdrawing.id, { withdraw: true })
-      toast.success(`v${withdrawing.version} withdrawn — devices won't be offered it`)
+      toast.success(`v${withdrawing.version} withdrawn, devices won't be offered it`)
       setWithdrawing(null)
       load()
     } catch (err) { toast.error(err.message) }
@@ -244,7 +244,7 @@ export default function SuperAdminDesktopReleases() {
               onChange={(e) => setFile(e.target.files?.[0] || null)}
               className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-brand-700 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:file:bg-brand-900/40 dark:file:text-brand-300" />
             <p className="mt-1 text-xs text-slate-400">
-              The SHA-256 is computed before upload and signed server-side — tampered
+              The SHA-256 is computed before upload and signed server-side, tampered
               installers can never pass verification on a device.
             </p>
           </div>

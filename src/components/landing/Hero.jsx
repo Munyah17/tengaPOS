@@ -14,7 +14,7 @@ export default function Hero() {
 
       <div className="relative mx-auto max-w-7xl px-6 py-20 lg:py-28">
         <div className="grid items-center gap-12 lg:grid-cols-2 lg:gap-16">
-          {/* LEFT — text */}
+          {/* LEFT, text */}
           <div>
             {/* Badge */}
             <motion.div
@@ -94,7 +94,7 @@ export default function Hero() {
             </motion.div>
           </div>
 
-          {/* RIGHT — hero image */}
+          {/* RIGHT, hero image */}
           <motion.div
             initial={{ opacity: 0, x: 40 }}
             animate={{ opacity: 1, x: 0 }}

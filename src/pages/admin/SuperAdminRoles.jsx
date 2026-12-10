@@ -2,10 +2,10 @@ import { ShieldCheck, Shield, Wrench, Store, UserCog, Eye, CreditCard, HandHelpi
 
 const TENANT_ROLES = [
   { icon: Store, label: 'Vendor (Owner)', color: 'text-green-500', desc: 'Full control of their business: POS, inventory, reports, staff, branches, fiscalisation, payments, HR, settings, and billing/plan decisions.' },
-  { icon: UserCog, label: 'Shop Manager', color: 'text-blue-500', desc: 'Runs day-to-day operations — everything except billing/plan and branding decisions.' },
+  { icon: UserCog, label: 'Shop Manager', color: 'text-blue-500', desc: 'Runs day-to-day operations, everything except billing/plan and branding decisions.' },
   { icon: Eye, label: 'Supervisor', color: 'text-purple-500', desc: 'Shift-level authority: POS, orders, transactions, shift reports, discounts, voids.' },
   { icon: CreditCard, label: 'Cashier', color: 'text-teal-500', desc: 'POS, orders, and tasks only.' },
-  { icon: HandHelping, label: 'Shop Assistant', color: 'text-slate-500', desc: 'POS and tasks only — the narrowest role.' },
+  { icon: HandHelping, label: 'Shop Assistant', color: 'text-slate-500', desc: 'POS and tasks only, the narrowest role.' },
 ]
 
 const ROLES = [
@@ -15,7 +15,7 @@ const ROLES = [
     label: 'Super Admin',
     color: 'border-red-500/40 bg-red-500/5',
     iconColor: 'text-red-500',
-    summary: 'Platform owner — unlimited and total control.',
+    summary: 'Platform owner, unlimited and total control.',
     can: [
       'Approve, suspend, and delete tenants',
       'Assign plans, features, white-label, and backups',

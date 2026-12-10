@@ -141,7 +141,7 @@ export default function Pricing() {
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-green-200 bg-green-50 px-4 py-1.5 text-sm font-medium text-green-700 dark:border-green-800 dark:bg-green-950/40 dark:text-green-400">
                 <Check className="h-3.5 w-3.5" />
-                Optional ZIMRA Fiscalisation add-on — ${fiscalPricing.monthly?.price ?? 20}/month
+                Optional ZIMRA Fiscalisation add-on ${fiscalPricing.monthly?.price ?? 20}/month
               </span>
             </div>
           </motion.div>

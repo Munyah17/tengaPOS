@@ -263,6 +263,14 @@ serve(async (req) => {
       await admin.from('signup_checkouts')
         .update({ status: 'cancelled', updated_at: new Date().toISOString() })
         .eq('id', checkout.id)
+      // Ops heads-up — they abandoned/cancelled the Paynow payment.
+      try {
+        await admin.from('email_outbox').insert({
+          tenant_id: checkout.tenant_id,
+          template: 'checkout_failed_admin',
+          extra: { what: checkout.plan_type, amount: checkout.amount, reason: 'Paynow payment cancelled' },
+        })
+      } catch { /* non-fatal */ }
     }
 
     return new Response('OK', { status: 200 })

@@ -79,7 +79,7 @@ export default function AdminStaff() {
       <div className="mb-6">
         <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Staff Management</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Platform staff — Admins and Tech Support. Only the Super Admin creates accounts.
+          Platform staff, Admins and Tech Support. Only the Super Admin creates accounts.
         </p>
       </div>
 
@@ -139,7 +139,7 @@ export default function AdminStaff() {
           )}
         </div>
 
-        {/* Create account — Super Admin only, no invitations */}
+        {/* Create account, Super Admin only, no invitations */}
         {isSuperAdmin && (
           <div className="h-fit rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
             <h2 className="mb-1 flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white">
@@ -147,7 +147,7 @@ export default function AdminStaff() {
               Create Staff Account
             </h2>
             <p className="mb-4 text-xs text-slate-500">
-              The account is created instantly with the password you set — share the credentials securely.
+              The account is created instantly with the password you set, share the credentials securely.
             </p>
             <form onSubmit={handleCreate} className="space-y-4">
               <div>

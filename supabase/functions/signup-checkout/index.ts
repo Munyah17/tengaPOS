@@ -340,6 +340,17 @@ serve(async (req) => {
       })
     }
 
+    // Heads-up to ops: someone is mid-checkout right now. Best-effort —
+    // the outbox drains through send-tenant-email; a hiccup here must
+    // never block the redirect.
+    try {
+      await admin.from('email_outbox').insert({
+        tenant_id: tenantId,
+        template: 'checkout_started_admin',
+        extra: { what: plan.label, amount: plan.amount, provider },
+      })
+    } catch { /* non-fatal */ }
+
     return json({ url: redirectUrl, reference })
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err)

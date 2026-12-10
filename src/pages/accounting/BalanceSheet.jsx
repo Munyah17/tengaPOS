@@ -119,7 +119,7 @@ export default function BalanceSheet() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">Balance Sheet / Statement of Financial Position</h2>
-          <p className="text-sm text-slate-500">Best-effort summary compiled from other modules — not an audited financial statement</p>
+          <p className="text-sm text-slate-500">Best-effort summary compiled from other modules, not an audited financial statement</p>
         </div>
         <button onClick={load} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /></button>
       </div>
@@ -155,7 +155,7 @@ export default function BalanceSheet() {
 
       <div className={`mb-4 flex items-center gap-2 rounded-xl border px-4 py-3 text-sm ${balanced ? 'border-green-200 bg-green-50 text-green-800 dark:border-green-800/50 dark:bg-green-900/20 dark:text-green-300' : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/50 dark:bg-amber-900/20 dark:text-amber-300'}`}>
         <Info className="h-4 w-4 flex-shrink-0" />
-        Assets ({fmt(totalAssets)}) {balanced ? '=' : '≠'} Liabilities + Equity ({fmt(totalLiabilities + equityTotal)}) — {balanced ? 'in balance' : 'add Equity entries below to bring this into balance; this is expected until Equity reflects your actual capital position'}
+        Assets ({fmt(totalAssets)}) {balanced ? '=' : '≠'} Liabilities + Equity ({fmt(totalLiabilities + equityTotal)}), {balanced ? 'in balance' : 'add Equity entries below to bring this into balance; this is expected until Equity reflects your actual capital position'}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">

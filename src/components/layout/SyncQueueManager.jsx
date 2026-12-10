@@ -40,7 +40,7 @@ export default function SyncQueueManager({ isOpen, onClose, onChanged }) {
       await retrySyncItem(item.id)
       const result = await processSyncQueue()
       if (result.synced > 0) toast.success('Synced')
-      else if (result.permanentlyFailed > 0) toast.error('Still failing — same issue as before')
+      else if (result.permanentlyFailed > 0) toast.error('Still failing, same issue as before')
       else toast('Queued for the next sync attempt', { icon: '🔄' })
       load()
       onChanged?.()
@@ -52,7 +52,7 @@ export default function SyncQueueManager({ isOpen, onClose, onChanged }) {
   }
 
   const handleDiscard = async (item) => {
-    if (!window.confirm('Discard this item permanently? This cannot be undone — if it was a sale, it will NOT be recorded.')) return
+    if (!window.confirm('Discard this item permanently? This cannot be undone, if it was a sale, it will NOT be recorded.')) return
     setBusyId(item.id)
     try {
       await removeSyncQueueItem(item.id)
@@ -75,7 +75,7 @@ export default function SyncQueueManager({ isOpen, onClose, onChanged }) {
         {loading ? (
           <div className="py-8 text-center text-sm text-slate-400">Loading…</div>
         ) : items.length === 0 ? (
-          <div className="py-8 text-center text-sm text-slate-400">Nothing queued — everything's synced.</div>
+          <div className="py-8 text-center text-sm text-slate-400">Nothing queued, everything's synced.</div>
         ) : (
           <div className="space-y-2">
             {items.map((item) => (
@@ -97,7 +97,7 @@ export default function SyncQueueManager({ isOpen, onClose, onChanged }) {
                     )}
                     {!item.failed && (
                       <p className="mt-1 text-xs text-slate-400">
-                        {item.retries > 0 ? `Retried ${item.retries} time${item.retries !== 1 ? 's' : ''} — still trying` : 'Waiting for the next sync attempt'}
+                        {item.retries > 0 ? `Retried ${item.retries} time${item.retries !== 1 ? 's' : ''}, still trying` : 'Waiting for the next sync attempt'}
                       </p>
                     )}
                   </div>

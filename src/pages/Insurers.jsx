@@ -85,7 +85,7 @@ export default function Insurers() {
           <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900 dark:text-white">
             <Building2 className="h-5 w-5 text-brand-600" /> Insurers
           </h1>
-          <p className="text-sm text-slate-500">Medical aid / insurer contacts — quick reference for claim and member verification calls.</p>
+          <p className="text-sm text-slate-500">Medical aid / insurer contacts, quick reference for claim and member verification calls.</p>
         </div>
         <div className="flex gap-2">
           <button onClick={load} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
@@ -118,10 +118,10 @@ export default function Insurers() {
                   <motion.tr key={i.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="border-b border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50">
                     <td className="px-4 py-3 text-sm font-medium text-slate-900 dark:text-white">{i.name}</td>
                     <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">
-                      {i.claims_contact_name || i.claims_contact_phone ? `${i.claims_contact_name || ''}${i.claims_contact_name && i.claims_contact_phone ? ' — ' : ''}${i.claims_contact_phone || ''}` : '—'}
+                      {i.claims_contact_name || i.claims_contact_phone ? `${i.claims_contact_name || ''}${i.claims_contact_name && i.claims_contact_phone ? ', ' : ''}${i.claims_contact_phone || ''}` : '-'}
                     </td>
-                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{i.member_verification_phone || '—'}</td>
-                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{i.phone || '—'}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{i.member_verification_phone || '-'}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{i.phone || '-'}</td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1">
                         <button onClick={() => openEdit(i)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"><Pencil className="h-4 w-4" /></button>

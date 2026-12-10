@@ -7,7 +7,7 @@ const sections = [
   },
   {
     title: 'What we collect',
-    body: 'Account and contact details you give us at registration (name, email, phone, business name); transaction, inventory and operational data you record in the app; device and usage information needed to keep the service secure (IP addresses, browser, error logs); and payment confirmations from our payment partners (Paynow, Stripe). We never see or store your full card or mobile-money PINs — payments are completed on the provider\'s page.',
+    body: 'Account and contact details you give us at registration (name, email, phone, business name); transaction, inventory and operational data you record in the app; device and usage information needed to keep the service secure (IP addresses, browser, error logs); and payment confirmations from our payment partners (Paynow, Stripe). We never see or store your full card or mobile-money PINs, payments are completed on the provider\'s page.',
   },
   {
     title: 'How we use it',
@@ -19,7 +19,7 @@ const sections = [
   },
   {
     title: 'Retention',
-    body: 'We keep your data while your account is active. After your subscription ends we may retain records where the law requires (for example fiscal and tax records). You can request export or deletion at any time by contacting us — deletion of fiscal records follows ZIMRA and ZIMRA-aligned retention rules.',
+    body: 'We keep your data while your account is active. After your subscription ends we may retain records where the law requires (for example fiscal and tax records). You can request export or deletion at any time by contacting us, deletion of fiscal records follows ZIMRA and ZIMRA-aligned retention rules.',
   },
   {
     title: 'Your rights',

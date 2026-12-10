@@ -28,7 +28,7 @@ const steps = [
     gradient: 'from-purple-500 to-purple-700',
     title: 'We set everything up',
     description:
-      'Our team configures your store profile, loads your product catalogue, sets up staff accounts, and runs a training session — no technical skills required.',
+      'Our team configures your store profile, loads your product catalogue, sets up staff accounts, and runs a training session, no technical skills required.',
   },
   {
     number: '3',
@@ -36,7 +36,7 @@ const steps = [
     gradient: 'from-green-500 to-emerald-700',
     title: 'Start selling from day one',
     description:
-      'Ring up sales, track stock, manage multiple branches, and watch real-time analytics — online or offline. tengaPOS works wherever business takes you.',
+      'Ring up sales, track stock, manage multiple branches, and watch real-time analytics, online or offline. tengaPOS works wherever business takes you.',
   },
 ]
 
@@ -48,9 +48,9 @@ const stats = [
 ]
 
 const desktopPoints = [
-  { icon: WifiOff, text: '100% offline — sell for weeks with no connection at all' },
-  { icon: HardDrive, text: 'Your data stays on your computer — no hosting fees' },
-  { icon: BadgeDollarSign, text: 'Once-off $150 license — no monthly subscription' },
+  { icon: WifiOff, text: '100% offline, sell for weeks with no connection at all' },
+  { icon: HardDrive, text: 'Your data stays on your computer, no hosting fees' },
+  { icon: BadgeDollarSign, text: 'Once-off $150 license, no monthly subscription' },
   { icon: Monitor, text: 'Runs on any Windows 10/11 PC or till' },
 ]
 
@@ -78,17 +78,17 @@ export default function Landing() {
               viewport={{ once: true }}
             >
               <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-bold uppercase tracking-widest text-brand-700 dark:border-brand-800 dark:bg-brand-900/30 dark:text-brand-400">
-                <Monitor className="h-3.5 w-3.5" /> New — Desktop App
+                <Monitor className="h-3.5 w-3.5" /> New, Desktop App
               </span>
               <h2 className="mt-5 text-4xl font-extrabold text-slate-900 dark:text-white">
-                Sell anywhere — even with{' '}
+                Sell anywhere, even with{' '}
                 <span className="bg-gradient-to-r from-brand-500 to-cyan-500 bg-clip-text text-transparent">
                   zero internet
                 </span>
               </h2>
               <p className="mt-4 text-lg text-slate-500 dark:text-slate-400">
                 tengaPOS Desktop puts the entire till on a Windows PC. Sales, inventory,
-                receipts and reports live on the machine — it keeps working through
+                receipts and reports live on the machine, it keeps working through
                 load-shedding, dead zones and dead Wi-Fi. Syncs nothing it doesn't need to.
               </p>
 
@@ -110,7 +110,7 @@ export default function Landing() {
                     className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-slate-800 dark:bg-brand-600 dark:hover:bg-brand-700"
                   >
                     <Download className="h-4 w-4" />
-                    Download for Windows{desktopDl.version ? ` — v${desktopDl.version}` : ''}
+                    Download for Windows{desktopDl.version ? `, v${desktopDl.version}` : ''}
                   </Link>
                 ) : (
                   <Link
@@ -147,7 +147,7 @@ export default function Landing() {
                   <span className="h-2.5 w-2.5 rounded-full bg-red-400" />
                   <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
                   <span className="h-2.5 w-2.5 rounded-full bg-green-400" />
-                  <span className="ml-3 text-xs font-semibold text-slate-400">tengaPOS Desktop — Offline Mode</span>
+                  <span className="ml-3 text-xs font-semibold text-slate-400">tengaPOS Desktop, Offline Mode</span>
                   <span className="ml-auto flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-bold text-green-700 dark:bg-green-900/40 dark:text-green-400">
                     <WifiOff className="h-3 w-3" /> OFFLINE
                   </span>
@@ -174,7 +174,7 @@ export default function Landing() {
                       <span className="text-xl font-extrabold text-slate-900 dark:text-white">$17.70</span>
                     </div>
                     <div className="mt-3 rounded-xl bg-brand-600 py-2.5 text-center text-xs font-bold text-white">
-                      Complete Sale — works with no internet
+                      Complete Sale, works with no internet
                     </div>
                   </div>
                 </div>

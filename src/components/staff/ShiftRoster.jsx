@@ -134,7 +134,7 @@ export default function ShiftRoster({ tenant, branch, staffList, userId }) {
           </div>
         ) : Object.keys(groupedByDate).length === 0 ? (
           <div className="py-12 text-center text-sm text-slate-400">
-            No shifts scheduled this week — click "Add Shift" to plan working hours.
+            No shifts scheduled this week, click "Add Shift" to plan working hours.
           </div>
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-slate-800">

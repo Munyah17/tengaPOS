@@ -92,7 +92,7 @@ function ReconciliationDetail({ recon, onBack }) {
           {lines.map((l) => (
             <div key={l.id} className={`flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 ${l.matched ? 'border-green-200 bg-green-50 dark:border-green-800/50 dark:bg-green-900/10' : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'}`}>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-slate-900 dark:text-white">{l.description || '—'}</p>
+                <p className="text-sm font-semibold text-slate-900 dark:text-white">{l.description || '-'}</p>
                 <p className="text-xs text-slate-500">{formatDate(l.line_date)}</p>
               </div>
               <span className="text-sm font-bold text-slate-900 dark:text-white">{fmt(l.amount)}</span>
@@ -127,7 +127,7 @@ function ReconciliationDetail({ recon, onBack }) {
       <Modal isOpen={!!matchingLine} onClose={() => setMatchingLine(null)} title="Match to a Cash at Bank transaction">
         <div className="max-h-96 space-y-2 overflow-y-auto">
           {cashTxns.length === 0 ? (
-            <p className="py-4 text-center text-sm text-slate-400">No Cash at Bank transactions recorded — add some in Cash Management first.</p>
+            <p className="py-4 text-center text-sm text-slate-400">No Cash at Bank transactions recorded, add some in Cash Management first.</p>
           ) : cashTxns.map((t) => (
             <button key={t.id} onClick={() => doMatch(matchingLine, t.id)} className="flex w-full items-center justify-between rounded-xl border border-slate-200 px-4 py-2.5 text-left text-sm hover:border-brand-400 hover:bg-brand-50 dark:border-slate-700 dark:hover:bg-slate-800">
               <span className="text-slate-700 dark:text-slate-300">{t.description || t.type} · {formatDate(t.created_at)}</span>

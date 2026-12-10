@@ -115,9 +115,9 @@ export default function Appointments() {
                 return (
                   <motion.tr key={a.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="border-b border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50">
                     <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{formatDateTime(a.scheduled_at)}</td>
-                    <td className="px-4 py-3 text-sm font-medium text-slate-900 dark:text-white">{a.customers?.name || a.patient_name || '—'}</td>
-                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{a.doctors?.name ? `Dr. ${a.doctors.name}` : '—'}</td>
-                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{a.purpose || '—'}</td>
+                    <td className="px-4 py-3 text-sm font-medium text-slate-900 dark:text-white">{a.customers?.name || a.patient_name || '-'}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{a.doctors?.name ? `Dr. ${a.doctors.name}` : '-'}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{a.purpose || '-'}</td>
                     <td className="px-4 py-3">
                       <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge?.bg} ${badge?.text}`}>{badge?.label}</span>
                     </td>
@@ -153,7 +153,7 @@ export default function Appointments() {
               }}
               className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             >
-              <option value="">— Not on file —</option>
+              <option value="">- Not on file -</option>
               {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
@@ -164,7 +164,7 @@ export default function Appointments() {
           <div>
             <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Doctor</label>
             <select value={form.doctorId} onChange={(e) => setForm((f) => ({ ...f, doctorId: e.target.value }))} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white">
-              <option value="">— None —</option>
+              <option value="">- None -</option>
               {doctors.map((d) => <option key={d.id} value={d.id}>Dr. {d.name}</option>)}
             </select>
           </div>

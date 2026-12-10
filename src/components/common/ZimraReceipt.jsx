@@ -408,7 +408,7 @@ export default function ZimraReceipt({ receipt, onClose }) {
               </>
             )}
 
-            {/* Store header — only lines this tenant actually configured */}
+            {/* Store header, only lines this tenant actually configured */}
             <div className="text-center">
               {receiptConfig.logoUrl && (
                 <img src={receiptConfig.logoUrl} alt="" className="mx-auto mb-1 max-h-12 max-w-[60mm] object-contain" />
@@ -548,7 +548,7 @@ export default function ZimraReceipt({ receipt, onClose }) {
               </>
             )}
 
-            {/* Fiscalisation is an optional add-on — if it isn't active for this
+            {/* Fiscalisation is an optional add-on, if it isn't active for this
                 tenant, the receipt shouldn't mention ZIMRA at all. */}
             {showFiscalSection && (
               <>
@@ -576,7 +576,7 @@ export default function ZimraReceipt({ receipt, onClose }) {
 
             <div className="my-2 border-t border-dashed border-black" />
 
-            {/* Footer — shop's own salutation, then a deliberate gap, then the
+            {/* Footer, shop's own salutation, then a deliberate gap, then the
                 system copyright line, so the two are never read as one thing */}
             <div className="text-center text-[9px]">
               {shopFooterLines.map((l, i) => <div key={i}>{l}</div>)}
@@ -590,7 +590,7 @@ export default function ZimraReceipt({ receipt, onClose }) {
 
         {/* Actions */}
         <div className="flex flex-col gap-2 border-t border-slate-200 p-4 dark:border-slate-800">
-          {/* POS Printer is optional per tenant (Receipts Config) — when
+          {/* POS Printer is optional per tenant (Receipts Config), when
               disabled the modal only offers the standard Print flow. */}
           <div className={`grid gap-2 ${showPosPrintButton ? 'grid-cols-2' : 'grid-cols-1'}`}>
             <button

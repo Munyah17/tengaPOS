@@ -8,19 +8,19 @@ import {
   sha256hex, sha256b64, b64encode, b64decode, hexToB64,
 } from '../../supabase/functions/_shared/license-utils.ts'
 
-describe('canonicalize (contract §1 — signature bytes)', () => {
+describe('canonicalize (contract §1, signature bytes)', () => {
   it('sorts object keys recursively', () => {
     expect(canonicalize({ b: 1, a: { d: 2, c: 3 } })).toBe('{"a":{"c":3,"d":2},"b":1}')
   })
   it('produces compact output (no whitespace)', () => {
     expect(canonicalize({ a: 1, b: [1, 2] })).toBe('{"a":1,"b":[1,2]}')
   })
-  it('is order-independent — same fields, same bytes', () => {
+  it('is order-independent, same fields, same bytes', () => {
     const a = { version: '1.0.0', channel: 'stable', rollout_pct: 25 }
     const b = { rollout_pct: 25, channel: 'stable', version: '1.0.0' }
     expect(canonicalize(a)).toBe(canonicalize(b))
   })
-  it('detects tampering — changing any field changes the canonical bytes', () => {
+  it('detects tampering, changing any field changes the canonical bytes', () => {
     const lease = { device_id: 'x', expires_at: '2026-12-01T00:00:00Z' }
     const forged = { ...lease, expires_at: '2027-12-01T00:00:00Z' }
     expect(canonicalize(lease)).not.toBe(canonicalize(forged))
@@ -49,7 +49,7 @@ describe('semverCmp', () => {
   })
 })
 
-describe('rolloutBucket (contract §2.5 — staged rollout)', () => {
+describe('rolloutBucket (contract §2.5, staged rollout)', () => {
   it('is deterministic for the same device+version', async () => {
     const a = await rolloutBucket('device-1', '1.5.0')
     const b = await rolloutBucket('device-1', '1.5.0')

@@ -20,7 +20,7 @@ async function callEdgeFunction(name, body) {
       const ctx = await error.context?.json()
       if (ctx?.error) msg = ctx.error
       else if (ctx?.message) msg = ctx.message
-    } catch { /* non-JSON body — keep the generic message */ }
+    } catch { /* non-JSON body, keep the generic message */ }
     throw new Error(msg)
   }
   // Some functions report failure in a 200 body (e.g. zimra-ping), so the

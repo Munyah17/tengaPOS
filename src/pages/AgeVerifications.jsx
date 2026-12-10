@@ -34,12 +34,12 @@ export default function AgeVerifications() {
       return rows.map((r) => ({
         id: r.id,
         date: r.created_at,
-        product: r.products?.name || '—',
+        product: r.products?.name || '-',
         qty: r.qty,
-        idType: r.id_type || '—',
-        idLast4: r.id_last4 || '—',
-        branch: r.branches?.name || '—',
-        verifiedBy: r.users?.name || '—',
+        idType: r.id_type || '-',
+        idLast4: r.id_last4 || '-',
+        branch: r.branches?.name || '-',
+        verifiedBy: r.users?.name || '-',
       }))
     }),
     enabled: !!tenant?.id,

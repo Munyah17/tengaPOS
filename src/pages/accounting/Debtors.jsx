@@ -142,7 +142,7 @@ export default function Debtors() {
           <div>
             <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Customer</label>
             <select value={form.customerId} onChange={(e) => setForm((f) => ({ ...f, customerId: e.target.value }))} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white">
-              <option value="">—</option>
+              <option value="">-</option>
               {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>

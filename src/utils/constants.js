@@ -14,12 +14,12 @@ export const CURRENCIES = [
 ]
 
 export const PAYMENT_PROVIDERS = [
-  { id: 'stripe', name: 'Stripe', desc: 'Cards worldwide — Visa, Mastercard, and more', status: 'available' },
+  { id: 'stripe', name: 'Stripe', desc: 'Cards worldwide, Visa, Mastercard, and more', status: 'available' },
   { id: 'paynow', name: 'Paynow', desc: 'EcoCash, OneMoney, InnBucks, Omari, ZIPIT', status: 'available' },
   { id: 'vpay', name: 'vPay Smart', desc: 'Zimbabwean smart payments network', status: 'coming_soon' },
   { id: 'paypal', name: 'PayPal', desc: 'Accept PayPal balance and linked cards', status: 'coming_soon' },
-  { id: 'innbucks', name: 'InnBucks', desc: 'Available now — routed through your Paynow account', status: 'via_paynow' },
-  { id: 'omari', name: 'Omari', desc: 'Available now — routed through your Paynow account', status: 'via_paynow' },
+  { id: 'innbucks', name: 'InnBucks', desc: 'Available now, routed through your Paynow account', status: 'via_paynow' },
+  { id: 'omari', name: 'Omari', desc: 'Available now, routed through your Paynow account', status: 'via_paynow' },
 ]
 
 export const PAYMENT_METHODS = [

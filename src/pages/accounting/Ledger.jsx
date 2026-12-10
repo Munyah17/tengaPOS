@@ -33,9 +33,9 @@ export default function Ledger() {
     ]).then(([orders, expenses, petty, cash]) => {
       const entries = [
         ...orders.map((o) => ({ date: o.created_at, type: 'Sale', description: o.order_no || o.id, amount: Number(o.total), direction: 'in' })),
-        ...expenses.map((e) => ({ date: e.expense_date, type: 'Expense', description: `${e.category}${e.description ? ` — ${e.description}` : ''}`, amount: Number(e.amount), direction: 'out' })),
+        ...expenses.map((e) => ({ date: e.expense_date, type: 'Expense', description: `${e.category}${e.description ? ` ${e.description}` : ''}`, amount: Number(e.amount), direction: 'out' })),
         ...petty.map((p) => ({ date: p.created_at, type: `Petty Cash ${p.type === 'topup' ? 'Top-up' : 'Expense'}`, description: p.description || '', amount: Number(p.amount), direction: p.type === 'topup' ? 'in' : 'out' })),
-        ...cash.map((c) => ({ date: c.created_at, type: `Cash ${c.type}`, description: `${c.account}${c.to_account ? ` → ${c.to_account}` : ''}${c.description ? ` — ${c.description}` : ''}`, amount: Number(c.amount), direction: c.type === 'withdrawal' ? 'out' : 'in' })),
+        ...cash.map((c) => ({ date: c.created_at, type: `Cash ${c.type}`, description: `${c.account}${c.to_account ? ` → ${c.to_account}` : ''}${c.description ? ` ${c.description}` : ''}`, amount: Number(c.amount), direction: c.type === 'withdrawal' ? 'out' : 'in' })),
       ].sort((a, b) => new Date(b.date) - new Date(a.date))
       setRows(entries)
     }).catch((err) => toast.error(err.message || 'Failed to load ledger')).finally(() => setLoading(false))

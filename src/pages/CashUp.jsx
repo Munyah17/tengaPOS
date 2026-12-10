@@ -72,7 +72,7 @@ export default function CashUp() {
       toast[result.flagged ? 'error' : 'success'](
         result.flagged
           ? `Discrepancy flagged: ${formatCurrency(result.discrepancy, tenant?.currency)} off expected`
-          : 'Cash-up closed — balanced'
+          : 'Cash-up closed, balanced'
       )
       setCloseTarget(null)
       setCountedCash('')
@@ -92,7 +92,7 @@ export default function CashUp() {
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Cash-Up</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Daily cash reconciliation — open with a float, close with what's actually counted.
+            Daily cash reconciliation, open with a float, close with what's actually counted.
           </p>
         </div>
         {!openToday && (
@@ -105,7 +105,7 @@ export default function CashUp() {
       {openToday ? (
         <div className="rounded-2xl border border-green-200 bg-green-50 p-4 dark:border-green-800 dark:bg-green-950/20">
           <p className="text-sm font-semibold text-green-800 dark:text-green-300">
-            Open since {formatDateTime(openToday.opened_at)} — opening float {formatCurrency(openToday.opening_float, tenant?.currency)}
+            Open since {formatDateTime(openToday.opened_at)}, opening float {formatCurrency(openToday.opening_float, tenant?.currency)}
           </p>
           <Button className="mt-3" variant="secondary" onClick={() => setCloseTarget(openToday)}>
             Close Cash-Up
@@ -140,11 +140,11 @@ export default function CashUp() {
                 {visibleCashUps.map((c) => (
                   <tr key={c.id} className="border-b border-slate-100 dark:border-slate-800">
                     <td className="px-4 py-2 text-sm text-slate-900 dark:text-white">{formatDateTime(c.opened_at)}</td>
-                    <td className="px-4 py-2 text-sm text-slate-500">{c.branches?.name || '—'}</td>
-                    <td className="px-4 py-2 text-sm text-slate-500">{c.opener?.name || '—'}</td>
+                    <td className="px-4 py-2 text-sm text-slate-500">{c.branches?.name || '-'}</td>
+                    <td className="px-4 py-2 text-sm text-slate-500">{c.opener?.name || '-'}</td>
                     <td className="px-4 py-2 text-sm text-slate-500">{formatCurrency(c.opening_float, tenant?.currency)}</td>
-                    <td className="px-4 py-2 text-sm text-slate-500">{c.expected_cash != null ? formatCurrency(c.expected_cash, tenant?.currency) : '—'}</td>
-                    <td className="px-4 py-2 text-sm text-slate-500">{c.counted_cash != null ? formatCurrency(c.counted_cash, tenant?.currency) : '—'}</td>
+                    <td className="px-4 py-2 text-sm text-slate-500">{c.expected_cash != null ? formatCurrency(c.expected_cash, tenant?.currency) : '-'}</td>
+                    <td className="px-4 py-2 text-sm text-slate-500">{c.counted_cash != null ? formatCurrency(c.counted_cash, tenant?.currency) : '-'}</td>
                     <td className="px-4 py-2 text-sm">
                       {c.discrepancy != null ? (
                         <span className={`flex items-center gap-1 font-semibold ${c.discrepancy_flagged ? 'text-red-500' : 'text-slate-400'}`}>
@@ -153,7 +153,7 @@ export default function CashUp() {
                         </span>
                       ) : c.status === 'open' ? (
                         <span className="text-xs font-semibold text-green-600 dark:text-green-400">Open</span>
-                      ) : '—'}
+                      ) : '-'}
                     </td>
                   </tr>
                 ))}
@@ -197,7 +197,7 @@ export default function CashUp() {
       <Modal isOpen={!!closeTarget} onClose={() => setCloseTarget(null)} title="Close Cash-Up">
         <div className="space-y-3">
           <p className="text-xs text-slate-500">
-            Count the drawer and enter the total cash on hand — expected cash is computed automatically from today's cash sales and refunds.
+            Count the drawer and enter the total cash on hand, expected cash is computed automatically from today's cash sales and refunds.
           </p>
           <div>
             <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Counted Cash</label>

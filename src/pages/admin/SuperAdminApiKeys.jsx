@@ -309,7 +309,7 @@ export default function SuperAdminApiKeys() {
                   <td className="px-4 py-3">
                     <span className="flex items-center gap-1 text-slate-700 dark:text-slate-300">
                       <Building2 className="h-3.5 w-3.5 text-slate-400" />
-                      {tenantName[k.tenant_id] || '—'}
+                      {tenantName[k.tenant_id] || '-'}
                     </span>
                   </td>
                   <td className="px-4 py-3"><KeyTypeBadge type={k.key_type} /></td>
@@ -471,7 +471,7 @@ export default function SuperAdminApiKeys() {
         </div>
       )}
 
-      {/* ── Newly generated key — shown exactly once ── */}
+      {/* ── Newly generated key, shown exactly once ── */}
       {newKey && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-900">
@@ -481,7 +481,7 @@ export default function SuperAdminApiKeys() {
             </div>
             <div className="mb-4 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
               <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" />
-              Copy this key now. It is stored only as a hash — we can never show it again. If it is lost, rotate the key to issue a replacement.
+              Copy this key now. It is stored only as a hash, we can never show it again. If it is lost, rotate the key to issue a replacement.
             </div>
             <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-950">
               <code className="flex-1 break-all font-mono text-sm text-slate-900 dark:text-white">{newKey.rawKey}</code>
@@ -511,13 +511,13 @@ export default function SuperAdminApiKeys() {
                 ['Type', detailKey.key_type],
                 ['Organisation', detailKey.organisation],
                 ['Tenant', tenantName[detailKey.tenant_id]],
-                ['Scopes', detailKey.scopes?.length ? detailKey.scopes.join(', ') : '—'],
+                ['Scopes', detailKey.scopes?.length ? detailKey.scopes.join(', ') : '-'],
                 ['Rate limit', `${detailKey.rate_limit_per_minute} req/min`],
                 ['Allowed origins', detailKey.allowed_origins?.length ? detailKey.allowed_origins.join(', ') : 'Any'],
                 ['Expires', detailKey.expires_at ? new Date(detailKey.expires_at).toLocaleString() : 'Never'],
                 ['Last used', detailKey.last_used_at ? new Date(detailKey.last_used_at).toLocaleString() : 'Never'],
                 ['Issued', new Date(detailKey.created_at).toLocaleString()],
-                ['Notes', detailKey.notes || '—'],
+                ['Notes', detailKey.notes || '-'],
               ].map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-4 border-b border-slate-100 pb-2 dark:border-white/5">
                   <dt className="text-slate-500">{k}</dt>

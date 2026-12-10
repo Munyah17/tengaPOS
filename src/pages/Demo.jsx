@@ -8,7 +8,7 @@ import { DEMO_USERS } from '@/lib/demoData'
 const ROLE_CARDS = [
   {
     role: 'vendor', icon: ShieldCheck, accent: 'from-brand-500 to-brand-700',
-    title: 'Vendor (Owner)', desc: 'Full access — dashboard, reports, staff, everything.',
+    title: 'Vendor (Owner)', desc: 'Full access, dashboard, reports, staff, everything.',
   },
   {
     role: 'shop_manager', icon: Store, accent: 'from-purple-500 to-purple-700',
@@ -16,15 +16,15 @@ const ROLE_CARDS = [
   },
   {
     role: 'supervisor', icon: UserCog, accent: 'from-orange-500 to-orange-700',
-    title: 'Supervisor', desc: 'Oversees the floor — sales, stock, approvals.',
+    title: 'Supervisor', desc: 'Oversees the floor, sales, stock, approvals.',
   },
   {
     role: 'cashier', icon: ShoppingBag, accent: 'from-green-500 to-green-700',
-    title: 'Cashier', desc: 'Till-focused — POS, orders, and their own numbers.',
+    title: 'Cashier', desc: 'Till-focused, POS, orders, and their own numbers.',
   },
   {
     role: 'shop_assistant', icon: Users2, accent: 'from-slate-500 to-slate-700',
-    title: 'Shop Assistant', desc: 'Front-of-house — POS and daily tasks.',
+    title: 'Shop Assistant', desc: 'Front-of-house, POS and daily tasks.',
   },
 ]
 
@@ -57,7 +57,7 @@ export default function Demo() {
           className="mb-3 inline-flex items-center gap-2 rounded-full border border-brand-500/20 bg-brand-500/10 px-4 py-1.5 text-sm font-medium text-brand-300"
         >
           <Sparkles className="h-3.5 w-3.5 fill-current" />
-          Live Demo — sample data, nothing is saved
+          Live Demo, sample data, nothing is saved
         </motion.div>
 
         <motion.h1
@@ -74,7 +74,7 @@ export default function Demo() {
           transition={{ delay: 0.2 }}
           className="mt-3 max-w-xl text-center text-slate-400"
         >
-          Pick a role below to jump straight into a fully-populated sandbox store —
+          Pick a role below to jump straight into a fully-populated sandbox store -
           real products, real sales history, real screens. Click around freely; you can
           switch roles anytime from the top bar, and nothing you do here touches a real database.
         </motion.p>

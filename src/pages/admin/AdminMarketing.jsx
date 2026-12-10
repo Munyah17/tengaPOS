@@ -75,7 +75,7 @@ export default function AdminMarketing() {
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Marketing Database</h1>
-          <p className="text-sm text-slate-500">Client contact list — for callbacks and outreach. Admin/Super Admin only.</p>
+          <p className="text-sm text-slate-500">Client contact list, for callbacks and outreach. Admin/Super Admin only.</p>
         </div>
         <div className="flex gap-2">
           <button onClick={load} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
@@ -144,12 +144,12 @@ export default function AdminMarketing() {
                       </div>
                     </td>
                     <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">
-                      {r.tenants?.name || '—'}
+                      {r.tenants?.name || '-'}
                       {r.tenants?.pos_mode && <span className="ml-1.5 text-xs text-slate-400">({r.tenants.pos_mode})</span>}
                     </td>
                     <td className="px-4 py-3">
                       <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-400">
-                        {STATUS_LABEL[r.tenants?.status] || r.tenants?.status || '—'}
+                        {STATUS_LABEL[r.tenants?.status] || r.tenants?.status || '-'}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{r.tenants?.plan_type || 'No plan yet'}</td>

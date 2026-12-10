@@ -34,7 +34,7 @@ export default function RefundAudit() {
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Refund Auditing</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Refund/void patterns by cashier — for spotting fraud, not for chasing honest mistakes.
+            Refund/void patterns by cashier, for spotting fraud, not for chasing honest mistakes.
           </p>
         </div>
         <select
@@ -61,12 +61,12 @@ export default function RefundAudit() {
               <ul className="mt-2 space-y-1 text-sm text-red-700 dark:text-red-400">
                 {outliers.map((c) => (
                   <li key={c.userId}>
-                    <b>{c.name}</b>'s refund rate ({c.refundRate.toFixed(1)}%) is well above the team average — worth a closer look.
+                    <b>{c.name}</b>'s refund rate ({c.refundRate.toFixed(1)}%) is well above the team average, worth a closer look.
                   </li>
                 ))}
                 {sameActorFlags.map((f) => (
                   <li key={`${f.type}-${f.id}`}>
-                    Order {f.orderNo || '—'}: the same person both requested and approved this {f.type} — normally two different people.
+                    Order {f.orderNo || '-'}: the same person both requested and approved this {f.type}, normally two different people.
                   </li>
                 ))}
               </ul>

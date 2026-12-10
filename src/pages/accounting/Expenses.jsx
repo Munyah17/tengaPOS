@@ -112,7 +112,7 @@ export default function Expenses() {
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <DateInput value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} placeholder="From" className="w-36" max={dateTo || undefined} />
-            <span className="text-xs text-slate-400">—</span>
+            <span className="text-xs text-slate-400">-</span>
             <DateInput value={dateTo} onChange={(e) => setDateTo(e.target.value)} placeholder="To" className="w-36" min={dateFrom || undefined} />
             {rangeActive && (
               <button onClick={() => { setDateFrom(''); setDateTo('') }} title="Clear period" className="text-slate-400 hover:text-red-500">
@@ -144,9 +144,9 @@ export default function Expenses() {
                   <tr key={e.id} className="border-b border-slate-100 dark:border-slate-800">
                     <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{formatDate(e.expense_date)}</td>
                     <td className="px-4 py-3 text-sm text-slate-700 dark:text-slate-300">{e.category}</td>
-                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{e.description || '—'}</td>
-                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{e.suppliers?.name || '—'}</td>
-                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400 capitalize">{e.payment_method || '—'}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{e.description || '-'}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{e.suppliers?.name || '-'}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400 capitalize">{e.payment_method || '-'}</td>
                     <td className="px-4 py-3 text-sm font-semibold text-slate-900 dark:text-white">{fmt(e.amount)}</td>
                     <td className="px-4 py-3">
                       <button onClick={() => handleDelete(e)} disabled={deletingId === e.id} className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-500 disabled:opacity-50 dark:hover:bg-red-950">
@@ -195,7 +195,7 @@ export default function Expenses() {
             <div>
               <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Supplier (optional)</label>
               <select value={form.supplierId} onChange={(e) => setForm((f) => ({ ...f, supplierId: e.target.value }))} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white">
-                <option value="">—</option>
+                <option value="">-</option>
                 {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             </div>
@@ -204,7 +204,7 @@ export default function Expenses() {
             <div>
               <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Branch</label>
               <select value={form.branchId} onChange={(e) => setForm((f) => ({ ...f, branchId: e.target.value }))} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white">
-                <option value="">—</option>
+                <option value="">-</option>
                 {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
               </select>
             </div>

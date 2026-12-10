@@ -167,7 +167,7 @@ export default function Insights() {
   const totalUnits   = products.reduce((s, p) => s + p.sold, 0)
 
   const generateInsights = async () => {
-    if (products.length === 0) { toast.error('No sales in this period yet — insights need transaction history'); return }
+    if (products.length === 0) { toast.error('No sales in this period yet, insights need transaction history'); return }
     setLoading(true)
     setError(null)
     setResult(null)
@@ -219,7 +219,7 @@ export default function Insights() {
   const exportPDF = () => {
     const doc = new jsPDF()
     doc.setFontSize(16)
-    doc.text(`${tenant?.name || 'Business'} — Sales Insights (${TIMELINES.find(t => t.key === timeline)?.label})`, 14, 20)
+    doc.text(`${tenant?.name || 'Business'}, Sales Insights (${TIMELINES.find(t => t.key === timeline)?.label})`, 14, 20)
     doc.setFontSize(10)
     doc.text(`Generated: ${new Date().toLocaleDateString('en-GB')} | Location: ${location || 'Zimbabwe'}`, 14, 28)
     autoTable(doc, {
@@ -334,7 +334,7 @@ export default function Insights() {
         </div>
       </div>
 
-      {/* AI results — always above the product table, full width */}
+      {/* AI results, always above the product table, full width */}
       <div className="mb-6">
         {!result && !loading && !error && (
           <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 py-12 text-center dark:border-slate-700">
@@ -465,7 +465,7 @@ export default function Insights() {
         )}
       </div>
 
-      {/* Product performance table — always below the AI analysis */}
+      {/* Product performance table, always below the AI analysis */}
       <div>
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
             <div className="border-b border-slate-100 px-4 py-3 dark:border-slate-800">
@@ -490,7 +490,7 @@ export default function Insights() {
                     </td></tr>
                   ) : products.length === 0 ? (
                     <tr><td colSpan={6} className="py-10 text-center text-sm text-slate-400">
-                      No sales in this period yet — insights fill in as you sell.
+                      No sales in this period yet, insights fill in as you sell.
                     </td></tr>
                   ) : [...products].sort((a, b) => b.revenue - a.revenue).map((p, i) => {
                     const profit = p.revenue - p.cost

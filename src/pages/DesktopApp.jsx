@@ -22,7 +22,7 @@ const PURCHASE_STYLES = {
 }
 
 function fmt(d) {
-  if (!d) return '—'
+  if (!d) return '-'
   return new Date(d).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
@@ -33,7 +33,7 @@ export default function DesktopApp() {
   const [loading, setLoading] = useState(true)
   const [purchases, setPurchases] = useState([])
   const [download, setDownload] = useState(null)
-  const [newCode, setNewCode] = useState(null)      // { code, expires_at, purchase } — shown once
+  const [newCode, setNewCode] = useState(null)      // { code, expires_at, purchase }, shown once
   const [buyOpen, setBuyOpen] = useState(false)
   const [buyLabel, setBuyLabel] = useState('')
   const [buying, setBuying] = useState(false)

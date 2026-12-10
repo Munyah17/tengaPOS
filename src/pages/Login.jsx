@@ -147,7 +147,7 @@ export default function Login() {
             </div>
 
             {/* Usernames are only unique within a business now, so a bare
-                username can't identify a single account by itself — the
+                username can't identify a single account by itself, the
                 linked email confirms exactly which one. */}
             {isUsernameMode && (
               <div>

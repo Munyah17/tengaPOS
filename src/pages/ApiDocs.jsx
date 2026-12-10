@@ -79,7 +79,7 @@ export default function ApiDocs() {
             <h1 className="flex items-center gap-2 text-2xl font-extrabold text-slate-900 dark:text-white">
               <BookOpen className="h-6 w-6 text-indigo-500" /> tengaPOS Public API
             </h1>
-            <p className="mt-1 text-sm text-slate-500">v1 — integrate your platform with tengaPOS tenant data</p>
+            <p className="mt-1 text-sm text-slate-500">v1, integrate your platform with tengaPOS tenant data</p>
           </div>
           <Link to="/" className="flex items-center gap-1 text-sm font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
             <ArrowLeft className="h-4 w-4" /> Home
@@ -204,7 +204,7 @@ products = resp.json()["data"]`}</Code>
                 ['category_id', 'uuid', 'Filter by category'],
                 ['search', 'string', 'Match name, SKU or barcode (case-insensitive)'],
                 ['from / to', 'ISO date', 'created_at range'],
-                ['updated_since', 'ISO date', 'Only rows changed after this time — useful for sync'],
+                ['updated_since', 'ISO date', 'Only rows changed after this time, useful for sync'],
               ]} />
               <Code lang="curl">{`curl "${BASE}/v1/products?search=coca&limit=25" \\
   -H "Authorization: Bearer tpos_pk_YOUR_KEY"`}</Code>
@@ -240,7 +240,7 @@ products = resp.json()["data"]`}</Code>
               <P>Completed POS transactions (receipts). Voided/archived rows are excluded.</P>
               <Params rows={[
                 ['branch_id', 'uuid', 'Sales at one branch'],
-                ['from / to', 'ISO date', 'created_at range — e.g. 2026-01-01T00:00:00Z'],
+                ['from / to', 'ISO date', 'created_at range, e.g. 2026-01-01T00:00:00Z'],
               ]} />
             </Endpoint>
             <Endpoint method="GET" path="/v1/sales/{id}" scope="sales:read">
@@ -282,7 +282,7 @@ products = resp.json()["data"]`}</Code>
             </Endpoint>
 
             <Endpoint method="GET" path="/v1/scopes" scope="any key">
-              <P>Introspection — returns your key type and the scopes it can actually exercise.</P>
+              <P>Introspection, returns your key type and the scopes it can actually exercise.</P>
               <Code lang="json">{`{ "data": { "key_type": "integration", "scopes": ["account:read", "products:read", "sales:read", …] } }`}</Code>
             </Endpoint>
           </div>
@@ -293,10 +293,10 @@ products = resp.json()["data"]`}</Code>
           <h2 className="mb-3 text-xl font-bold text-slate-900 dark:text-white">Security</h2>
           <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-400">
             <ul className="list-disc space-y-1.5 pl-5">
-              <li>Keys are stored hashed (SHA-256) — tengaPOS cannot recover a lost key; request a rotation.</li>
+              <li>Keys are stored hashed (SHA-256), tengaPOS cannot recover a lost key; request a rotation.</li>
               <li>Every key is bound to exactly one tenant; there is no cross-tenant access.</li>
               <li>Publishable keys are read-only and catalogue-scoped regardless of granted scopes.</li>
-              <li>Report a leaked integration key immediately — the Super Admin can revoke it instantly.</li>
+              <li>Report a leaked integration key immediately, the Super Admin can revoke it instantly.</li>
             </ul>
           </div>
         </section>

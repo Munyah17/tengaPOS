@@ -65,7 +65,7 @@ export default function Accounting() {
 
   return (
     <div className="flex h-full flex-col sm:flex-row">
-      {/* Section nav — mobile: horizontal scroll strip; desktop: left rail */}
+      {/* Section nav, mobile: horizontal scroll strip; desktop: left rail */}
       <div className="flex flex-shrink-0 gap-1 overflow-x-auto border-b border-slate-200 p-2 dark:border-slate-800 sm:w-56 sm:flex-col sm:overflow-visible sm:border-b-0 sm:border-r sm:p-3">
         {SECTIONS.map((s) => (
           <button

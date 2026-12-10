@@ -61,17 +61,17 @@ export default function Prescriptions() {
         id: r.id,
         productId: r.product_id,
         date: r.created_at,
-        product: r.products?.name || '—',
+        product: r.products?.name || '-',
         qty: r.qty,
         dispensingClass: r.dispensing_class,
         classLabel: CLASS_BADGE[r.dispensing_class]?.label || r.dispensing_class,
         schedule: r.controlled_schedule || '',
         customerId: r.customer_id,
-        customer: r.customer_name || '—',
+        customer: r.customer_name || '-',
         prescriber: r.prescriber_name,
         licenseNo: r.prescriber_license_no || '',
-        branch: r.branches?.name || '—',
-        dispensedBy: r.users?.name || '—',
+        branch: r.branches?.name || '-',
+        dispensedBy: r.users?.name || '-',
       }))
     }),
     enabled: !!tenant?.id,
@@ -191,7 +191,7 @@ export default function Prescriptions() {
   const openReminder = (row) => { setReminderForm(BLANK_REMINDER); setReminderFor(row) }
   const saveReminder = async (e) => {
     e.preventDefault()
-    if (!reminderFor.customerId) { toast.error('This dispense has no linked customer to remind — pick one at checkout next time'); return }
+    if (!reminderFor.customerId) { toast.error('This dispense has no linked customer to remind, pick one at checkout next time'); return }
     setSavingReminder(true)
     try {
       await createMedicationSchedule(tenant.id, {
@@ -297,12 +297,12 @@ export default function Prescriptions() {
                         <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{r.qty}</td>
                         <td className="px-4 py-3">
                           <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge?.bg || 'bg-slate-100 dark:bg-slate-800'} ${badge?.text || 'text-slate-600 dark:text-slate-400'}`}>
-                            {r.classLabel}{r.schedule ? ` — Sch. ${r.schedule}` : ''}
+                            {r.classLabel}{r.schedule ? `, Sch. ${r.schedule}` : ''}
                           </span>
                         </td>
                         <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{r.customer}</td>
                         <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{r.prescriber}</td>
-                        <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{r.licenseNo || '—'}</td>
+                        <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{r.licenseNo || '-'}</td>
                         <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{r.branch}</td>
                         <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{r.dispensedBy}</td>
                         <td className="px-4 py-3">
@@ -340,13 +340,13 @@ export default function Prescriptions() {
                   const badge = STATUS_BADGE[p.status]
                   return (
                     <tr key={p.id} className="border-b border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50">
-                      <td className="px-4 py-3 text-sm font-medium text-slate-900 dark:text-white">{p.customers?.name || p.patient_name || '—'}</td>
-                      <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{p.doctors?.name ? `Dr. ${p.doctors.name}` : (p.doctor_name || '—')}</td>
+                      <td className="px-4 py-3 text-sm font-medium text-slate-900 dark:text-white">{p.customers?.name || p.patient_name || '-'}</td>
+                      <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{p.doctors?.name ? `Dr. ${p.doctors.name}` : (p.doctor_name || '-')}</td>
                       <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{p.prescription_date ? formatDate(p.prescription_date) : formatDate(p.created_at)}</td>
                       <td className="px-4 py-3">
                         <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge?.bg || 'bg-slate-100 dark:bg-slate-800'} ${badge?.text || 'text-slate-600 dark:text-slate-400'}`}>{badge?.label || p.status}</span>
                       </td>
-                      <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{p.users?.name || '—'}</td>
+                      <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{p.users?.name || '-'}</td>
                       <td className="px-4 py-3">
                         {p.image_path && (
                           <button onClick={() => viewImage(p.image_path)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"><Paperclip className="h-4 w-4" /></button>
@@ -383,8 +383,8 @@ export default function Prescriptions() {
                   <tr><td colSpan={5} className="py-12 text-center text-sm text-slate-400">No active refill reminders. Set one from the clock icon on a dispense-log row.</td></tr>
                 ) : reminders.map((r) => (
                   <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50">
-                    <td className="px-4 py-3 text-sm font-medium text-slate-900 dark:text-white">{r.customers?.name || '—'}</td>
-                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{r.products?.name || '—'}</td>
+                    <td className="px-4 py-3 text-sm font-medium text-slate-900 dark:text-white">{r.customers?.name || '-'}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{r.products?.name || '-'}</td>
                     <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">every {r.frequency_days} days</td>
                     <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{formatDate(r.created_at)}</td>
                     <td className="px-4 py-3">
@@ -412,7 +412,7 @@ export default function Prescriptions() {
               }}
               className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             >
-              <option value="">— Not on file —</option>
+              <option value="">- Not on file -</option>
               {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
@@ -423,7 +423,7 @@ export default function Prescriptions() {
           <div>
             <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Doctor</label>
             <select value={fileForm.doctorId} onChange={(e) => setFileForm((f) => ({ ...f, doctorId: e.target.value, doctorName: '' }))} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white">
-              <option value="">— Not on file, type below —</option>
+              <option value="">- Not on file, type below -</option>
               {doctors.map((d) => <option key={d.id} value={d.id}>Dr. {d.name}</option>)}
             </select>
             {!fileForm.doctorId && (
@@ -451,7 +451,7 @@ export default function Prescriptions() {
         </form>
       </Modal>
 
-      <Modal isOpen={!!reminderFor} onClose={() => setReminderFor(null)} title={`Refill Reminder — ${reminderFor?.customer || ''}`}>
+      <Modal isOpen={!!reminderFor} onClose={() => setReminderFor(null)} title={`Refill Reminder ${reminderFor?.customer || ''}`}>
         {reminderFor && (
           <form onSubmit={saveReminder} className="space-y-4">
             <p className="text-sm text-slate-500">

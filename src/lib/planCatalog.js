@@ -30,7 +30,7 @@ export const PLANS = {
     price: 170,
     recurring: false,
     priceLabel: '$170 once-off · 6 months included',
-    renewalNote: 'Free renewal — Ts & Cs apply',
+    renewalNote: 'Free renewal, Ts & Cs apply',
     desc: 'Combo hardware · Free renewal (Ts & Cs apply)',
   },
   pro_package: {
@@ -44,7 +44,7 @@ export const PLANS = {
     price: 200,
     recurring: false,
     priceLabel: '$200 once-off · 6 months included',
-    renewalNote: 'Free renewal — Ts & Cs apply',
+    renewalNote: 'Free renewal, Ts & Cs apply',
     desc: 'Combo hardware · Free renewal (Ts & Cs apply)',
   },
   business: {

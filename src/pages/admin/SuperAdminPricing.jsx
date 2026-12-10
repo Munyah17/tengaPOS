@@ -89,7 +89,7 @@ export default function SuperAdminPricing() {
           ? { plan_pricing: planPricing, fiscalisation_pricing: fiscalPricing, banner_enabled: banner.enabled }
           : { banner_enabled: banner.enabled },
       })
-      toast.success(isSuperAdmin ? 'Pricing published — applies across the whole system' : 'Announcement banner saved')
+      toast.success(isSuperAdmin ? 'Pricing published, applies across the whole system' : 'Announcement banner saved')
     } catch (err) {
       toast.error(err.message)
     } finally {
@@ -104,8 +104,8 @@ export default function SuperAdminPricing() {
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Pricing Tiers</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             {isSuperAdmin
-              ? 'Edit prices here — checkout, landing page, and revenue reports all update instantly.'
-              : 'Plan pricing is read-only here — you can still edit the announcement popup below.'}
+              ? 'Edit prices here, checkout, landing page, and revenue reports all update instantly.'
+              : 'Plan pricing is read-only here, you can still edit the announcement popup below.'}
           </p>
         </div>
         {(isSuperAdmin || canEditBanner) && (
@@ -136,7 +136,7 @@ export default function SuperAdminPricing() {
           </button>
         </div>
         <p className="mb-3 text-xs text-slate-500">
-          Shows once per visitor session as a popup on the public website — promotions, notices, launches.
+          Shows once per visitor session as a popup on the public website, promotions, notices, launches.
           Remember to hit {isSuperAdmin ? 'Publish Prices' : 'Save Banner'} to save.
         </p>
 
@@ -165,7 +165,7 @@ export default function SuperAdminPricing() {
           onChange={(e) => setBanner((b) => ({ ...b, text: e.target.value }))}
           disabled={!canEditBanner}
           rows={2}
-          placeholder="Description — e.g. Get 20% off the Pro Package hardware bundle, this month only."
+          placeholder="Description, e.g. Get 20% off the Pro Package hardware bundle, this month only."
           className="mt-3 w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none dark:border-white/10 dark:bg-white/5 dark:text-white"
         />
 
@@ -358,7 +358,7 @@ export default function SuperAdminPricing() {
       </div>
 
       <p className="mt-4 text-xs text-slate-500">
-        ZIMRA Fiscalisation is an optional add-on on every plan — clients request it from
+        ZIMRA Fiscalisation is an optional add-on on every plan, clients request it from
         Settings, pay online or by cash (cash requests appear on your dashboard for approval).
       </p>
     </div>

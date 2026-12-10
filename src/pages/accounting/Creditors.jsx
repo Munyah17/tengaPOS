@@ -72,7 +72,7 @@ function CreditorPaymentModal({ bill, currency, onClose, onPaid }) {
   }
 
   return (
-    <Modal isOpen={!!bill} onClose={onClose} title={`Payments — ${bill.bill_number || bill.description || 'Bill'}`}>
+    <Modal isOpen={!!bill} onClose={onClose} title={`Payments ${bill.bill_number || bill.description || 'Bill'}`}>
       <div className="mb-4 grid grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-center dark:border-slate-800 dark:bg-slate-800/50">
         <div><p className="text-xs text-slate-400">Total</p><p className="font-bold text-slate-900 dark:text-white">{fmt(bill.amount)}</p></div>
         <div><p className="text-xs text-slate-400">Paid</p><p className="font-bold text-green-600 dark:text-green-400">{fmt(paidSoFar)}</p></div>
@@ -101,7 +101,7 @@ function CreditorPaymentModal({ bill, currency, onClose, onPaid }) {
             <div key={p.id} className={`flex items-center justify-between rounded-xl border border-slate-100 px-3 py-2 text-sm dark:border-slate-800 ${p.voided_at ? 'opacity-50' : ''}`}>
               <div>
                 <p className="font-semibold text-slate-900 dark:text-white">{fmt(p.amount)} {p.voided_at && <span className="text-xs font-normal text-red-500">(voided)</span>}</p>
-                <p className="text-xs text-slate-400">{formatDateTime(p.paid_at)} · {p.method} · {p.users?.name || '—'}</p>
+                <p className="text-xs text-slate-400">{formatDateTime(p.paid_at)} · {p.method} · {p.users?.name || '-'}</p>
               </div>
               {!p.voided_at && (
                 <button onClick={() => handleVoid(p.id)} disabled={voidingId === p.id} className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-500 disabled:opacity-50 dark:hover:bg-red-950">
@@ -195,7 +195,7 @@ export default function Creditors() {
           <div>
             <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Supplier</label>
             <select value={form.supplierId} onChange={(e) => setForm((f) => ({ ...f, supplierId: e.target.value }))} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white">
-              <option value="">—</option>
+              <option value="">-</option>
               {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </div>
