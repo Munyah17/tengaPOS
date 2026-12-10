@@ -111,12 +111,12 @@ export default function DesktopApp() {
           <span className="text-xs font-bold uppercase tracking-widest text-brand-300">tengaPOS Desktop</span>
         </div>
         <h1 className="max-w-2xl text-3xl font-extrabold leading-tight sm:text-4xl">
-          One payment. Your own till system — for good.
+          One payment. Self Hosted Simple Offline Solution
         </h1>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
           tengaPOS Desktop installs the full POS on your own computer. Your data stays
           on your machine, and the till keeps working with or without internet.
-          Pay once — no monthly fees.
+          Pay once no monthly fees.
         </p>
         <div className="mt-6 flex flex-wrap items-center gap-3">
           {download && (
@@ -133,7 +133,7 @@ export default function DesktopApp() {
               onClick={() => setBuyOpen(true)}
               className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-500"
             >
-              <ShoppingCart className="h-4 w-4" /> Buy a License — $150
+              <ShoppingCart className="h-4 w-4" /> Buy a License $150
             </button>
           ) : (
             <p className="text-xs text-slate-400">License purchases are made by the business owner.</p>
@@ -144,9 +144,9 @@ export default function DesktopApp() {
       {/* What's included */}
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          { icon: CheckCircle2, title: 'The complete POS', text: 'Sales, inventory, customers and receipts — the same system your staff already know.' },
+          { icon: CheckCircle2, title: 'The complete POS', text: 'Sales, inventory, customers and receipts the same system your staff already know.' },
           { icon: HardDrive, title: 'Runs fully offline', text: 'Your data is stored on your own computer. No internet needed to sell.' },
-          { icon: ShoppingCart, title: 'Once-off price', text: '$150 per computer — no subscriptions, no hosting fees.' },
+          { icon: ShoppingCart, title: 'Once-off price', text: '$150 per computer no subscriptions, no hosting fees.' },
           { icon: Smartphone, title: 'Mobile apps too', text: 'Offline Android and iOS companion apps are also available.' },
         ].map(({ icon: Icon, title, text }) => (
           <div key={title} className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
@@ -170,7 +170,7 @@ export default function DesktopApp() {
             Download the Windows installer and set up on any till or office PC in minutes.
           </p>
           {!download && !loading && (
-            <p className="mt-2 text-xs text-slate-400">No installer published yet — check back soon.</p>
+            <p className="mt-2 text-xs text-slate-400">No installer published yet. Check back soon.</p>
           )}
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
@@ -192,7 +192,7 @@ export default function DesktopApp() {
             <h2 className="font-bold text-slate-900 dark:text-white">3. Activate</h2>
           </div>
           <p className="text-sm text-slate-500">
-            Enter the code in the app once — it licenses that computer permanently.
+            Enter the code in the app once. It licenses that computer permanently.
           </p>
         </div>
       </div>
@@ -202,7 +202,7 @@ export default function DesktopApp() {
         <LifeBuoy className="mt-0.5 h-5 w-5 flex-shrink-0 text-brand-600 dark:text-brand-400" />
         <p className="text-sm text-slate-500">
           The app only goes online for first-time activation, software updates and
-          remote support — never for day-to-day selling.
+          remote support never for day-to-day selling.
         </p>
       </div>
 
@@ -252,10 +252,10 @@ export default function DesktopApp() {
       )}
 
       {/* Buy license modal */}
-      <Modal isOpen={buyOpen} onClose={() => setBuyOpen(false)} title="Buy Desktop License — $150 once-off">
+      <Modal isOpen={buyOpen} onClose={() => setBuyOpen(false)} title="Buy Desktop License $150 once-off">
         <form onSubmit={buy} className="space-y-4">
           <p className="text-sm text-slate-500">
-            One payment licenses one computer — permanently. You'll get your
+            One payment licenses one computer permanently. You'll get your
             activation code immediately; it unlocks once payment is confirmed.
           </p>
           <div>
@@ -272,7 +272,7 @@ export default function DesktopApp() {
               Cancel
             </button>
             <button type="submit" disabled={buying} className="flex-1 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-50">
-              {buying ? 'Processing…' : 'Buy — $150'}
+              {buying ? 'Processing…' : 'Buy $150'}
             </button>
           </div>
         </form>
@@ -283,7 +283,7 @@ export default function DesktopApp() {
         {newCode && (
           <div className="space-y-4">
             <div className="rounded-xl bg-amber-50 p-3 text-xs font-medium text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
-              This code is shown <strong>once</strong> — keep it safe. It expires at {fmt(newCode.expires_at)}.
+              This code is shown <strong>once</strong>. Keep it safe. It expires at {fmt(newCode.expires_at)}.
             </div>
             <div className="flex items-center justify-center gap-3 rounded-2xl bg-slate-100 py-6 dark:bg-slate-800">
               <span className="font-mono text-2xl font-extrabold tracking-widest text-slate-900 dark:text-white">
@@ -296,7 +296,7 @@ export default function DesktopApp() {
             {newCode.purchase?.status === 'pending' && (
               <div className="space-y-2 rounded-xl bg-amber-50 p-3 dark:bg-amber-900/30">
                 <p className="text-xs font-medium text-amber-800 dark:text-amber-300">
-                  Payment pending — the code unlocks the moment payment is confirmed.
+                  Payment pending. The code unlocks the moment payment is confirmed.
                 </p>
                 <div className="flex gap-2">
                   <button onClick={() => payVia('paynow')} disabled={buying}
@@ -314,7 +314,7 @@ export default function DesktopApp() {
               Type this code into the desktop app on the computer you want to license.
             </p>
             <button onClick={() => setNewCode(null)} className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700">
-              Done — I've saved it
+              Done, I've saved it
             </button>
           </div>
         )}
