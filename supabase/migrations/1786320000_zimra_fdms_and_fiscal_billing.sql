@@ -117,10 +117,17 @@ BEGIN
 END;
 $$;
 
--- Yearly fiscalisation is $180 (was $170) where the saved pricing still has the old value.
+-- Fiscalisation is $20 / $50 / $90 / $180; correct saved pricing that still
+-- holds the earlier values (3 months $55, 6 months $100, yearly $170).
 DO $$
 BEGIN
   IF to_regclass('public.platform_settings') IS NOT NULL THEN
+    UPDATE public.platform_settings
+    SET value = jsonb_set(value, '{quarterly,price}', '50'::jsonb)
+    WHERE key = 'fiscalisation_pricing' AND value #>> '{quarterly,price}' = '55';
+    UPDATE public.platform_settings
+    SET value = jsonb_set(value, '{halfyear,price}', '90'::jsonb)
+    WHERE key = 'fiscalisation_pricing' AND value #>> '{halfyear,price}' = '100';
     UPDATE public.platform_settings
     SET value = jsonb_set(value, '{yearly,price}', '180'::jsonb)
     WHERE key = 'fiscalisation_pricing' AND value #>> '{yearly,price}' = '170';
