@@ -58,7 +58,7 @@ export default function AdminBranchRequests() {
           .eq('id', req.id)
         if (error) throw error
       }
-      toast.success(approve ? `Approved — ${req.kind === 'renewal' ? 'hosting renewed' : `branch created for ${req.tenants?.name}`}` : 'Request rejected')
+      toast.success(approve ? `Approved ${req.kind === 'renewal' ? 'hosting renewed' : `branch created for ${req.tenants?.name}`}` : 'Request rejected')
       load()
     } catch (err) {
       toast.error(err.message)
@@ -111,7 +111,7 @@ export default function AdminBranchRequests() {
       <div className="mb-6">
         <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Branch Requests</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Paid additional branches — $50 setup + $10/month hosting. Cash approvals and manual grants.
+          Paid additional branches $50 setup + $10/month hosting. Cash approvals and manual grants.
         </p>
       </div>
 
@@ -131,7 +131,7 @@ export default function AdminBranchRequests() {
               <div key={req.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-800/40 dark:bg-amber-900/10">
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-slate-900 dark:text-white">
-                    {req.tenants?.name} — {req.kind === 'renewal' ? 'Renewal' : 'New branch'}: {req.name}
+                    {req.tenants?.name}, {req.kind === 'renewal' ? 'Renewal' : 'New branch'}: {req.name}
                   </p>
                   <p className="text-xs text-slate-500">
                     {fmtUsd(req.amount)} · {req.method} · {req.months} month{req.months !== 1 ? 's' : ''} hosting ·
@@ -212,10 +212,10 @@ export default function AdminBranchRequests() {
                 <div key={b.id} className="flex items-center gap-3 rounded-xl border border-slate-100 px-4 py-2.5 dark:border-white/5">
                   <CalendarClock className={`h-4 w-4 flex-shrink-0 ${lapsed ? 'text-red-500' : 'text-slate-400'}`} />
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900 dark:text-white">
-                    {b.tenants?.name} — {b.name}
+                    {b.tenants?.name}, {b.name}
                   </span>
                   <span className={`text-xs ${lapsed ? 'font-bold text-red-500' : 'text-slate-500'}`}>
-                    {lapsed ? 'Suspended' : `paid until ${b.billing_paid_until ? new Date(b.billing_paid_until).toLocaleDateString('en-GB') : '—'}`}
+                    {lapsed ? 'Suspended' : `paid until ${b.billing_paid_until ? new Date(b.billing_paid_until).toLocaleDateString('en-GB') : '-'}`}
                   </span>
                 </div>
               )

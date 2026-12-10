@@ -43,7 +43,7 @@ function billingBadge(branch) {
   if (status === 'lapsed') {
     return {
       cls: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400',
-      text: 'Suspended — hosting unpaid',
+      text: 'Suspended, hosting unpaid',
     }
   }
   return {
@@ -54,7 +54,7 @@ function billingBadge(branch) {
 
 function BranchDetail({ branch, onBack, staff = [], grants = [], allBranches = [], canManageAccess = false, onGrant, onRevoke, onSetHome, accessBusy = null }) {
   const profit = branch.revenue - branch.expenses
-  const margin = branch.revenue > 0 ? ((profit / branch.revenue) * 100).toFixed(1) : '—'
+  const margin = branch.revenue > 0 ? ((profit / branch.revenue) * 100).toFixed(1) : '-'
   const grantSet = new Set(grants.filter((g) => g.branch_id === branch.id).map((g) => g.user_id))
 
   return (
@@ -112,7 +112,7 @@ function BranchDetail({ branch, onBack, staff = [], grants = [], allBranches = [
             ].map((d) => (
               <div key={d.label} className="flex items-start gap-3">
                 <dt className="w-32 flex-shrink-0 text-xs font-semibold text-slate-500">{d.label}</dt>
-                <dd className="text-sm text-slate-900 dark:text-white">{d.value || '—'}</dd>
+                <dd className="text-sm text-slate-900 dark:text-white">{d.value || '-'}</dd>
               </div>
             ))}
           </dl>
@@ -170,7 +170,7 @@ function BranchDetail({ branch, onBack, staff = [], grants = [], allBranches = [
           )}
         </div>
 
-        {/* Staff access — Vendor-only. Shows who can act in this branch:
+        {/* Staff access, Vendor-only. Shows who can act in this branch:
             home-branch staff plus anyone granted extra access, with
             grant/revoke and home-branch reassignment controls. */}
         {canManageAccess && (
@@ -513,7 +513,7 @@ export default function Branches() {
       setBranches(prev => prev.filter(x => x.id !== id))
       toast.success('Branch removed')
     } catch (err) {
-      toast.error(err.message || (navigator.onLine ? 'Failed to delete branch' : "You're offline — this needs a connection to save"))
+      toast.error(err.message || (navigator.onLine ? 'Failed to delete branch' : "You're offline, this needs a connection to save"))
     }
   }
 
@@ -554,7 +554,7 @@ export default function Branches() {
               <div className="flex items-center gap-2 text-sm text-amber-800 dark:text-amber-200">
                 <CircleDollarSign className="h-4 w-4" />
                 <span>
-                  {r.kind === 'renewal' ? 'Hosting renewal' : 'New branch'} <b>{r.name || ''}</b> — {formatCurrency(r.amount)}
+                  {r.kind === 'renewal' ? 'Hosting renewal' : 'New branch'} <b>{r.name || ''}</b>, {formatCurrency(r.amount)}
                   {r.method === 'cash' ? ' · awaiting confirmation' : ' · awaiting payment'}
                 </span>
               </div>
@@ -754,11 +754,11 @@ export default function Branches() {
         </form>
       </Modal>
 
-      {/* Branch payment — setup fee + first hosting months, or renewal */}
+      {/* Branch payment, setup fee + first hosting months, or renewal */}
       <Modal
         isOpen={!!payStep}
         onClose={() => setPayStep(null)}
-        title={payStep?.kind === 'renewal' ? `Renew Hosting — ${payStep?.branch?.name}` : 'Pay for New Branch'}
+        title={payStep?.kind === 'renewal' ? `Renew Hosting ${payStep?.branch?.name}` : 'Pay for New Branch'}
       >
         <div className="space-y-4">
           {payStep?.kind === 'setup' && (
@@ -812,7 +812,7 @@ export default function Branches() {
               </div>
             )}
             <div className="flex justify-between text-slate-600 dark:text-slate-300">
-              <span>Hosting — {payMonths} month{payMonths > 1 ? 's' : ''}</span>
+              <span>Hosting, {payMonths} month{payMonths > 1 ? 's' : ''}</span>
               <span>{fmtUsd(pricing.monthly * payMonths)}</span>
             </div>
             <div className="flex justify-between border-t border-slate-200 pt-1 font-bold text-slate-900 dark:border-slate-700 dark:text-white">

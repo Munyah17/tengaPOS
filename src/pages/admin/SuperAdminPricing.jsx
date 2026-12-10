@@ -277,7 +277,7 @@ export default function SuperAdminPricing() {
           ))}
         </div>
         <p className="mt-2 text-xs text-slate-400">
-          Branches that already existed stay free — the fee only applies to branches added after the rule went live.
+          Branches that already existed stay free, the fee only applies to branches added after the rule went live.
         </p>
       </div>
 
