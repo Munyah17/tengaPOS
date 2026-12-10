@@ -1,5 +1,5 @@
 -- Lets any authenticated viewer (tenant staff or platform staff) permanently
--- dismiss a specific announcement so it stops appearing on their dashboard —
+-- dismiss a specific announcement so it stops appearing on their dashboard -
 -- future announcements are unaffected and follow the same per-user dismiss rule.
 CREATE TABLE IF NOT EXISTS public.announcement_dismissals (
   user_id         UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,

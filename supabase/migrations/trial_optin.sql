@@ -4,10 +4,10 @@
 --
 --  - Signup no longer auto-starts the trial. New tenants are
 --    'pending' and land on /checkout, where the 7-day free
---    trial is one of the pricing options ("Due today — $0!").
+--    trial is one of the pricing options ("Due today $0!").
 --  - start_free_trial(): tenant owner starts their own trial,
 --    once. Server-side checks; client cannot forge it.
---  - Platform staff can UPDATE tenant users (suspend/edit) —
+--  - Platform staff can UPDATE tenant users (suspend/edit) -
 --    deletes go through the manage-user edge function.
 -- ============================================================
 

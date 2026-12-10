@@ -12,7 +12,7 @@ const CORS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 
-// Fallback prices — live prices come from platform_settings (Super Admin editable).
+// Fallback prices, live prices come from platform_settings (Super Admin editable).
 // The client can never set its own amount.
 const FALLBACK_PLAN_PRICES: Record<string, { price: number; renewalMonths: number }> = {
   byod_monthly:  { price: 50,  renewalMonths: 1 },
@@ -98,7 +98,7 @@ serve(async (req) => {
     const isBranch = type === 'branch'
     const isBranchRenewal = type === 'branch_renewal'
 
-    // Resolve the caller's tenant server-side — never trust a client tenant_id
+    // Resolve the caller's tenant server-side, never trust a client tenant_id
     const { data: userRow } = await admin
       .from('users')
       .select('tenant_id, email, tenants(name, plan_type, trial_discount_expires_at)')
@@ -112,7 +112,7 @@ serve(async (req) => {
     let platformInvoice: { id: string } | null = null
     let branchRequest: { id: string; months: number } | null = null
     if (isPlatformInvoice) {
-      // Cash claims never come through here — they go straight to
+      // Cash claims never come through here, they go straight to
       // request_platform_invoice_cash_confirmation from the tenant's own
       // authenticated session, no service role needed for that path.
       if (provider === 'cash') return json({ error: 'Use the "paid by cash/transfer" option instead' }, 400)
@@ -120,8 +120,8 @@ serve(async (req) => {
       const { data: inv } = await admin.from('platform_invoices').select('*').eq('id', invoice_id).maybeSingle()
       if (!inv || inv.tenant_id !== tenantId) return json({ error: 'Invoice not found' }, 404)
       if (!['sent', 'overdue'].includes(inv.status)) return json({ error: 'This invoice is not payable' }, 400)
-      // Amount/label always come from the invoice row itself — never from
-      // the client — same principle as every other branch here.
+      // Amount/label always come from the invoice row itself, never from
+      // the client, same principle as every other branch here.
       plan = { amount: Number(inv.amount), label: inv.description, months: 0 }
       platformInvoice = { id: inv.id }
     } else if (isFiscal) {
@@ -129,22 +129,22 @@ serve(async (req) => {
       const table = { ...FALLBACK_FISCAL_PRICES, ...((fp?.value as Record<string, { price: number; months: number; label: string }>) || {}) }
       const p = table[period as string]
       if (!p) return json({ error: 'Invalid fiscalisation period' }, 400)
-      plan = { amount: p.price, label: `ZIMRA Fiscalisation — ${p.label}`, months: p.months }
+      plan = { amount: p.price, label: `ZIMRA Fiscalisation ${p.label}`, months: p.months }
     } else if (isAccountingErp) {
       const months = PERIOD_MONTHS[period as string]
       const price = ACCOUNTING_ERP_PRICES[period as string]
       if (!months || !price) return json({ error: 'Invalid Accounting & ERP period' }, 400)
-      plan = { amount: price, label: `Accounting & ERP — ${PERIOD_LABEL[period as string]}`, months }
+      plan = { amount: price, label: `Accounting & ERP ${PERIOD_LABEL[period as string]}`, months }
     } else if (isAiInsights) {
       const months = PERIOD_MONTHS[period as string]
       const price = AI_INSIGHTS_PRICES[period as string]
       if (!months || !price) return json({ error: 'Invalid AI Insights period' }, 400)
-      plan = { amount: price, label: `AI Insights — ${PERIOD_LABEL[period as string]}`, months }
+      plan = { amount: price, label: `AI Insights ${PERIOD_LABEL[period as string]}`, months }
     } else if (isWhatsappReceipts) {
       const months = PERIOD_MONTHS[period as string]
       const price = WHATSAPP_RECEIPTS_PRICES[period as string]
       if (!months || !price) return json({ error: 'Invalid WhatsApp Receipts period' }, 400)
-      plan = { amount: price, label: `WhatsApp Receipts — ${PERIOD_LABEL[period as string]}`, months }
+      plan = { amount: price, label: `WhatsApp Receipts ${PERIOD_LABEL[period as string]}`, months }
     } else if (isHosting) {
       // Hosting price depends on which hardware plan this tenant is
       // actually on (Pro's is higher) -- read from the tenant row itself,
@@ -155,7 +155,7 @@ serve(async (req) => {
       const months = period === 'yearly' ? 12 : period === 'monthly' ? 1 : 0
       const price = period === 'yearly' ? hostingTable.yearly : period === 'monthly' ? hostingTable.monthly : undefined
       if (!months || !price) return json({ error: 'Invalid hosting period' }, 400)
-      plan = { amount: price, label: `tengaPOS Hosting — ${PERIOD_LABEL[period as string]}`, months }
+      plan = { amount: price, label: `tengaPOS Hosting ${PERIOD_LABEL[period as string]}`, months }
     } else if (isBranch || isBranchRenewal) {
       // Amount is derived entirely server-side: the request row (which
       // the client created but cannot modify) + platform_settings pricing.
@@ -169,15 +169,15 @@ serve(async (req) => {
       const months = (br.months as number) || 1
       const amount = isBranch ? pricing.setup + pricing.monthly * months : pricing.monthly * months
       const label = isBranch
-        ? `Additional branch — ${br.name || 'new branch'} (setup + ${months}mo hosting)`
-        : `Branch hosting renewal — ${months} month${months > 1 ? 's' : ''}`
+        ? `Additional branch ${br.name || 'new branch'} (setup + ${months}mo hosting)`
+        : `Branch hosting renewal ${months} month${months > 1 ? 's' : ''}`
       plan = { amount, label, months }
       branchRequest = { id: br.id as string, months }
     } else {
       const { data: pp } = await admin.from('platform_settings').select('value').eq('key', 'plan_pricing').maybeSingle()
       const table = { ...FALLBACK_PLAN_PRICES, ...((pp?.value as Record<string, { price: number; renewalMonths: number }>) || {}) }
       const p = table[plan_type as string]
-      if (!p?.price) return json({ error: 'Business and Enterprise plans are quoted — contact sales' }, 400)
+      if (!p?.price) return json({ error: 'Business and Enterprise plans are quoted, contact sales' }, 400)
       let amount = p.price
       let label = PLAN_LABELS[plan_type] || `tengaPOS ${plan_type}`
       // Optional physical onboarding -- BYOD only. The in-app self-serve
@@ -268,7 +268,7 @@ serve(async (req) => {
       redirectUrl = session.url
       providerSessionId = session.id
     } else {
-      // Paynow — platform account credentials (not tenant credentials)
+      // Paynow, platform account credentials (not tenant credentials)
       const integId = Deno.env.get('PLATFORM_PAYNOW_ID')
       const integKey = Deno.env.get('PLATFORM_PAYNOW_KEY')
       if (!integId || !integKey) {
@@ -340,7 +340,7 @@ serve(async (req) => {
       })
     }
 
-    // Heads-up to ops: someone is mid-checkout right now. Best-effort —
+    // Heads-up to ops: someone is mid-checkout right now. Best-effort -
     // the outbox drains through send-tenant-email; a hiccup here must
     // never block the redirect.
     try {

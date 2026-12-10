@@ -1,5 +1,5 @@
 /**
- * Platform staff sign-in — deliberately separate from the client /login:
+ * Platform staff sign-in, deliberately separate from the client /login:
  *   /super-admin  → Super Admin only
  *   /admin/login  → Admin + Tech Support (reached by visiting /admin)
  * Each portal only accepts its own roles; anything else (including client
@@ -61,7 +61,7 @@ export default function StaffLogin({ variant = 'staff' }) {
       const type = await signIn(email, password)
       const signedRole = useAuthStore.getState().role
       if (type !== 'app_owner' || !cfg.roles.includes(signedRole)) {
-        // Wrong portal for this account — drop the session immediately and
+        // Wrong portal for this account, drop the session immediately and
         // stay deliberately vague about why.
         await clearAuth()
         throw new Error('Access denied for this portal.')

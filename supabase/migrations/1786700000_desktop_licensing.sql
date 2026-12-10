@@ -209,7 +209,7 @@ INSERT INTO storage.buckets (id, name, public)
 VALUES ('desktop-releases', 'desktop-releases', false)
 ON CONFLICT (id) DO NOTHING;
 
--- Super Admin uploads/installers; no tenant or public read — downloads
+-- Super Admin uploads/installers; no tenant or public read, downloads
 -- are served via short-lived signed URLs minted by desktop-license.
 DROP POLICY IF EXISTS "super_admin_upload_desktop_releases" ON storage.objects;
 CREATE POLICY "super_admin_upload_desktop_releases"

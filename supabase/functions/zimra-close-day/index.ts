@@ -1,5 +1,5 @@
 /**
- * ZIMRA FDMS v7.2 — Close Fiscal Day
+ * ZIMRA FDMS v7.2, Close Fiscal Day
  *
  * Spec: POST /Device/v1/{deviceID}/CloseDay
  *   Body: { fiscalDayNo, fiscalDayCounters[], fiscalDayDeviceSignature,
@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
     )
 
-    // Caller must be a signed-in member of this tenant — closing a fiscal
+    // Caller must be a signed-in member of this tenant, closing a fiscal
     // day against ZIMRA is a regulatory action, not a free endpoint.
     const jwt = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
     const { data: { user: caller } } = await supabase.auth.getUser(jwt)
@@ -116,9 +116,9 @@ Deno.serve(async (req) => {
 
     // ── Build fiscalDayCounters ──────────────────────────────────────────────
     // Spec requires three counter families:
-    //   SaleByTax          — gross sales incl. tax, per (currency, tax)
-    //   SaleTaxByTax       — tax portion, per (currency, tax)
-    //   BalanceByMoneyType — payments received, per (currency, moneyType)
+    //   SaleByTax         , gross sales incl. tax, per (currency, tax)
+    //   SaleTaxByTax      , tax portion, per (currency, tax)
+    //   BalanceByMoneyType, payments received, per (currency, moneyType)
     // Zero-value counters must NOT be submitted.
     const byMoneyType: Record<string, number> = {}
     let grossSales = 0
@@ -165,7 +165,7 @@ Deno.serve(async (req) => {
 
     // ── Device signature (spec §13.3.1) ─────────────────────────────────────
     // deviceID + fiscalDayNo + fiscalDayDate(YYYY-MM-DD of opening) +
-    // counter lines — concatenated with no separators.
+    // counter lines, concatenated with no separators.
     const closedAt   = new Date()
     const openedAt   = cfg.fiscal_day_opened_at
       ? new Date(cfg.fiscal_day_opened_at)
@@ -233,7 +233,7 @@ Deno.serve(async (req) => {
     }
 
     if (!zimraSuccess) {
-      // Note: FDMS processes closeDay asynchronously — even a 200 means
+      // Note: FDMS processes closeDay asynchronously, even a 200 means
       // "accepted"; the real result comes from a later getStatus poll.
       return new Response(JSON.stringify({ warning: zimraError, ...result }), {
         status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' },

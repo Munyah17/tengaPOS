@@ -4,7 +4,7 @@
 
 /* Tailwind v3, not v4: old Android WebViews on cheap tablets (the majority
    of real POS terminals this runs on) predate the native CSS v4 relies on
-   (color-mix(), cascade layers, @property — needs Chrome 111+/2023).
+   (color-mix(), cascade layers, @property, needs Chrome 111+/2023).
    v3 compiles to plain CSS with broad support. Colors are still declared
    as CSS custom properties so whitelabelTheme.js can keep overriding a
    tenant's brand color at runtime -- channels are comma-separated (not
@@ -77,7 +77,7 @@ html.dark input, html.dark select, html.dark textarea {
 }
 
 html, body {
-  /* Never allow horizontal page pan/drag — wide content must scroll inside
+  /* Never allow horizontal page pan/drag, wide content must scroll inside
      its own container, not stretch the viewport (mobile overflow fix).
      It has to be on html too, not just body: iOS Safari's shrink-to-fit
      (the "app opens zoomed out" bug) only respects the html-level guard. */
@@ -99,7 +99,7 @@ table {
   min-width: 0;
 }
 
-/* Touch-target sizing for touchscreen POS terminals — keyed on actual input
+/* Touch-target sizing for touchscreen POS terminals, keyed on actual input
    type (coarse pointer = finger/stylus), not screen width. A wide embedded
    terminal can still land in the "desktop" width breakpoint while being
    touch-only, so width alone isn't a reliable enough signal for tap size. */
@@ -112,7 +112,7 @@ table {
 /* iOS Safari auto-zooms the viewport when focusing any input/select/textarea
    under 16px. Since this is a client-routed SPA (no full page reload between
    /login and the dashboard), that zoom level carries straight into the
-   post-login layout — the "logged in zoomed in and overflowing" bug. Forcing
+   post-login layout, the "logged in zoomed in and overflowing" bug. Forcing
    16px on mobile form controls stops the zoom at its source, app-wide. */
 @media (max-width: 640px) {
   input, select, textarea {

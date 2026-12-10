@@ -1,4 +1,4 @@
-// TengaPOS Desktop — licensing + update delivery API (v1).
+// TengaPOS Desktop, licensing + update delivery API (v1).
 // Implements docs/desktop-license-api-v1.md.
 //
 // Deploy:  supabase functions deploy desktop-license --no-verify-jwt
@@ -9,22 +9,22 @@
 //          in desktop builds. The private key NEVER leaves this secret.
 //
 // Routes (prefix /v1):
-//   POST   /activation-codes            tenant admin — issue one-time code
-//   GET    /activation-codes            tenant admin — list own codes
-//   DELETE /activation-codes/:id        tenant admin — revoke pending code
-//   POST   /activate                    public     — consume code, bind device pubkey, issue lease
-//   POST   /checkin                     device     — heartbeat + lease renewal + revoke signal
-//   GET    /devices                     tenant admin — list own devices
+//   POST   /activation-codes            tenant admin, issue one-time code
+//   GET    /activation-codes            tenant admin, list own codes
+//   DELETE /activation-codes/:id        tenant admin, revoke pending code
+//   POST   /activate                    public    , consume code, bind device pubkey, issue lease
+//   POST   /checkin                     device    , heartbeat + lease renewal + revoke signal
+//   GET    /devices                     tenant admin, list own devices
 //   POST   /devices/:id/revoke          tenant admin
 //   POST   /devices/:id/unrevoke        tenant admin
-//   POST   /deactivate                  device     — self-deregister, frees seat
-//   GET    /releases/latest             device     — signed update manifest / up_to_date
-//   GET    /download                    public     — 302 → signed installer URL
-//   GET    /download/info               public     — installer metadata JSON
+//   POST   /deactivate                  device    , self-deregister, frees seat
+//   GET    /releases/latest             device    , signed update manifest / up_to_date
+//   GET    /download                    public     302 → signed installer URL
+//   GET    /download/info               public    , installer metadata JSON
 //   GET    /releases                    super admin
 //   POST   /releases                    super admin
 //   PATCH  /releases/:id                super admin
-//   GET    /meta                        public     — api version, server pubkey, lease terms
+//   GET    /meta                        public    , api version, server pubkey, lease terms
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
@@ -47,7 +47,7 @@ const KEY_ID = 'v1'
 const BUCKET = 'desktop-releases'
 const SIGNED_URL_TTL = 300 // 5 min
 
-// D4 — max desktop devices per plan_type
+// D4, max desktop devices per plan_type
 const DEVICE_LIMITS: Record<string, number> = {
   byod_monthly: 1,
   standard_plan: 2,
@@ -95,7 +95,7 @@ function clientIp(req: Request): string {
   return (fwd ? fwd.split(',')[0].trim() : req.headers.get('x-real-ip') || '') || ''
 }
 
-// Fire-and-forget security logging — never lets logging break a request
+// Fire-and-forget security logging, never lets logging break a request
 // (contract §2.9: detection is best-effort, sales-critical paths come first)
 async function logEvent(
   admin: ReturnType<typeof adminClient>,
@@ -181,7 +181,7 @@ async function deviceFromSignature(
   return ok ? device : null
 }
 
-const DESKTOP_LICENSE_PRICE_USD = 150 // once-off, contract §2.2b — server-set only
+const DESKTOP_LICENSE_PRICE_USD = 150 // once-off, contract §2.2b, server-set only
 
 async function entitlementsFor(
   admin: ReturnType<typeof adminClient>,
@@ -195,7 +195,7 @@ async function entitlementsFor(
     .eq('tenant_id', tenant.id).eq('status', 'paid')
   const seats = paidSeats || 0
   const computed = (hasPaidPlan ? (DEVICE_LIMITS[plan || ''] ?? DEFAULT_DEVICE_LIMIT) : 0) + seats
-  // Super-admin override replaces the computed cap entirely — used to grant a
+  // Super-admin override replaces the computed cap entirely, used to grant a
   // custom number of terminals to one license (e.g. supermarket tills).
   const seatOverride = tenant.desktop_seat_override as number | null
   return {
@@ -222,7 +222,7 @@ async function hasDesktopLicense(
 ): Promise<boolean> {
   if (!tenant || tenant.status === 'suspended') return false
   if (tenant.plan_start_date) return true
-  // A positive admin seat override is itself a license grant — deliberately
+  // A positive admin seat override is itself a license grant, deliberately
   // set by Super Admin for comped/multi-terminal accounts.
   if ((tenant.desktop_seat_override as number) > 0) return true
   const { count } = await admin.from('desktop_license_purchases')
@@ -240,7 +240,7 @@ async function issueLease(
   const now = new Date()
   let expires = new Date(now.getTime() + LEASE_DAYS * 86400e3)
   let grace = new Date(expires.getTime() + GRACE_DAYS * 86400e3)
-  // Volume licenses carry a licence period (valid_until on the code) —
+  // Volume licenses carry a licence period (valid_until on the code) -
   // leases and grace can never extend past it, incl. renewals.
   if (device.activation_code_id) {
     const { data: code } = await admin
@@ -305,10 +305,10 @@ serve(async (req) => {
       })
     }
 
-    // Unsigned tamper beacon (§5b) — a cloned or unlicensed install has no
+    // Unsigned tamper beacon (§5b), a cloned or unlicensed install has no
     // device key, so it can never sign a real report. This is its only way
     // to reach the security feed. Low-trust by design: whitelisted kinds,
-    // deduped hourly, always answers ok — it never reveals whether the
+    // deduped hourly, always answers ok, it never reveals whether the
     // device exists.
     if (path === '/v1/beacon' && req.method === 'POST') {
       const ALLOWED = new Set(['cloned_boot', 'unlicensed_launch', 'tampered_boot', 'tamper_detected', 'license_key_missing'])
@@ -371,7 +371,7 @@ serve(async (req) => {
         return err('tenant_inactive', 'This business account is not active', 403)
       }
       // Distributor volume codes are pre-paid seats: they bypass the
-      // tenant's own plan/purchase checks — the seat cap is the code's
+      // tenant's own plan/purchase checks, the seat cap is the code's
       // max_uses, enforced atomically by consume_activation_code.
       const isDistributorCode = !!codeRow.distributor_id
       if (!isDistributorCode) {
@@ -409,7 +409,7 @@ serve(async (req) => {
         .select()
         .single()
       if (devErr) {
-        // UNIQUE(public_key) WHERE active — this install was already activated
+        // UNIQUE(public_key) WHERE active, this install was already activated
         const { data: existing } = await admin
           .from('desktop_devices').select('*')
           .eq('public_key', device_public_key).eq('status', 'active').maybeSingle()
@@ -424,7 +424,7 @@ serve(async (req) => {
         p_code_hash: codeHash, p_device_id: device.id,
       })
       if (!consumed.data) {
-        // Lost a race — another activation consumed it first
+        // Lost a race, another activation consumed it first
         await admin.from('desktop_devices').delete().eq('id', device.id)
         return err('code_consumed', 'This activation code has already been used', 410)
       }
@@ -493,7 +493,7 @@ serve(async (req) => {
       // Suspended devices verify fine but get no renewal and a suspended flag
       const isSuspended = device.status === 'suspended'
 
-      // Idempotent retry — same checkin_id returns the recorded state
+      // Idempotent retry, same checkin_id returns the recorded state
       if (body.checkin_id) {
         const { data: dup } = await admin
           .from('desktop_checkins').select('checkin_id').eq('checkin_id', body.checkin_id).maybeSingle()
@@ -518,7 +518,7 @@ serve(async (req) => {
         const reportedIsV2 = String(body.device_fingerprint).startsWith('v2')
         if (storedIsLegacy && reportedIsV2) {
           // One-time migration: pre-v2 clients stored a random install id in
-          // license.dat — a copied folder carried it intact, so it detected
+          // license.dat, a copied folder carried it intact, so it detected
           // nothing. v2 fingerprints are derived from the hardware itself;
           // adopt the upgraded client's value on its first check-in.
           await admin.from('desktop_devices')
@@ -533,7 +533,7 @@ serve(async (req) => {
           })
         }
       }
-      // Unauthorized build: app_version that no published release ships —
+      // Unauthorized build: app_version that no published release ships -
       // a patched/self-built binary phoning home.
       if (body.app_version && !device.flags?.unauthorized_build) {
         const { count: relCount } = await admin.from('desktop_releases')
@@ -548,7 +548,7 @@ serve(async (req) => {
         }
       }
 
-      // Rolling session-token chain (contract §2.3) — catches cloned
+      // Rolling session-token chain (contract §2.3), catches cloned
       // license files even when the clone has valid signatures: only one
       // physical copy can ever hold the latest token, the other diverges.
       if (device.session_token) {
@@ -576,7 +576,7 @@ serve(async (req) => {
       }).eq('id', device.id)
       const { data: tenant } = await admin.from('tenants').select('*').eq('id', device.tenant_id).single()
       // D1: plan lapsed (or never started) → no more renewals; the device
-      // flags it and dies naturally at grace_until — remote revocation
+      // flags it and dies naturally at grace_until, remote revocation
       // can't reach a machine that stays offline anyway.
       // Dealer terminals: the distributor pre-paid the seats, so a
       // lapsed/absent tenant plan must not starve renewals.
@@ -587,7 +587,7 @@ serve(async (req) => {
         session_token: newSessionToken,
         flags: { revoked: false, suspended: isSuspended, plan_inactive: !licensed, messages: [] },
       }
-      // Renew when ≥50% of the lease has elapsed — but never for a
+      // Renew when ≥50% of the lease has elapsed, but never for a
       // suspended device or a lapsed plan
       const leaseEnd = device.lease_expires_at ? Date.parse(device.lease_expires_at) : 0
       const leaseStart = leaseEnd - LEASE_DAYS * 86400e3
@@ -600,7 +600,7 @@ serve(async (req) => {
       return json(resp)
     }
 
-    // License Manager queue flush (contract §2.3b/§5b) — dedupe by report_id,
+    // License Manager queue flush (contract §2.3b/§5b), dedupe by report_id,
     // accept from ANY authenticated device incl. revoked: a cracked install
     // reporting in is evidence, not an error.
     if (path === '/v1/report' && req.method === 'POST') {
@@ -746,13 +746,13 @@ serve(async (req) => {
       return new Response(null, { status: 204, headers: CORS })
     }
 
-    // Once-off $150 license purchase (contract §2.2b) — code + pending
+    // Once-off $150 license purchase (contract §2.2b), code + pending
     // purchase; activates only after staff/webhook marks it paid.
     if (path === '/v1/licenses/purchase' && req.method === 'POST') {
       const caller = await callerTenant(req, admin)
       if (!caller?.tenant_id) return err('unauthorized', 'Tenant account required', 401)
       const code = generateCode()
-      const expires = new Date(Date.now() + 7 * 86400e3) // 7-day TTL — covers payment settlement
+      const expires = new Date(Date.now() + 7 * 86400e3) // 7-day TTL, covers payment settlement
       const { data: codeRow, error: cErr } = await admin
         .from('desktop_activation_codes')
         .insert({
@@ -794,7 +794,7 @@ serve(async (req) => {
       return json({ purchases: purchases || [], codes: codes || [] })
     }
 
-    // Tenant links their Paynow reference to their pending purchase — the
+    // Tenant links their Paynow reference to their pending purchase, the
     // payment_sessions settle trigger then flips it to paid automatically.
     const myPurchMatch = path.match(/^\/v1\/licenses\/purchases\/([\w-]+)$/)
     if (myPurchMatch && req.method === 'PATCH') {
@@ -812,7 +812,7 @@ serve(async (req) => {
       return json({ purchase: row })
     }
 
-    // Stripe hosted checkout for a pending purchase — webhook marks it paid
+    // Stripe hosted checkout for a pending purchase, webhook marks it paid
     // via metadata.kind='desktop_license' + purchase_id.
     const stripeMatch = path.match(/^\/v1\/licenses\/purchases\/([\w-]+)\/stripe-checkout$/)
     if (stripeMatch && req.method === 'POST') {
@@ -824,7 +824,7 @@ serve(async (req) => {
       if (!purchase) return err('not_found', 'Purchase not found', 404)
       if (purchase.status !== 'pending') return err('conflict', `Purchase already ${purchase.status}`, 409)
       const stripeKey = Deno.env.get('STRIPE_SECRET_KEY')
-      if (!stripeKey) return err('not_configured', 'Stripe is not configured — pay with Paynow or contact support', 503)
+      if (!stripeKey) return err('not_configured', 'Stripe is not configured, pay with Paynow or contact support', 503)
       const reference = `TDL-${purchase.id}`
       const returnUrl = body.return_url || ''
       const form = new URLSearchParams({
@@ -890,7 +890,7 @@ serve(async (req) => {
       return json({ ok: true, device_id: device.id, status: devMatch[2] === 'revoke' ? 'revoked' : 'active' })
     }
 
-    // ══════════ SUPER ADMIN — releases ══════════
+    // ══════════ SUPER ADMIN, releases ══════════
 
     if (path === '/v1/releases' && req.method === 'GET') {
       if (!(await isSuperAdmin(req, admin))) return err('forbidden', 'Super Admin only', 403)
@@ -913,7 +913,7 @@ serve(async (req) => {
         if (!a.os || !a.storage_path || !a.sha256) {
           return err('bad_request', 'each artifact needs os, storage_path, sha256', 400)
         }
-        // Sign the sha256 digest bytes with the license key — the desktop
+        // Sign the sha256 digest bytes with the license key, the desktop
         // verifies artifact integrity + authenticity before installing.
         a.signature = b64encode(await ed.signAsync(b64decode(hexToB64(a.sha256)), await privateKey()))
       }
@@ -971,7 +971,7 @@ serve(async (req) => {
       return json({ ok: true })
     }
 
-    // ══════════ SUPER ADMIN — fleet + security (§2.9) ══════════
+    // ══════════ SUPER ADMIN, fleet + security (§2.9) ══════════
 
     if (path === '/v1/admin/licenses' && req.method === 'POST') {
       if (!(await isSuperAdmin(req, admin))) return err('forbidden', 'Super Admin only', 403)
@@ -991,7 +991,7 @@ serve(async (req) => {
         .single()
       if (insErr) return err('create_failed', insErr.message, 500)
       await logEvent(admin, { type: 'license_issued', tenant_id: body.tenant_id, detail: { code_id: row.id, label: row.label, by: 'staff', ttl_minutes: ttl }, ip: clientIp(req) })
-      // Staff-issued = already paid, $0 — shows in the unified admin feed.
+      // Staff-issued = already paid, $0, shows in the unified admin feed.
       await admin.from('desktop_license_purchases').insert({
         tenant_id: body.tenant_id, code_id: row.id, amount: 0,
         status: 'paid', source: 'staff', paid_at: now,
@@ -1083,9 +1083,9 @@ serve(async (req) => {
     }
 
     // Super-admin seat cap: PATCH /v1/admin/tenants/:id/desktop-seats
-    // { seats: integer ≥ 0 | null } — null restores the computed cap
+    // { seats: integer ≥ 0 | null }, null restores the computed cap
     // (plan seats + paid purchases). The ONLY way a license takes more
-    // devices than its plan allows — deliberately admin-only, logged.
+    // devices than its plan allows, deliberately admin-only, logged.
     const seatMatch = path.match(/^\/v1\/admin\/tenants\/([\w-]+)\/desktop-seats$/)
     if (seatMatch && req.method === 'PATCH') {
       if (!(await isSuperAdmin(req, admin))) return err('forbidden', 'Super Admin only', 403)
@@ -1107,7 +1107,7 @@ serve(async (req) => {
       return json({ tenant_id: tenant.id, desktop_seat_override: seats, entitlements: await entitlementsFor(admin, { ...tenant, desktop_seat_override: seats }) })
     }
 
-    // ══════════ SUPER ADMIN — distributors / volume licenses ══════════
+    // ══════════ SUPER ADMIN, distributors / volume licenses ══════════
 
     if (path === '/v1/admin/distributors' && req.method === 'GET') {
       if (!(await isSuperAdmin(req, admin))) return err('forbidden', 'Super Admin only', 403)
@@ -1325,5 +1325,5 @@ serve(async (req) => {
   }
 })
 
-// (artifact signature is over the sha256 digest BYTES — see hexToB64
+// (artifact signature is over the sha256 digest BYTES, see hexToB64
 // in _shared/license-utils.ts)

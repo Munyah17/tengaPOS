@@ -22,7 +22,7 @@ BEGIN
   END IF;
 
   -- Accounts created programmatically (platform staff, or tenant users
-  -- added by Super Admin / Admin) manage their own rows — skip tenant setup
+  -- added by Super Admin / Admin) manage their own rows, skip tenant setup
   IF COALESCE(NEW.raw_user_meta_data->>'is_app_staff', 'false') = 'true'
      OR COALESCE(NEW.raw_user_meta_data->>'skip_tenant_setup', 'false') = 'true' THEN
     RETURN NEW;

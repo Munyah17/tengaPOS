@@ -174,7 +174,7 @@ serve(async (req) => {
       } else if (isHosting) {
         await admin.from('tenants').update({ hosting_expires_at: renewal.toISOString() }).eq('id', checkout.tenant_id)
       } else if (isBranch || isBranchRenewal) {
-        // Paid additional branch — same flow as stripe-webhook: the
+        // Paid additional branch, same flow as stripe-webhook: the
         // request row carries branch details + months, never metadata.
         const { data: reqRow } = checkout.branch_request_id
           ? await admin.from('branch_requests').select('*').eq('id', checkout.branch_request_id).maybeSingle()
@@ -185,7 +185,7 @@ serve(async (req) => {
         const reqMonths = (reqRow.months as number) || 1
 
         if (isBranch) {
-          // Mark paid first — the billing trigger on branches requires a
+          // Mark paid first, the billing trigger on branches requires a
           // consumable paid request at INSERT time and links them itself.
           const paidUntil = new Date(now)
           paidUntil.setMonth(paidUntil.getMonth() + reqMonths)
@@ -263,7 +263,7 @@ serve(async (req) => {
       await admin.from('signup_checkouts')
         .update({ status: 'cancelled', updated_at: new Date().toISOString() })
         .eq('id', checkout.id)
-      // Ops heads-up — they abandoned/cancelled the Paynow payment.
+      // Ops heads-up, they abandoned/cancelled the Paynow payment.
       try {
         await admin.from('email_outbox').insert({
           tenant_id: checkout.tenant_id,

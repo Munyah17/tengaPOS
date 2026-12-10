@@ -116,7 +116,7 @@ export default function Prescriptions() {
   const [reminderFor, setReminderFor] = useState(null) // dispense row while setting a refill reminder
   const [reminderForm, setReminderForm] = useState(BLANK_REMINDER)
   const [savingReminder, setSavingReminder] = useState(false)
-  // Active refill schedules — until now they could be created from the
+  // Active refill schedules, until now they could be created from the
   // dispense log but never viewed or cancelled anywhere.
   const [reminders, setReminders] = useState([])
   const [loadingReminders, setLoadingReminders] = useState(false)

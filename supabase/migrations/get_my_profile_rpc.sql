@@ -1,6 +1,6 @@
 -- loadProfile() ran up to 3 sequential round trips on every login and every
 -- app boot (app_users check, then users+tenants join, then a separate
--- branches lookup) — each one adds real latency on a slow connection.
+-- branches lookup), each one adds real latency on a slow connection.
 -- Collapse it into a single round trip. Uses auth.uid() internally (not a
 -- client-supplied id) so a user can only ever fetch their own profile.
 CREATE OR REPLACE FUNCTION public.get_my_profile()

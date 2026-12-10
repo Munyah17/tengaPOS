@@ -1,18 +1,18 @@
 -- Fixes stock over-decrementing and duplicate sales on checkout retry.
 --
--- Root cause: the old checkout flow ran as 3 separate client-driven steps —
+-- Root cause: the old checkout flow ran as 3 separate client-driven steps -
 -- decrement stock, insert the order, insert order_items/transaction. If any
 -- step after the stock decrement failed (network blip, RLS hiccup), the
 -- caller (POS.jsx / the offline sync queue) assumed the WHOLE checkout had
 -- failed and safely retryable, and queued it again. But the receipt number
 -- was regenerated fresh on every saveCheckout() call, so a retry decremented
--- stock a second time and created an entirely new, duplicate order — with no
+-- stock a second time and created an entirely new, duplicate order, with no
 -- way to detect it was the same sale. Confirmed against production data:
 -- multiple tenants have near-duplicate orders (same total, seconds apart,
 -- different order_no) from exactly this pattern.
 --
 -- Fix: the whole checkout now runs as one atomic, idempotent function call.
--- Every statement here executes in a single implicit transaction — if any
+-- Every statement here executes in a single implicit transaction, if any
 -- line fails, everything in this call (including stock decrements) rolls
 -- back together. And since the client now generates the receipt number once
 -- and reuses it across every retry, calling this again with a receipt number
@@ -60,7 +60,7 @@ BEGIN
 
   -- Reserve stock for every line. If any line can't be reserved, or any
   -- insert below fails, this whole function aborts and every change made in
-  -- this call rolls back — nothing is ever left half-applied.
+  -- this call rolls back, nothing is ever left half-applied.
   FOR item IN SELECT * FROM jsonb_array_elements(p_items) LOOP
     item_pid := NULLIF(item->>'product_id', '')::UUID;
     item_qty := (item->>'qty')::INT;

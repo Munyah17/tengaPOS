@@ -3,18 +3,18 @@ import { RefreshCw, AlertTriangle } from 'lucide-react'
 import { hardReload } from '@/lib/hardReload'
 
 // Without this, any uncaught render error anywhere in the app unmounts the
-// entire React tree to a blank white page — which a cashier mid-sale reads
+// entire React tree to a blank white page, which a cashier mid-sale reads
 // as "the app crashed and jumped somewhere else."  This catches it instead
-// and offers a reload, and it's the last line of defense — real bugs (like
+// and offers a reload, and it's the last line of defense, real bugs (like
 // the null-sku search crash) should still be fixed at the source.
 
 // Every deploy replaces this app's JS chunk files with new, differently
 // -hashed ones. Anyone who already had the app open in their browser before
-// a deploy is still holding the old filenames — the moment they navigate to
+// a deploy is still holding the old filenames, the moment they navigate to
 // a lazy-loaded page (any route other than the one they landed on), the
 // browser tries to fetch a chunk that's already been replaced and gets a
 // 404: "Failed to fetch dynamically imported module." This isn't a bug in
-// that page's code, it's a stale reference — reloading fixes it by pulling
+// that page's code, it's a stale reference, reloading fixes it by pulling
 // the current index.html and its matching chunk manifest, so we do that
 // automatically instead of leaving the cashier stuck looking at an error.
 const CHUNK_RELOAD_KEY = 'tengapos_chunk_reload_attempted'
@@ -49,7 +49,7 @@ export default class ErrorBoundary extends Component {
 
   componentDidMount() {
     // A normal, error-free mount means the app is stable on the current
-    // deploy — clear the guard so a *later* deploy this same tab session
+    // deploy, clear the guard so a *later* deploy this same tab session
     // can still trigger one automatic reload rather than staying blocked.
     try { sessionStorage.removeItem(CHUNK_RELOAD_KEY) } catch { /* ignore */ }
   }
@@ -69,7 +69,7 @@ export default class ErrorBoundary extends Component {
 
   render() {
     if (this.state.autoReloading) {
-      // Reload is already in flight (see componentDidCatch) — show a
+      // Reload is already in flight (see componentDidCatch), show a
       // specific, reassuring message instead of the generic error screen
       // for the split-second before the page actually refreshes.
       return (
@@ -81,7 +81,7 @@ export default class ErrorBoundary extends Component {
     }
     if (this.state.hasError) {
       // fullPage=false is used per-route (inside AppLayout) so one page
-      // crashing doesn't take the sidebar/topbar down with it — the cashier
+      // crashing doesn't take the sidebar/topbar down with it, the cashier
       // can still navigate elsewhere instead of being stuck on a dead screen.
       const fullPage = this.props.fullPage !== false
       return (

@@ -19,7 +19,7 @@ export async function initiatePaynowCheckout({ tenantId, amount, items }) {
   })
 
   if (error) {
-    // supabase-js hides the real error body behind "non-2xx status code" — unwrap it
+    // supabase-js hides the real error body behind "non-2xx status code", unwrap it
     let msg = error.message || 'Edge function error'
     try {
       const ctx = await error.context?.json()

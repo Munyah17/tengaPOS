@@ -154,10 +154,10 @@ export default function POS() {
   const [showDiscountAuthModal, setShowDiscountAuthModal] = useState(false)
   const [discountAuthForm, setDiscountAuthForm] = useState({ email: '', password: '' })
   const [authorizingDiscount, setAuthorizingDiscount] = useState(false)
-  // No-Sale — opening the drawer outside a completed sale (making change,
+  // No-Sale, opening the drawer outside a completed sale (making change,
   // a till float adjustment) used to leave zero trace. Never blocked on
   // review (a cashier can't queue behind a manager mid-shift just to make
-  // change), but every open is logged with a reason and queued for one —
+  // change), but every open is logged with a reason and queued for one -
   // see Security.jsx / 1786300000_drawer_events_and_sos.sql.
   const [showNoSaleModal, setShowNoSaleModal] = useState(false)
   const [noSaleReason, setNoSaleReason] = useState('change')
@@ -172,7 +172,7 @@ export default function POS() {
   const fmtUnit = (n) => formatUnitPrice(n, tenant?.currency)
 
   const queryClient = useQueryClient()
-  // Cached (staleTime) instead of a hard fetch-on-every-mount — a cashier
+  // Cached (staleTime) instead of a hard fetch-on-every-mount, a cashier
   // bouncing between POS and another tab isn't re-downloading the whole
   // catalogue every time on a slow connection.
   const productsQuery = useQuery({
@@ -204,7 +204,7 @@ export default function POS() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vatActive, tenant?.vat_rate])
 
-  // Staff available to pick as Salesperson — scoped to this branch when one
+  // Staff available to pick as Salesperson, scoped to this branch when one
   // is set, otherwise every staff member on the tenant.
   useEffect(() => {
     if (!tenant?.id) return
@@ -284,7 +284,7 @@ export default function POS() {
   }
 
   // Branch scope: the till only sells what belongs to the signed-in user's
-  // branch — their home-branch product rows, shared (unassigned) catalog
+  // branch, their home-branch product rows, shared (unassigned) catalog
   // items, and anything explicitly granted to that branch. Without this a
   // multi-branch tenant's catalogue showed every branch's copy of the same
   // item at once, each with its own stock, and a tap could decrement a
@@ -320,7 +320,7 @@ export default function POS() {
 
   // Resolved only if the cashier actually opened the Salesperson section and
   // it has a name either way (picked from staff, or typed in). Left blank
-  // otherwise so the receipt stays silent about it — no "Salesperson: —" line.
+  // otherwise so the receipt stays silent about it, no "Salesperson: -" line.
   const selectedSalesperson = staffList.find((s) => s.id === salespersonStaffId)
   const salespersonName = !showSalesperson ? ''
     : salespersonMode === 'staff' ? (selectedSalesperson?.name || '')
@@ -369,7 +369,7 @@ export default function POS() {
       : null
   })()
 
-  // Gate on the prescriber/ID capture before actually charging anything —
+  // Gate on the prescriber/ID capture before actually charging anything -
   // never take payment for a prescription/controlled or age-restricted
   // item without the compliance details already in hand.
   const handleCheckoutClick = () => {
@@ -458,13 +458,13 @@ export default function POS() {
       return
     }
     if (PAYNOW_METHODS.includes(cart.paymentMethod)) {
-      // Redirect to Paynow — it completes the payment, our return page polls for 30s
+      // Redirect to Paynow, it completes the payment, our return page polls for 30s
       return handlePaynowCheckout()
     }
     if (!tenant?.id) {
       // Previously this silently fell through: no order saved, nothing
       // queued offline, yet the receipt still showed and "Transaction
-      // completed!" still toasted — a session/auth-store race looked
+      // completed!" still toasted, a session/auth-store race looked
       // identical to a real sale with nothing to show for it afterwards.
       toast.error('Not signed in yet, wait a moment and try again')
       return
@@ -481,7 +481,7 @@ export default function POS() {
     // once, up front, and reused on every retry (live retry via the
     // offline queue, or a background sync replay) so a retried sale is
     // recognized as the same sale server-side instead of being processed
-    // — and stock-decremented — a second time. receiptNumber alone isn't
+    //, and stock-decremented, a second time. receiptNumber alone isn't
     // safe for this (too few possible values, can collide with an
     // unrelated sale), which is exactly why clientRef exists.
     const clientRef = generateUUID()
@@ -509,7 +509,7 @@ export default function POS() {
         customerDetails,
       }
 
-      // navigator.onLine is only a hint, not ground truth — it's well known
+      // navigator.onLine is only a hint, not ground truth, it's well known
       // to report "offline" on some WiFi/VPN/firewall setups even when the
       // connection actually works, which previously sent every sale straight
       // to the offline queue (never recorded, stock never decremented) on
@@ -520,7 +520,7 @@ export default function POS() {
         const result = await saveCheckout(checkoutPayload)
         receiptNumber = result.receiptNo
         completedOrderId = result.order?.id || null
-        // We already know exactly what was decremented — patch the cache
+        // We already know exactly what was decremented, patch the cache
         // locally instead of firing a whole new products query for data
         // we can compute ourselves.
         queryClient.setQueryData(['products', tenant.id], (old) =>
@@ -539,16 +539,16 @@ export default function POS() {
       } catch (err) {
         const msg = err.message || 'unknown'
         if (msg.includes('Insufficient stock') || msg.includes('Stock check failed')) {
-          // Hard stop — never sell what isn't in stock
+          // Hard stop, never sell what isn't in stock
           toast.error(msg)
           setCheckingOut(false)
-          // Stock actually IS stale here (that's why the sale failed) —
+          // Stock actually IS stale here (that's why the sale failed) -
           // this one genuinely needs a fresh read, not an optimistic patch.
           queryClient.invalidateQueries({ queryKey: ['products', tenant.id] })
           return
         }
         if (!isNetworkError(err)) {
-          // A real server-side rejection (auth, validation, a bad request) —
+          // A real server-side rejection (auth, validation, a bad request) -
           // never silently queue this as if it were a dropped connection.
           // Queuing it would just retry the exact same bad request forever
           // and hide the actual problem behind a misleading "offline" toast.
@@ -556,7 +556,7 @@ export default function POS() {
           setCheckingOut(false)
           return
         }
-        // Genuine connectivity failure — queue it rather than lose the sale.
+        // Genuine connectivity failure, queue it rather than lose the sale.
         await queueOfflineSale(checkoutPayload)
         toast('Connection issue, sale saved, will sync automatically', { icon: '📴' })
       }
@@ -592,7 +592,7 @@ export default function POS() {
             }
           }
         } catch (fiscalErr) {
-          // Non-blocking — the sale is already saved; fiscal failure is not
+          // Non-blocking, the sale is already saved; fiscal failure is not
           // fatal, but it MUST be visible: a sale that never reached ZIMRA
           // is a compliance gap the cashier needs to know about.
           console.error('Fiscal submission failed after checkout:', fiscalErr)
@@ -636,11 +636,11 @@ export default function POS() {
       })
     }
 
-    // Pharmacy Mode compliance log — one row per prescription/controlled
+    // Pharmacy Mode compliance log, one row per prescription/controlled
     // line item, same prescriber/customer details captured once for the
     // whole basket. Best-effort like the fiscal submission above: the sale
     // itself already succeeded, so a logging failure here shouldn't look
-    // like the transaction failed, but it also shouldn't be silent —
+    // like the transaction failed, but it also shouldn't be silent -
     // missing a controlled-substance compliance record is a real problem
     // someone needs to know about and fix (e.g. re-enter it manually).
     if (pharmacyItems.length > 0 && completedOrderId) {
@@ -666,7 +666,7 @@ export default function POS() {
       setLinkedPrescription(null)
     }
 
-    // Bar/Liquor Store Mode compliance log — same best-effort, never-silent
+    // Bar/Liquor Store Mode compliance log, same best-effort, never-silent
     // treatment as the prescription log above.
     if (barItems.length > 0 && completedOrderId) {
       for (const item of barItems) {
@@ -732,7 +732,7 @@ export default function POS() {
         amount:   cart.getGrandTotal(),
         items:    cart.items,
       })
-      // Clear cart before leaving the POS — the return page handles success/failure
+      // Clear cart before leaving the POS, the return page handles success/failure
       cart.clearCart()
       if (tenant) cart.setVatConfig(vatActive, tenant.vat_rate)
       window.location.href = browserUrl

@@ -1,5 +1,5 @@
 // Super Admin creates platform staff accounts (Admin / Tech Support) directly.
-// No invitations — the account is created with a password, ready to sign in.
+// No invitations, the account is created with a password, ready to sign in.
 // Only callers whose app_users role is super_admin may use this.
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
@@ -63,7 +63,7 @@ serve(async (req) => {
     if (createErr?.message?.includes('already been registered')) {
       // See tenant-add-staff's identical check: a leftover auth.users row
       // with no matching public.users/app_users is an orphan (from an
-      // earlier failed attempt), not a genuine duplicate — clean it up and
+      // earlier failed attempt), not a genuine duplicate, clean it up and
       // retry once instead of permanently refusing this email.
       const { data: existing } = await admin.auth.admin.listUsers()
       const orphan = existing?.users?.find((u) => u.email === email)

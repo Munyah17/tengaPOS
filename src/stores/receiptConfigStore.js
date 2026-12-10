@@ -1,5 +1,5 @@
 /**
- * Effective receipt branding/config for the current branch — real,
+ * Effective receipt branding/config for the current branch, real,
  * persisted store name/address/TIN/etc. that replaces the old broken
  * "Store Details" Settings tab. Not persisted to localStorage; reloaded on
  * tenant/branch change (see AppLayout) so it's always current. AppLayout
@@ -11,7 +11,7 @@ import { create } from 'zustand'
 
 export const useReceiptConfigStore = create((set) => ({
   loaded: false,
-  // Which tenant:branch the loaded values belong to — lets loadFromDB tell a
+  // Which tenant:branch the loaded values belong to, lets loadFromDB tell a
   // genuine tenant/branch switch apart from a transient empty re-read.
   scopeKey: null,
   templateMode: 'zimra_default',
@@ -32,7 +32,7 @@ export const useReceiptConfigStore = create((set) => ({
 
   loadFromDB: (row, scopeKey = null) => set((s) => {
     // A null row for the scope we already have real values for means the
-    // re-read came back empty (auth blip, brief RLS gap on token refresh) —
+    // re-read came back empty (auth blip, brief RLS gap on token refresh) -
     // keep the last-known-good config instead of wiping it, which is what
     // used to make receipts silently fall back to demo placeholder data.
     if (!row && s.loaded && s.scopeKey === scopeKey) return {}

@@ -1,6 +1,6 @@
 -- URGENT FIX: branch_isolation.sql introduced infinite recursion.
 -- tenant_read_own_product_branches queried products directly, and
--- branch_scope_products (on products) queries product_branches directly —
+-- branch_scope_products (on products) queries product_branches directly -
 -- each table's RLS policy triggered the other's, recursing forever
 -- ("infinite recursion detected in policy for relation products"), which
 -- broke every product fetch for every non-vendor account (cashier/shop

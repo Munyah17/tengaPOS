@@ -6,7 +6,7 @@ ALTER TABLE public.tenants
   ADD COLUMN IF NOT EXISTS paynow_integration_id   TEXT,
   ADD COLUMN IF NOT EXISTS paynow_integration_key  TEXT;
 
--- 2. Payment sessions — created when a checkout is initiated, updated by callback
+-- 2. Payment sessions, created when a checkout is initiated, updated by callback
 CREATE TABLE IF NOT EXISTS public.payment_sessions (
   id                UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id         UUID        NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
@@ -39,7 +39,7 @@ CREATE POLICY "tenant_read_own_sessions"
     )
   );
 
--- Edge functions use service_role key — bypass RLS for insert/update
+-- Edge functions use service_role key, bypass RLS for insert/update
 -- (service_role implicitly bypasses RLS, these policies satisfy PostgREST)
 CREATE POLICY "service_insert_sessions"
   ON public.payment_sessions FOR INSERT

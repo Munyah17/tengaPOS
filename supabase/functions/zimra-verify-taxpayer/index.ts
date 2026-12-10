@@ -1,10 +1,10 @@
 /**
- * ZIMRA FDMS v7.2 — Verify Taxpayer Information
+ * ZIMRA FDMS v7.2, Verify Taxpayer Information
  *
  * Spec: POST /Public/v1/{deviceID}/VerifyTaxpayerInformation
  *   Body: { activationKey, deviceSerialNo }
  *
- * Public pre-registration check — returns the taxpayer/branch record the
+ * Public pre-registration check, returns the taxpayer/branch record the
  * device will be linked to, so the operator can confirm it before burning
  * the (time-limited) activation key. The key is NOT consumed by this call.
  * Retrieved values are written back to the tenant's fiscal config.

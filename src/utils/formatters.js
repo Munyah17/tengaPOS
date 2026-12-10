@@ -52,7 +52,7 @@ export function formatCurrency(amount, currency = 'USD', maxDecimals = 2) {
       maximumFractionDigits: maxDecimals,
     }).format(amount)
   } catch {
-    // Currency code not recognized by this browser's ICU data — fall back
+    // Currency code not recognized by this browser's ICU data, fall back
     // to a plain prefix rather than crashing the page.
     return `${currency} ${Number(amount || 0).toFixed(2)}`
   }
@@ -79,7 +79,7 @@ export function formatDate(date) {
 // silently rolls back to the previous day for any timezone east of UTC
 // (confirmed live: exactly this bug meant a "today" default/filter fell on
 // yesterday for Zimbabwe's UTC+2 for a couple of hours after each
-// midnight). Use this anywhere a plain calendar-date string is needed —
+// midnight). Use this anywhere a plain calendar-date string is needed -
 // default form values, DATE-column (not TIMESTAMPTZ) query boundaries.
 export function toLocalDateStr(date = new Date()) {
   const d = date instanceof Date ? date : new Date(date)
@@ -138,7 +138,7 @@ export function generateReceiptNumber(businessName, productName, date = new Date
 // Turns a saved order's customer_details JSONB (see
 // 1786400000_customer_details_receipt.sql) into [label, value] rows every
 // receipt surface (on-screen, browser print, ESC/POS, WhatsApp PDF)
-// renders identically — one definition, no drifting layouts. Returns []
+// renders identically, one definition, no drifting layouts. Returns []
 // for walk-in sales so the customer block simply doesn't print.
 export function customerReceiptRows(cust) {
   if (!cust || typeof cust !== 'object') return []

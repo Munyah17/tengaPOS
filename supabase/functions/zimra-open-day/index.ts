@@ -22,7 +22,7 @@ Deno.serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
     )
 
-    // Caller must be a signed-in member of this tenant — opening a fiscal
+    // Caller must be a signed-in member of this tenant, opening a fiscal
     // day against ZIMRA is a regulatory action, not a free endpoint.
     const jwt = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
     const { data: { user: caller } } = await supabase.auth.getUser(jwt)
@@ -84,7 +84,7 @@ Deno.serve(async (req) => {
       }, { certificate: cfg.device_certificate, privateKey: cfg.device_private_key })
       if (res.ok) {
         const data = await res.json().catch(() => null)
-        // FDMS returns the authoritative fiscalDayNo — trust it if present
+        // FDMS returns the authoritative fiscalDayNo, trust it if present
         fdmsDayNo = typeof data?.fiscalDayNo === 'number' ? data.fiscalDayNo : null
         zimraSuccess = true
       } else {
@@ -96,7 +96,7 @@ Deno.serve(async (req) => {
 
     const effectiveDayNo = fdmsDayNo ?? fiscalDayNo
 
-    // Always update local state — we track fiscal day regardless of ZIMRA
+    // Always update local state, we track fiscal day regardless of ZIMRA
     // reachability. Opening a day also resets the per-day receipt counter
     // (FDMS receiptCounter counts receipts within the fiscal day).
     const { error: updateErr } = await supabase

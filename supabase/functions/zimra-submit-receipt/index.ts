@@ -1,5 +1,5 @@
 /**
- * ZIMRA FDMS v7.2 — Submit Receipt (Virtual Fiscal Device)
+ * ZIMRA FDMS v7.2, Submit Receipt (Virtual Fiscal Device)
  *
  * Builds a compliant FDMS SubmitReceipt payload:
  *   POST /Device/v1/{deviceID}/SubmitReceipt
@@ -8,8 +8,8 @@
  *
  * Falls back gracefully if FDMS is unreachable (offline-tolerant).
  * Always increments both counters in DB so the sequences stay correct:
- *   - receiptGlobalNo — running total across the device's life
- *   - receiptCounter  — receipts within the current fiscal day
+ *   - receiptGlobalNo, running total across the device's life
+ *   - receiptCounter , receipts within the current fiscal day
  *
  * receiptDeviceSignature follows spec §13.2.1 (fields concatenated without
  * separators, amounts in cents, SHA-256 + RSA sign with the device key).
@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
     )
 
-    // Caller must be a signed-in member of this tenant — submitting a
+    // Caller must be a signed-in member of this tenant, submitting a
     // receipt to ZIMRA under a business's fiscal device is a regulatory
     // action; an unauthenticated tenant_id here was a fake-receipt vector.
     const jwt = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
@@ -115,12 +115,12 @@ Deno.serve(async (req) => {
 
     // ── Tax summary ──────────────────────────────────────────────────────────
     // Shelf prices in POS are VAT-INCLUSIVE (the customer-facing price already
-    // contains VAT — never added on top), so receiptLinesTaxInclusive must be
+    // contains VAT, never added on top), so receiptLinesTaxInclusive must be
     // true and taxPercent must match the tenant's actual current rate (VAT
-    // rose to 15.5% from 1 Jan 2026 — was previously hardcoded to the old 15%).
+    // rose to 15.5% from 1 Jan 2026, was previously hardcoded to the old 15%).
     // Only taxID 2 / code D (standard-rated) is verified against this
     // project's working FDMS integration. Zero-rated/exempt codes are NOT
-    // guessed here — if a tenant disables VAT, we still report under the
+    // guessed here, if a tenant disables VAT, we still report under the
     // same verified code at 0%, rather than fabricate an unverified one.
     const vatRate = receiptInput.vatRate ?? 15.5
 
@@ -136,7 +136,7 @@ Deno.serve(async (req) => {
 
     // ── Device signature (spec §13.2.1) ─────────────────────────────────────
     // Field order: deviceID, receiptType, currency, globalNo, date,
-    // totalCents, taxLines (sorted by taxID), previousReceiptHash — joined
+    // totalCents, taxLines (sorted by taxID), previousReceiptHash, joined
     // with no separators, SHA-256 hashed, RSA-signed with the device key.
     const firstOfDay = newCounterNo === 1
     const signatureData = buildReceiptSignatureData({
@@ -215,7 +215,7 @@ Deno.serve(async (req) => {
     }
 
     // ── Persist counters + hash chain to DB (always, even on FDMS failure) ──
-    // The chain uses OUR device hash — FDMS's server signature is a separate
+    // The chain uses OUR device hash, FDMS's server signature is a separate
     // acknowledgement, not part of the chain.
     await supabase
       .from('tenant_fiscal_configs')
@@ -238,7 +238,7 @@ Deno.serve(async (req) => {
     })
 
     // FDMS can accept the call but still flag receipt-level validation
-    // problems ("Grey"/"Red" receipts) — surface those.
+    // problems ("Grey"/"Red" receipts), surface those.
     const validationErrors = fdmsResponse?.validationErrors
     if (Array.isArray(validationErrors) && validationErrors.length) {
       fdmsError = `FDMS validation: ${JSON.stringify(validationErrors)}`

@@ -15,7 +15,7 @@ import { generateUUID } from '@/lib/uuid'
 // where a person can see and act on them. Matches the same wording the
 // live (non-queued) checkout path already hard-stops on. "invalid input
 // syntax" is a data-shape problem (a malformed value hit a strongly-typed
-// column) — retrying the exact same payload forever can never fix it either.
+// column), retrying the exact same payload forever can never fix it either.
 // A discount authorization is only valid for 3 minutes (see
 // discount_authorizations.expires_at) -- if a sale with one attached hits
 // a genuine network failure right after authorizing and gets queued, a
@@ -48,7 +48,7 @@ export async function cacheProductsForOffline(tenantId) {
     await db.products.bulkPut(products.map((p) => ({ ...p, tenant_id: tenantId })))
     return products
   } catch {
-    // Offline or request failed — callers fall back to getOfflineProducts
+    // Offline or request failed, callers fall back to getOfflineProducts
     return null
   }
 }
@@ -62,7 +62,7 @@ export async function queueOfflineSale(payload) {
 }
 
 /** Queues a product add/edit made while offline (or mid-save on a network
- *  failure) for replay once connectivity returns — same treatment as
+ *  failure) for replay once connectivity returns, same treatment as
  *  offline POS checkout, the other priority write path. */
 export async function queueOfflineInventoryWrite(operation, tenantId, payload, productId = null) {
   await addToSyncQueue('inventory', operation, { tenantId, productId, payload })
@@ -79,7 +79,7 @@ export async function queueOfflineAction(actionType, payload) {
   await addToSyncQueue(actionType, 'create', payload)
 }
 
-// Only counts items still being auto-retried — a permanently-failed item
+// Only counts items still being auto-retried, a permanently-failed item
 // (see failedSyncCount) needs a person, not just more waiting, so it's
 // tracked separately rather than inflating this indefinitely.
 export async function pendingSyncCount() {
@@ -111,11 +111,11 @@ const REPLAY_ACTIONS = {
 }
 
 /** Replays any queued offline writes (POS checkout + Inventory). Safe to call
- *  repeatedly. Does NOT pre-check navigator.onLine — that flag is only a
+ *  repeatedly. Does NOT pre-check navigator.onLine, that flag is only a
  *  hint and can wrongly report offline on some networks (see handleCheckout
  *  in POS.jsx), which previously left queued sales stuck forever on
  *  affected connections even though they'd have synced fine. A transient
- *  failure (still offline, a server hiccup) is just retried next interval —
+ *  failure (still offline, a server hiccup) is just retried next interval -
  *  no attempt cap, so it's self-healing the moment the connection is (or
  *  already was) working, instead of silently giving up after a fixed
  *  number of tries. A permanent, business-logic failure is pulled out of
@@ -130,7 +130,7 @@ export async function processSyncQueue() {
     try {
       if (item.table_name === 'checkout') {
         // Sales queued before the crypto.randomUUID fallback fix could have
-        // a malformed (non-UUID) clientRef baked into their stored payload —
+        // a malformed (non-UUID) clientRef baked into their stored payload -
         // saveCheckout only generates a fresh one when none is present, so
         // replaying item.data as-is would repeat the exact same "invalid
         // input syntax for type uuid" failure forever. Since that error

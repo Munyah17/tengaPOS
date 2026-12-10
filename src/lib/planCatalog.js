@@ -1,7 +1,7 @@
 import { Smartphone, Star, Zap, Briefcase, Crown } from 'lucide-react'
 
 // ─── Plan metadata ────────────────────────────────────────────────────────────
-// Lives outside AdminTenants.jsx because that file is a component module —
+// Lives outside AdminTenants.jsx because that file is a component module -
 // react-refresh only allows component exports there, and SuperAdminPricing
 // needs these same constants.
 

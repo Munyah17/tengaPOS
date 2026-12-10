@@ -7,17 +7,17 @@ import { hardReload } from '@/lib/hardReload'
 
 // A pressure-release valve for offline caching: with so many pages now
 // serving cached data first, this forces every page to go back to the
-// network right now — refetches every React Query, tells plain-state pages
+// network right now, refetches every React Query, tells plain-state pages
 // to reload (via a shared event), and drains/refreshes the offline sync
-// layer — instead of waiting for staleTime windows or the background
+// layer, instead of waiting for staleTime windows or the background
 // sync's own interval.
 //
 // invalidateQueries() only actually refetches queries that are currently
-// mounted/observed — anything not on screen right now just gets marked
+// mounted/observed, anything not on screen right now just gets marked
 // stale, not refetched, and any plain useState page whose own
 // force-refresh listener has a subtle bug shows the same false-positive:
 // a successful-looking "Up to date" toast with a screen that hasn't
-// actually changed. A full reload sidesteps all of that — it always shows
+// actually changed. A full reload sidesteps all of that, it always shows
 // exactly what the server has right now, with no page-by-page guessing.
 export default function RefreshOnlineButton() {
   const [refreshing, setRefreshing] = useState(false)
@@ -42,11 +42,11 @@ export default function RefreshOnlineButton() {
         await processSyncQueue()
       }
     } catch {
-      // Non-fatal — the reload below still pulls a fully fresh copy of the page
+      // Non-fatal, the reload below still pulls a fully fresh copy of the page
     } finally {
       // hardReload unregisters the service worker and clears its caches
       // first, so this reload can't be served from a stuck old worker
-      // instead of the network — see src/lib/hardReload.js.
+      // instead of the network, see src/lib/hardReload.js.
       await hardReload()
     }
   }

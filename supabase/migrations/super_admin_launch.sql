@@ -5,13 +5,13 @@
 --
 -- Fixes:
 --  1. Super Admin / platform staff (app_users) get FULL read +
---     write access to tenants and users — this is what was
+--     write access to tenants and users, this is what was
 --     blocking tenant approval from the Super Admin portal.
 --  2. Ensures the expanded plan tiers + feature columns exist
 --     (approval fails with a CHECK violation without this).
---  3. announcements table — broadcast messages to all tenants.
---  4. support_tickets table — real ticketing (replaces mock).
---  5. audit_logs table — records approvals & platform actions.
+--  3. announcements table, broadcast messages to all tenants.
+--  4. support_tickets table, real ticketing (replaces mock).
+--  5. audit_logs table, records approvals & platform actions.
 --  6. app_users may delete admin_notifications (dismiss).
 -- ============================================================
 
@@ -87,7 +87,7 @@ CREATE POLICY "app_users_select_app_users"
   ON public.app_users FOR SELECT
   USING (public.is_active_app_user());
 
--- ─── 5. Announcements — broadcast to all tenants ───
+-- ─── 5. Announcements, broadcast to all tenants ───
 
 CREATE TABLE IF NOT EXISTS public.announcements (
   id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -114,7 +114,7 @@ CREATE POLICY "tenants_read_announcements"
   ON public.announcements FOR SELECT
   USING (is_published = true AND auth.uid() IS NOT NULL);
 
--- ─── 6. Support tickets — real ticketing system ───
+-- ─── 6. Support tickets, real ticketing system ───
 
 CREATE TABLE IF NOT EXISTS public.support_tickets (
   id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),

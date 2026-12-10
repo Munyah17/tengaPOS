@@ -1,13 +1,13 @@
 -- Investigation finding: 11 of 12 currently-orphaned auth.users rows are
 -- failed SIGNUPS (business_name/business_type in their metadata), not staff
--- adds. handle_new_user() had no exception handling — if the tenant/user/
+-- adds. handle_new_user() had no exception handling, if the tenant/user/
 -- branch insert sequence failed partway (a transient error, an unexpected
 -- constraint), the auth.users row this trigger fires FROM ends up committed
 -- with no matching public.users/tenants/branches ever created, and that
 -- person's email is now permanently claimed in auth.users. Since Supabase
--- Auth enforces email uniqueness project-wide, they (or anyone else — the
+-- Auth enforces email uniqueness project-wide, they (or anyone else, the
 -- system has no way to know it's the same person) can never sign up with
--- that email again — every attempt fails with "already registered" even
+-- that email again, every attempt fails with "already registered" even
 -- though, from their side, no account visibly exists anywhere.
 --
 -- Fix: catch any exception during tenant/user/branch creation inside the
@@ -15,7 +15,7 @@
 -- sub-transaction/savepoint, so statements inside it commit even though the
 -- statements that failed roll back). Log full details to signup_failures
 -- for a person to review and manually finish provisioning, and still
--- RETURN NEW so the auth.users signup itself succeeds — the account exists
+-- RETURN NEW so the auth.users signup itself succeeds, the account exists
 -- and its owner can sign in, rather than being silently destroyed.
 
 CREATE TABLE IF NOT EXISTS public.signup_failures (
@@ -91,7 +91,7 @@ BEGIN
     INSERT INTO public.branches (tenant_id, name, is_main, is_active)
     VALUES (new_tenant_id, 'Main Branch', true, true);
   EXCEPTION WHEN OTHERS THEN
-    -- Don't destroy the signup — log it and let the auth account stand so
+    -- Don't destroy the signup, log it and let the auth account stand so
     -- its email isn't permanently burned. A person finishes provisioning
     -- (or the user is asked to contact support) instead of every retry
     -- failing forever with "already registered" for an account that, from

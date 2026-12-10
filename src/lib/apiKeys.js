@@ -1,10 +1,10 @@
 // Helpers for issuing tengaPOS Public API keys from the Super Admin portal.
 //
 // Raw keys are generated here, shown to the Super Admin exactly once, and
-// never stored — only the SHA-256 hash is persisted in public.api_keys.
+// never stored, only the SHA-256 hash is persisted in public.api_keys.
 // The public-api edge function re-hashes presented keys to authenticate.
 
-// Crockford-ish base32 without ambiguous characters — URL-safe and easy to
+// Crockford-ish base32 without ambiguous characters, URL-safe and easy to
 // read out over a phone when onboarding a developer.
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789'
 
@@ -22,9 +22,9 @@ export async function sha256hex(input) {
 }
 
 // Returns { rawKey, publicId, keyHash, last4 }.
-//   rawKey   — the full secret, shown once then discarded
-//   publicId — short identifier stored in clear for lookup/display
-//   keyHash  — sha256 hex, the only auth material we persist
+//   rawKey  , the full secret, shown once then discarded
+//   publicId, short identifier stored in clear for lookup/display
+//   keyHash , sha256 hex, the only auth material we persist
 export async function generateApiKey(keyType) {
   const prefix = keyType === 'publishable' ? 'tpos_pk_' : 'tpos_sk_'
   const publicId = `${prefix}${randomToken(8)}`

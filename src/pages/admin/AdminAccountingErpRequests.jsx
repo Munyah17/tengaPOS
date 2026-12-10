@@ -32,7 +32,7 @@ export default function AdminAccountingErpRequests() {
     const { data: t } = await supabase.from('tenants').select('features').eq('id', tenantId).single()
     // Monthly is pinned to the 1st of next calendar month (not "+1 month
     // rolling") so lock_expired_accounting_erp's 5-day grace lines up with
-    // "locked 5 days into an unpaid calendar month" — same rule the
+    // "locked 5 days into an unpaid calendar month", same rule the
     // Stripe/Paynow webhooks apply. Longer periods keep rolling N months.
     const now = new Date()
     const expires = months === 1 ? new Date(now.getFullYear(), now.getMonth() + 1, 1) : new Date(now)

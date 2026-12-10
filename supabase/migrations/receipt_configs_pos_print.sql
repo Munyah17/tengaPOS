@@ -1,4 +1,4 @@
--- Optional "POS Printer" button on the receipt modal — per tenant/branch.
+-- Optional "POS Printer" button on the receipt modal, per tenant/branch.
 -- Some vendors only ever use the browser Print (A4/PDF) flow and the extra
 -- button confuses cashiers; disabling it here hides it from the modal.
 ALTER TABLE public.receipt_configs
@@ -39,7 +39,7 @@ BEGIN
     RAISE EXCEPTION 'Only the business owner or a shop manager can configure receipts';
   END IF;
 
-  -- Shop managers may only ever touch their own branch's row — including
+  -- Shop managers may only ever touch their own branch's row, including
   -- rejecting an attempt to set the tenant-wide default (p_branch_id NULL),
   -- which is not "their branch" and must stay Vendor-only. A shop manager
   -- with no assigned branch (misconfigured account) can't touch this at all.

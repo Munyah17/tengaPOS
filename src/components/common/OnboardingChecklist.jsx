@@ -4,7 +4,7 @@ import { CheckCircle, Circle, X, Rocket } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/authStore'
 
-// A lightweight "getting started" checklist for brand-new businesses —
+// A lightweight "getting started" checklist for brand-new businesses -
 // helps familiarise the vendor with inventory, a first sale, payments (API
 // keys), and the optional ZIMRA fiscalisation add-on. Steps are verified
 // against real data, not just checked off by hand.

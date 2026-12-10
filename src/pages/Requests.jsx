@@ -1,5 +1,5 @@
 /**
- * Vendor Requests — every approval waiting on the business owner, in one
+ * Vendor Requests, every approval waiting on the business owner, in one
  * place: receipt-config changes from shop managers, void/return requests
  * and validations, and Paynow payments needing manual review. Previously
  * these were scattered (or invisible) across Settings, Transactions, and
@@ -37,7 +37,7 @@ const CONFIG_FIELD_LABEL = {
   printer_connection: 'Printer Connection', show_pos_print: 'POS Printer Button',
 }
 
-// Only the fields that actually changed, old → new — so the Vendor can see
+// Only the fields that actually changed, old → new, so the Vendor can see
 // what's different at a glance instead of a full dump of every field.
 function diffValues(oldValues, newValues) {
   const keys = [...new Set([...Object.keys(oldValues || {}), ...Object.keys(newValues || {})])]

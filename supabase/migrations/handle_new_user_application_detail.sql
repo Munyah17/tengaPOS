@@ -1,7 +1,7 @@
 -- Extends the signup trigger to capture the full application detail Super
 -- Admin needs to review a pending tenant (industry, location, planned
 -- branches, team size, plan preference, work address/contact, special
--- requirements) — previously only business name/type/phone were captured.
+-- requirements), previously only business name/type/phone were captured.
 CREATE OR REPLACE FUNCTION public.handle_new_user()
  RETURNS trigger
  LANGUAGE plpgsql

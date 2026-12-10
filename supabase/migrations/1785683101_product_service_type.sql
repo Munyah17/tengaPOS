@@ -2,7 +2,7 @@
 -- catalogued as regular products, meaning they carry a stock_qty like any
 -- physical item. Since a service never restocks, stock_qty inevitably hits
 -- zero and process_checkout's stock check (correctly, for physical goods)
--- then blocks every future sale of it with "Insufficient stock" — even
+-- then blocks every future sale of it with "Insufficient stock", even
 -- though a service has no stock concept to run out of.
 ALTER TABLE public.products ADD COLUMN IF NOT EXISTS is_service BOOLEAN NOT NULL DEFAULT false;
 
@@ -40,7 +40,7 @@ BEGIN
     item_qty := (v_item->>'qty')::NUMERIC;
     IF item_pid IS NOT NULL THEN
       SELECT is_service INTO item_is_service FROM public.products WHERE id = item_pid AND tenant_id = p_tenant_id;
-      -- A service has no stock to run out of — skip the reservation
+      -- A service has no stock to run out of, skip the reservation
       -- entirely instead of decrementing (and eventually blocking on) a
       -- quantity concept that doesn't apply to it.
       IF NOT COALESCE(item_is_service, false) THEN

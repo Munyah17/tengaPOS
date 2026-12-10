@@ -58,7 +58,7 @@ serve(async (req) => {
     const active = tenant?.features?.whatsapp_receipts === true
       && (!tenant?.whatsapp_receipts_expires_at || new Date(tenant.whatsapp_receipts_expires_at) > new Date())
     if (!active) {
-      return json({ error: 'WhatsApp Receipts isn\'t active for this business — subscribe in Settings to turn it on.' }, 403)
+      return json({ error: 'WhatsApp Receipts isn\'t active for this business, subscribe in Settings to turn it on.' }, 403)
     }
 
     const accessToken = Deno.env.get('WHATSAPP_ACCESS_TOKEN')

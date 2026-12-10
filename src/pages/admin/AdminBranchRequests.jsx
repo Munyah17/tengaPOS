@@ -39,7 +39,7 @@ export default function AdminBranchRequests() {
     setWorking(true)
     try {
       if (approve) {
-        // SECURITY DEFINER function — creates the branch for setup
+        // SECURITY DEFINER function, creates the branch for setup
         // requests, extends + reactivates for renewals.
         const { error } = await supabase.rpc('approve_branch_request', { p_request_id: req.id })
         if (error) throw error

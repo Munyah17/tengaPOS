@@ -54,7 +54,7 @@ export function fdmsHeaders(cfg: { device_model_name?: string | null; device_mod
  * Fetch against FDMS, attaching the issued device certificate as an mTLS
  * client cert when available. Deno.createHttpClient supports certChain /
  * privateKey on runtimes that allow it; where it doesn't (or when no cert
- * is stored yet) we fall back to a plain fetch — the test gateway does
+ * is stored yet) we fall back to a plain fetch, the test gateway does
  * not enforce client certs, production does.
  */
 export async function fdmsFetch(
@@ -70,7 +70,7 @@ export async function fdmsFetch(
       })
       return await fetch(url, { ...init, client })
     } catch {
-      // Runtime doesn't support client certs — fall through to plain fetch.
+      // Runtime doesn't support client certs, fall through to plain fetch.
     }
   }
   return fetch(url, init)
@@ -78,8 +78,8 @@ export async function fdmsFetch(
 
 /**
  * FDMS failures come back as ASP.NET ProblemDetails:
- *   { title, status, detail, errorCode }        — business errors (e.g. DEV01)
- *   { title, status, errors: { field: [msg] } } — validation errors
+ *   { title, status, detail, errorCode }       , business errors (e.g. DEV01)
+ *   { title, status, errors: { field: [msg] } }, validation errors
  * Extract the readable part so callers/users don't see a raw JSON blob.
  */
 export async function fdmsErrorMessage(res: Response): Promise<string> {
@@ -100,7 +100,7 @@ export async function fdmsErrorMessage(res: Response): Promise<string> {
       return `ZIMRA returned ${res.status}${code}: ${fields}`
     }
     if (pd.title) return `ZIMRA returned ${res.status}${code}: ${pd.title}`
-  } catch { /* non-JSON body — fall through */ }
+  } catch { /* non-JSON body, fall through */ }
   return `ZIMRA returned ${res.status}: ${text.slice(0, 300)}`
 }
 
@@ -190,7 +190,7 @@ export async function generateDeviceCsr(
     tlv(0x02, [0x00]),        // version INTEGER 0
     subject,
     spki,                     // already DER SEQUENCE
-    tlv(0xa0, new Uint8Array(0)), // [0] attributes — empty
+    tlv(0xa0, new Uint8Array(0)), // [0] attributes, empty
   )
 
   const signature = new Uint8Array(
@@ -214,7 +214,7 @@ export async function generateDeviceCsr(
 /** Integer cents, with an epsilon to avoid float drift (12.34 → 1234). */
 const toCents = (v: number) => Math.round(v * 100 + (v >= 0 ? 1e-9 : -1e-9) * 100)
 
-/** Order two short ASCII strings by code point — unlike localeCompare this
+/** Order two short ASCII strings by code point, unlike localeCompare this
  *  cannot depend on the runtime's locale. Missing value sorts first. */
 function compareCodePoints(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0
@@ -277,7 +277,7 @@ function countersToString(counters: FdmsCounter[]): string {
 }
 
 /**
- * Spec 13.2.1 — canonical string for the receipt device signature:
+ * Spec 13.2.1, canonical string for the receipt device signature:
  * deviceID|type|currency|globalNo|date|totalCents|taxLines|prevHash,
  * concatenated with NO separators; taxes sorted by taxID then taxCode.
  */
@@ -317,7 +317,7 @@ export function buildReceiptSignatureData(parts: {
 }
 
 /**
- * Spec 13.3.1 — canonical string for the fiscal day device signature:
+ * Spec 13.3.1, canonical string for the fiscal day device signature:
  * deviceID + fiscalDayNo + fiscalDayDate(YYYY-MM-DD) + counter lines.
  */
 export function buildFiscalDaySignatureData(parts: {

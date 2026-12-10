@@ -22,7 +22,7 @@ export default function FinancialReports() {
 
   const range = useMemo(() => getPresetRange(preset), [preset])
 
-  // Period-scoped figures — refetched whenever the date range changes, with
+  // Period-scoped figures, refetched whenever the date range changes, with
   // the range pushed into the query itself (not fetched-then-filtered), so
   // this stays cheap regardless of how much history a tenant has.
   useEffect(() => {
@@ -39,7 +39,7 @@ export default function FinancialReports() {
     }).catch((err) => toast.error(err.message || 'Failed to load report')).finally(() => setLoadingPeriod(false))
   }, [tenant?.id, range])
 
-  // Point-in-time balances — cash position, debtors, creditors are running
+  // Point-in-time balances, cash position, debtors, creditors are running
   // totals as of now, not scoped to the selected period, so they only need
   // to reload on tenant change. Totals computed with one aggregate fetch
   // per source instead of one request per invoice/bill (see

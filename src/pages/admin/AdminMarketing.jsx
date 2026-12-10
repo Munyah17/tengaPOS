@@ -24,7 +24,7 @@ const exportColumns = [
 ]
 
 // Every client submits their contact details at signup, knowingly and with
-// intent to be reachable for support/callbacks — this is that contact list,
+// intent to be reachable for support/callbacks, this is that contact list,
 // restricted to Admin/Super Admin (never exposed to tenant-side accounts).
 export default function AdminMarketing() {
   const [rows, setRows] = useState([])

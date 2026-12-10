@@ -1,12 +1,12 @@
 /**
- * Fiscal store — RUNTIME state only (day status, counters, last hash).
+ * Fiscal store, RUNTIME state only (day status, counters, last hash).
  * Credentials (device_id, TIN, etc.) live in `tenant_fiscal_configs` in Supabase.
  * This store is NOT persisted so it always re-fetches from DB on page load.
  */
 import { create } from 'zustand'
 
 export const useFiscalStore = create((set) => ({
-  // Credentials — populated by loadFromDB()
+  // Credentials, populated by loadFromDB()
   deviceID:             '',
   activationKey:        '',
   deviceSerialNo:       '',

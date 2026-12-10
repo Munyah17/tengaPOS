@@ -1,4 +1,4 @@
--- Real, persisted receipt branding/config — replaces the old "Store
+-- Real, persisted receipt branding/config, replaces the old "Store
 -- Details" Settings tab, which was never wired to anything (hardcoded
 -- defaultValue inputs with no save handler), so receipts always fell back
 -- to demo placeholders no matter what a vendor typed in.
@@ -7,7 +7,7 @@
 -- default; a non-null row overrides it for that specific branch. Vendors
 -- can edit both freely. Shop managers can only create/edit their own
 -- branch's override, and it stays inactive (pending_approval = true) until
--- a Vendor approves it — receipts keep using the last-approved version
+-- a Vendor approves it, receipts keep using the last-approved version
 -- (or the tenant default) in the meantime.
 CREATE TABLE IF NOT EXISTS public.receipt_configs (
   id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -51,7 +51,7 @@ CREATE POLICY "vendor_write_receipt_configs"
   WITH CHECK (tenant_id = public.get_user_tenant_id() AND public.get_user_role() = 'vendor');
 
 -- Shop managers may only touch their own branch's row, and only via the
--- RPCs below (which force pending_approval = true) — no direct table
+-- RPCs below (which force pending_approval = true), no direct table
 -- writes, so they can't self-approve or edit another branch.
 DROP POLICY IF EXISTS "shop_manager_no_direct_write" ON public.receipt_configs;
 
@@ -83,7 +83,7 @@ BEGIN
     RAISE EXCEPTION 'Only the business owner or a shop manager can configure receipts';
   END IF;
 
-  -- Shop managers may only ever touch their own branch's row — including
+  -- Shop managers may only ever touch their own branch's row, including
   -- rejecting an attempt to set the tenant-wide default (p_branch_id NULL),
   -- which is not "their branch" and must stay Vendor-only. A shop manager
   -- with no assigned branch (misconfigured account) can't touch this at all.

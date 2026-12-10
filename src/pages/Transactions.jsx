@@ -136,7 +136,7 @@ const exportColumns = [
   { header: 'Branch', key: 'branch' },
 ]
 
-// User-selectable ordering — each key pulls the value a row sorts on, and
+// User-selectable ordering, each key pulls the value a row sorts on, and
 // the direction toggle flips it. Date stays the default (newest first).
 const TX_SORTS = {
   date:     { label: 'Date',      get: (t) => new Date(t.date).getTime() },

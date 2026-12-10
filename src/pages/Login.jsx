@@ -46,7 +46,7 @@ export default function Login() {
     setLoading(true)
     try {
       const userType = await signIn(email, password, isUsernameMode ? usernameEmail : undefined)
-      // This page signs in client businesses only — platform staff have
+      // This page signs in client businesses only, platform staff have
       // their own portals and are dropped straight back out here.
       if (userType === 'app_owner') {
         await clearAuth()

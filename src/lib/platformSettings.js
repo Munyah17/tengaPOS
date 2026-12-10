@@ -1,6 +1,6 @@
 // Platform-wide settings stored in the platform_settings table.
 // Prices and the site banner are edited by the Super Admin and read
-// everywhere else — change once, applies to the whole system.
+// everywhere else, change once, applies to the whole system.
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 

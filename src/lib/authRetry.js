@@ -8,7 +8,7 @@
 // until something forces a refresh. This detects that error class so
 // callers can refresh once and retry instead of treating it as a generic
 // failure (or, worse, a "connection issue" to be queued and retried
-// forever with the same stale token — see src/lib/offlineSync.js).
+// forever with the same stale token, see src/lib/offlineSync.js).
 export function isStaleJwtError(msg) {
   return typeof msg === 'string' &&
     /invalid jwt|unrecognized jwt kid|token is unverifiable|jwsinvalidsignature|jwserror|invalid signature|pgrst301|not authorized for this tenant/i.test(msg)
@@ -23,7 +23,7 @@ export async function refreshSessionOnce(supabase) {
 // server, or never got a response) from a real server-side error (bad input,
 // auth/authorization failure, business-rule rejection). This matters because
 // callers like POS checkout use it to decide whether to queue the sale for
-// offline sync — every other kind of error should surface to the user
+// offline sync, every other kind of error should surface to the user
 // immediately instead of being silently queued and retried forever with the
 // same bad request (see the "operating offline by default" bug: any server
 // error, e.g. a stale session past its one JWT-refresh retry, was being
@@ -31,7 +31,7 @@ export async function refreshSessionOnce(supabase) {
 export function isNetworkError(err) {
   if (!err) return false
   // A Postgres/PostgREST error always carries a `code` (SQLSTATE or PGRST*)
-  // — the request reached the server and was rejected/failed there, which is
+  //, the request reached the server and was rejected/failed there, which is
   // never a connectivity problem, whatever the message says.
   if (err.code) return false
   const msg = String(err.message || '')

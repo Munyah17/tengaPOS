@@ -1,5 +1,5 @@
 -- VAT becomes a platform-gated request, same shape as Fiscalisation but
--- free (no pricing/payment — it's a tax/compliance status, not a paid
+-- free (no pricing/payment, it's a tax/compliance status, not a paid
 -- add-on): Vendor requests, Super Admin/Admin approves or rejects with one
 -- click, tenants.features.vat marks it unlocked. Once unlocked, the Vendor
 -- can freely toggle vat_enabled on/off day-to-day (same pattern as

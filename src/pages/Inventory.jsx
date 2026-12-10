@@ -107,7 +107,7 @@ export default function Inventory() {
   }
   useEffect(loadTransfers, [tenant?.id])
 
-  // Branches this user belongs to (home + grants) — decides who can sign
+  // Branches this user belongs to (home + grants), decides who can sign
   // for receipt at the destination. Vendor/managers bypass this check.
   useEffect(() => {
     if (!tenant?.id || !user?.id || role === 'vendor') return
@@ -159,7 +159,7 @@ export default function Inventory() {
   }
 
   const queryClient = useQueryClient()
-  // Same cache key as POS's product query — editing a product here makes
+  // Same cache key as POS's product query, editing a product here makes
   // POS see the change immediately too, without either page re-fetching
   // from scratch just because the other one changed something.
   const productsQuery = useQuery({
@@ -168,7 +168,7 @@ export default function Inventory() {
       try {
         return await fetchProducts(tenant.id)
       } catch {
-        // Same offline-cache fallback POS already uses — AppLayout keeps this
+        // Same offline-cache fallback POS already uses, AppLayout keeps this
         // cache warm in the background, so it's rarely more than a minute stale.
         const cached = await getOfflineProducts(tenant.id)
         if (cached.length > 0) {
@@ -197,7 +197,7 @@ export default function Inventory() {
     if (!qty || qty <= 0) { toast.error('Enter a quantity greater than zero'); return }
     setTransferring(true)
     try {
-      // Requests only — nothing moves until a manager dispatches it and the
+      // Requests only, nothing moves until a manager dispatches it and the
       // destination signs for it (see the sign-off modal below).
       await requestStockTransfer(tenant.id, transferForm.productId, transferForm.toBranchId, qty, transferForm.note.trim() || null)
       toast.success('Transfer requested, awaiting authorization')
@@ -370,7 +370,7 @@ export default function Inventory() {
   }
 
   const openAdd = () => {
-    // Non-vendor staff default to their own branch — matches "1 branch
+    // Non-vendor staff default to their own branch, matches "1 branch
     // unless manually assigned"; vendors default to unassigned (all branches).
     const defaultBranchIds = branch?.id ? [branch.id] : []
     setForm({ ...BLANK, branchIds: defaultBranchIds })
@@ -480,7 +480,7 @@ export default function Inventory() {
     const offline = !navigator.onLine
     try {
       let imageUrl = form.imageUrl
-      // Can't upload to Storage without a connection — keep whatever image
+      // Can't upload to Storage without a connection, keep whatever image
       // URL already exists (edits) or go blank for now (new products); the
       // tenant can attach the photo once they're reconnected.
       if (imageFile && !offline) {
@@ -505,7 +505,7 @@ export default function Inventory() {
 
       if (offline) {
         // Offline: queue the write and patch the cache optimistically so the
-        // product shows up right away — same treatment as offline POS sales.
+        // product shows up right away, same treatment as offline POS sales.
         await queueOfflineInventoryWrite(editTarget ? 'update' : 'insert', tenant.id, payload, editTarget?.id)
         if (editTarget) {
           // stock is never part of an edit anymore (the field is disabled
@@ -536,7 +536,7 @@ export default function Inventory() {
           toast.success('Product added')
         }
       } catch {
-        // Network/server error mid-save — queue it rather than lose the edit
+        // Network/server error mid-save, queue it rather than lose the edit
         await queueOfflineInventoryWrite(editTarget ? 'update' : 'insert', tenant.id, payload, editTarget?.id)
         toast('Connection issue, product saved, will sync automatically', { icon: '📴' })
         setShowAdd(false)
@@ -603,7 +603,7 @@ export default function Inventory() {
           // Same default as the single-product form: non-vendor staff import
           // into their own branch; vendors leave it unassigned (shared).
           branchId: role === 'vendor' ? null : (branch?.id || null),
-          // Bulk-imported rows are assumed to have no photo yet — flagged for follow-up
+          // Bulk-imported rows are assumed to have no photo yet, flagged for follow-up
           imageUnavailable: true,
         }
       })

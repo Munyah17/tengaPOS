@@ -3,7 +3,7 @@
 -- Fixes two production bugs:
 --  1. UNIQUE (tenant_id, branch_id) treats NULL branch_ids as distinct, so
 --     every vendor save of the tenant-wide default INSERTed a NEW row (the
---     ON CONFLICT never fired) — the official tenant had 4 duplicate rows,
+--     ON CONFLICT never fired), the official tenant had 4 duplicate rows,
 --     and fetchEffectiveReceiptConfig picked one arbitrarily, which is why
 --     receipt branding appeared to randomly revert.
 --  2. A shop manager's edit overwrote the branch's APPROVED row and flagged
@@ -11,7 +11,7 @@
 --     until the vendor approved. Now the submission lives in its own
 --     pending row and the last-approved config keeps printing meanwhile.
 --
--- New shape: up to TWO rows per (tenant, branch) scope — one approved
+-- New shape: up to TWO rows per (tenant, branch) scope, one approved
 -- (pending_approval = false, the one receipts use) and one pending draft
 -- (pending_approval = true, awaiting vendor action). Approving merges the
 -- draft into the approved row and deletes the draft.

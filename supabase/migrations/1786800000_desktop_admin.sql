@@ -1,5 +1,5 @@
 -- ============================================================
--- DESKTOP APP MANAGEMENT — Super Admin fleet + security layer
+-- DESKTOP APP MANAGEMENT, Super Admin fleet + security layer
 -- Run this ONCE in Supabase Dashboard > SQL Editor.
 -- Idempotent: safe to re-run. Requires 1786700000_desktop_licensing.
 --
@@ -35,7 +35,7 @@ ALTER TABLE public.desktop_checkins
 
 -- ─── 2. Security event log ────────────────────────────────────
 -- Every suspicious touchpoint writes here; device.flags gets the
--- summary. Auto-revocation is OFF by design (false-positive risk) —
+-- summary. Auto-revocation is OFF by design (false-positive risk) -
 -- events queue devices for human review.
 
 CREATE TABLE IF NOT EXISTS public.desktop_license_events (
@@ -94,7 +94,7 @@ CREATE TABLE IF NOT EXISTS public.desktop_infringement_cases (
                       CHECK (source IN ('server_detected', 'manual')),
   status            TEXT NOT NULL DEFAULT 'detected'
                       CHECK (status IN ('detected', 'notice_sent', 'settled', 'escalated', 'closed')),
-  -- Subject — whatever we could tie the crack to
+  -- Subject, whatever we could tie the crack to
   device_id         UUID REFERENCES public.desktop_devices(id) ON DELETE SET NULL,
   tenant_id         UUID REFERENCES public.tenants(id) ON DELETE SET NULL,
   ip                TEXT,
@@ -127,7 +127,7 @@ CREATE POLICY "super_admin_manage_infringements"
 
 -- ─── 5. Usage reports (License Manager queue, contract §2.3b/§5b) ───
 -- Append-only telemetry flushed from each device's local report queue.
--- report_id is the dedupe key — a retried flush re-submits unacked IDs.
+-- report_id is the dedupe key, a retried flush re-submits unacked IDs.
 
 CREATE TABLE IF NOT EXISTS public.desktop_usage_reports (
   report_id   UUID PRIMARY KEY,                     -- client-generated, dedupe key
@@ -135,7 +135,7 @@ CREATE TABLE IF NOT EXISTS public.desktop_usage_reports (
   tenant_id   UUID REFERENCES public.tenants(id) ON DELETE SET NULL,
   kind        TEXT NOT NULL CHECK (kind IN ('sale', 'inventory', 'session', 'error', 'lease_check')),
   occurred_at TIMESTAMPTZ NOT NULL,                 -- when the event happened on the device
-  data        JSONB NOT NULL DEFAULT '{}',          -- aggregates only — no credentials/line items
+  data        JSONB NOT NULL DEFAULT '{}',          -- aggregates only, no credentials/line items
   received_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   ip          TEXT
 );
@@ -193,7 +193,7 @@ CREATE POLICY "super_admin_manage_purchases"
   WITH CHECK (public.is_super_admin());
 
 -- When a Paynow payment_session linked to a desktop purchase (purchase
--- .payment_ref = session.reference) settles paid, flip the purchase too —
+-- .payment_ref = session.reference) settles paid, flip the purchase too -
 -- covers the Paynow callback, poll-status endpoint AND manual approval
 -- (db.js approvePaymentSession) in a single hook.
 CREATE OR REPLACE FUNCTION public.settle_desktop_purchase()

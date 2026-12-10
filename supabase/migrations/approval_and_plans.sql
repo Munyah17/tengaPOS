@@ -84,7 +84,7 @@ BEGIN
   INSERT INTO public.admin_notifications (type, title, body, tenant_id)
   SELECT
     'renewal_due',
-    'Renewal due next month — ' || t.name,
+    'Renewal due next month, ' || t.name,
     '"' || t.name || '" (Combo 6-month) renews on ' ||
       to_char(t.next_renewal_date, 'DD Mon YYYY') ||
       '. Follow up to confirm renewal or upgrade.',
@@ -106,7 +106,7 @@ BEGIN
   INSERT INTO public.admin_notifications (type, title, body, tenant_id)
   SELECT
     'payment_due',
-    'Monthly payment due — ' || t.name,
+    'Monthly payment due, ' || t.name,
     '"' || t.name || '" (BYOD Monthly) payment is due on ' ||
       to_char(t.next_renewal_date, 'DD Mon YYYY') || '.',
     t.id

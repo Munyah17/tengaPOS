@@ -1,4 +1,4 @@
-// Hardware Mode only — items commonly sold by weight/length/volume rather
+// Hardware Mode only, items commonly sold by weight/length/volume rather
 // than whole units. "each" is the default everywhere else and stays
 // invisible/unused for tenants who never touch it (Inventory.jsx only
 // shows the picker when posMode === 'hardware').
@@ -16,7 +16,7 @@ export const UNITS = [
   { key: 'ton', label: 'Ton' },
 ]
 
-// Units where a fractional quantity makes sense (2.5kg, 3.75m) — POS's
+// Units where a fractional quantity makes sense (2.5kg, 3.75m), POS's
 // quantity stepper switches from integer +/-1 to decimal entry for these.
 export const FRACTIONAL_UNITS = ['kg', 'g', 'm', 'cm', 'l', 'ml']
 

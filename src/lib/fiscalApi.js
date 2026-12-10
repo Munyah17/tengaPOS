@@ -2,7 +2,7 @@
  * ZIMRA Fiscal Device Management System (FDMS) API service layer.
  *
  * Architecture: All ZIMRA API calls go through Supabase Edge Functions.
- * The device certificate (mTLS) is stored server-side only — never exposed to the browser.
+ * The device certificate (mTLS) is stored server-side only, never exposed to the browser.
  * Each call passes tenant_id so the edge function loads the right vendor credentials from DB.
  * Edge Function URL pattern: /functions/v1/zimra-{action}
  */
@@ -12,7 +12,7 @@ import { supabase } from '@/lib/supabase'
 async function callEdgeFunction(name, body) {
   const { data, error } = await supabase.functions.invoke(name, { body })
   if (error) {
-    // Non-2xx: the function's JSON error body lives on error.context —
+    // Non-2xx: the function's JSON error body lives on error.context -
     // surface it so ZIMRA/validation errors reach the user instead of
     // the generic "Edge Function returned a non-2xx status code".
     let msg = error.message

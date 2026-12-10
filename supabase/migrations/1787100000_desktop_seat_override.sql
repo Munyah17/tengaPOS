@@ -1,6 +1,6 @@
 -- Super-admin seat override for desktop terminal licenses.
 -- NULL = computed entitlement (plan seats + paid once-off purchases).
--- An integer REPLACES the computed cap — lets Super Admin grant a custom
+-- An integer REPLACES the computed cap, lets Super Admin grant a custom
 -- number of devices to a license (e.g. a supermarket with many tills)
 -- without the tenant needing a matching plan or purchase count.
 alter table public.tenants

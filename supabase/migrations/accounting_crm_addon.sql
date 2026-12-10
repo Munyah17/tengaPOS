@@ -1,4 +1,4 @@
--- "Accounting & CRM" paid add-on ($5/month flat) — houses HR & Payroll and
+-- "Accounting & CRM" paid add-on ($5/month flat), houses HR & Payroll and
 -- Invoicing under one bundle instead of HR & Payroll's earlier standalone
 -- per-person pricing. Same request -> pay online (auto-activate) or pay
 -- cash (Super Admin approves) flow as Fiscalisation/AI Insights.

@@ -1,10 +1,10 @@
-// tengaPOS Public API — authenticates developer/integration keys issued by
+// tengaPOS Public API, authenticates developer/integration keys issued by
 // the Super Admin and serves tenant-scoped REST resources under /v1/*.
 //
 // Auth:  Authorization: Bearer <key>   (or X-API-Key: <key>)
-//        publishable keys (tpos_pk_...) — client-safe, read-only catalogue
+//        publishable keys (tpos_pk_...), client-safe, read-only catalogue
 //        endpoints only (account, branches, categories, products, stock).
-//        integration keys (tpos_sk_...) — server-side secret; access is
+//        integration keys (tpos_sk_...), server-side secret; access is
 //        limited to the scopes granted at issuance.
 //
 // Keys are stored only as SHA-256 hashes in public.api_keys; we hash the
@@ -22,7 +22,7 @@ const CORS = {
 }
 
 // Scopes a publishable key may ever exercise, regardless of what was
-// granted at issuance — catalogue-style public reads only.
+// granted at issuance, catalogue-style public reads only.
 const PUBLISHABLE_SCOPES = new Set([
   'account:read', 'branches:read', 'categories:read', 'products:read', 'stock:read',
 ])

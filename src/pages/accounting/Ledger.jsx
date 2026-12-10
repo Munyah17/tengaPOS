@@ -18,7 +18,7 @@ export default function Ledger() {
   const range = useMemo(() => getPresetRange(preset), [preset])
 
   // Range is pushed into every query instead of fetched-then-filtered, so
-  // this stays cheap regardless of how much history a tenant has — a
+  // this stays cheap regardless of how much history a tenant has, a
   // "This Year" selection queries a year of rows, not the entire lifetime.
   useEffect(() => {
     if (!tenant?.id) return

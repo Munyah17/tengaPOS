@@ -1,7 +1,7 @@
 -- Storage write policy for the private desktop-releases bucket.
 -- The bucket itself is created/configured manually (private, no public
 -- access). Without these policies the Super Admin "Publish Release" upload
--- fails RLS — reads stay blocked (downloads stream via the edge function).
+-- fails RLS, reads stay blocked (downloads stream via the edge function).
 -- upsert:true in uploadInstaller() needs both INSERT and UPDATE rights.
 
 DROP POLICY IF EXISTS "super_admin_insert_desktop_releases" ON storage.objects;

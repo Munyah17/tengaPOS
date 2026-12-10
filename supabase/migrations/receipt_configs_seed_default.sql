@@ -92,7 +92,7 @@ BEGIN
   END IF;
 
   -- Seed the tenant-wide default so it's never left blank once a vendor has
-  -- configured *something* — only for the vendor's own approved saves
+  -- configured *something*, only for the vendor's own approved saves
   -- (shop-manager drafts shouldn't overwrite/create the tenant default).
   IF is_vendor AND p_branch_id IS NOT NULL THEN
     SELECT EXISTS (

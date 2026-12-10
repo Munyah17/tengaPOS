@@ -1,7 +1,7 @@
 -- Void Transaction workflow: any staff member can request a void (sale
 -- completed but the customer refused/failed to pay/etc.), Shop Manager or
 -- Supervisor can approve it (on-the-ground support), but only the Vendor
--- can give final validation — which is the point stock actually gets
+-- can give final validation, which is the point stock actually gets
 -- restored and the sale is marked voided. Nothing reverses until validated.
 
 CREATE TABLE IF NOT EXISTS public.voids (
@@ -95,7 +95,7 @@ BEGIN
 END;
 $$;
 
--- ─── validate_void: Vendor only — this is the step that actually reverses
+-- ─── validate_void: Vendor only, this is the step that actually reverses
 --     the sale (restores stock, marks the order voided) ──────────────────
 CREATE OR REPLACE FUNCTION public.validate_void(p_void_id UUID)
 RETURNS void

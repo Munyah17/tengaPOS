@@ -45,7 +45,7 @@ function OrderTile({ order, now }) {
 
 export default function Dining() {
   // This is a public route (no /:tenantId in the path) meant for a
-  // second-screen display device — it relies on the persisted auth state
+  // second-screen display device, it relies on the persisted auth state
   // from a prior login on this same browser, same as Kitchen/Orders.
   // Previously it read from a Zustand store nothing ever populated for
   // real tenants, so it never showed anything beyond dev-time seed data.
@@ -102,7 +102,7 @@ export default function Dining() {
     status: o.status,
     type: o.type,
     startedAt: new Date(o.created_at).getTime(),
-    // No dedicated ready_at column — updated_at is a reasonable proxy since
+    // No dedicated ready_at column, updated_at is a reasonable proxy since
     // the last write to a 'ready' order is normally the transition to it.
     readyAt: o.status === 'ready' ? new Date(o.updated_at).getTime() : null,
   }))

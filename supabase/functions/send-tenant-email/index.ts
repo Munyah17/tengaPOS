@@ -1,12 +1,12 @@
 // Sends tenant-facing transactional emails (application approved/rejected/
 // stalled, suspended/reinstated, and a daily digest of config changes still
-// awaiting the Vendor's approval) via SMTP — the mailbox credentials the
+// awaiting the Vendor's approval) via SMTP, the mailbox credentials the
 // business owner already has, not a new third-party service.
 //
 // Two call shapes:
-//   { tenant_id, template, extra? }  — one tenant, called right after a
+//   { tenant_id, template, extra? } , one tenant, called right after a
 //                                      Super Admin decision or Vendor action
-//   { mode: 'daily_digest' }         — every tenant with something pending,
+//   { mode: 'daily_digest' }        , every tenant with something pending,
 //                                      called once daily by pg_cron
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
@@ -27,15 +27,15 @@ const CONFIG_AREA_LABEL: Record<string, string> = { general: 'General Settings',
 function template(name: string, tenantName: string, extra: Record<string, unknown> = {}) {
   const templates: Record<string, { subject: string; body: string }> = {
     approved: {
-      subject: `${tenantName} is approved — welcome to tengaPOS`,
-      body: `Good news — your business, ${tenantName}, has been approved and is now active on tengaPOS. You can sign in and start trading right away.`,
+      subject: `${tenantName} is approved, welcome to tengaPOS`,
+      body: `Good news, your business, ${tenantName}, has been approved and is now active on tengaPOS. You can sign in and start trading right away.`,
     },
     rejected: {
       subject: `Update on your tengaPOS application`,
       body: `Your application for ${tenantName} wasn't approved.${extra.reason ? `\n\nReason: ${extra.reason}` : ''}\n\nIf you have questions, reply to this email or reach us on WhatsApp.`,
     },
     stalled: {
-      subject: `A little more information needed — ${tenantName}`,
+      subject: `A little more information needed ${tenantName}`,
       body: `We need a bit more information before we can approve ${tenantName}.${extra.reason ? `\n\n${extra.reason}` : ''}\n\nReply to this email or reach us on WhatsApp and we'll pick it back up.`,
     },
     suspended: {
@@ -44,14 +44,14 @@ function template(name: string, tenantName: string, extra: Record<string, unknow
     },
     reinstated: {
       subject: `${tenantName} access restored`,
-      body: `Your tengaPOS account for ${tenantName} is active again — you can sign in as usual.`,
+      body: `Your tengaPOS account for ${tenantName} is active again, you can sign in as usual.`,
     },
     pending_change_reminder: {
-      subject: `Action needed: ${extra.count} change${extra.count === 1 ? '' : 's'} awaiting your approval — ${tenantName}`,
+      subject: `Action needed: ${extra.count} change${extra.count === 1 ? '' : 's'} awaiting your approval ${tenantName}`,
       body: `${extra.count} change${extra.count === 1 ? '' : 's'} made by your team ${extra.count === 1 ? 'is' : 'are'} still awaiting your approval on tengaPOS, and will automatically revert if not approved in time:\n\n${extra.lines}\n\nSign in to Settings > Requests to review.`,
     },
     credentials_reset: {
-      subject: `Your tengaPOS password was reset — ${tenantName}`,
+      subject: `Your tengaPOS password was reset ${tenantName}`,
       body: `Your tengaPOS sign-in for ${tenantName} was reset by our support team.\n\nEmail: ${extra.email}\nTemporary password: ${extra.password}\n\nPlease sign in and change this password as soon as you can. If you didn't expect this, contact us right away.`,
     },
     new_signup: {
@@ -60,26 +60,26 @@ function template(name: string, tenantName: string, extra: Record<string, unknow
     },
     new_signup_admin: {
       subject: `New signup: ${tenantName}`,
-      body: `${tenantName} just signed up for tengaPOS.\n\nOwner: ${extra.ownerName || '—'}\nEmail: ${extra.ownerEmail || '—'}\nPhone: ${extra.ownerPhone || '—'}\n\nReview it in the Super Admin portal.`,
+      body: `${tenantName} just signed up for tengaPOS.\n\nOwner: ${extra.ownerName || '-'}\nEmail: ${extra.ownerEmail || '-'}\nPhone: ${extra.ownerPhone || '-'}\n\nReview it in the Super Admin portal.`,
     },
     trial_expired: {
-      subject: `Your tengaPOS free trial has ended — ${tenantName}`,
-      body: `Your 7-day free trial for ${tenantName} has ended and access has been paused. Pick a plan any time to pick up right where you left off — sign in to see your options.`,
+      subject: `Your tengaPOS free trial has ended ${tenantName}`,
+      body: `Your 7-day free trial for ${tenantName} has ended and access has been paused. Pick a plan any time to pick up right where you left off, sign in to see your options.`,
     },
     trial_expired_admin: {
       subject: `Trial expired: ${tenantName}`,
-      body: `${tenantName}'s 7-day free trial just ended with no plan selected, and their account has been suspended.\n\nOwner: ${extra.ownerName || '—'}\nEmail: ${extra.ownerEmail || '—'}\nPhone: ${extra.ownerPhone || '—'}\n\nFollow up if you want to try converting them.`,
+      body: `${tenantName}'s 7-day free trial just ended with no plan selected, and their account has been suspended.\n\nOwner: ${extra.ownerName || '-'}\nEmail: ${extra.ownerEmail || '-'}\nPhone: ${extra.ownerPhone || '-'}\n\nFollow up if you want to try converting them.`,
     },
     // Daily reminder sequence, days 1-2 -- see notify_trial_reminders().
     trial_reminder: {
-      subject: `Reminder: your tengaPOS trial has ended — ${tenantName}`,
+      subject: `Reminder: your tengaPOS trial has ended ${tenantName}`,
       body: `Your 7-day free trial for ${tenantName} ended and access is paused. Your data is safe and waiting for you -- pick a plan any time to pick up right where you left off. Sign in to see your options.`,
     },
     // Days 3-5 -- same reminder, now with the automatic discount.
     // trial_discount_expires_at is what actually gates the price at
     // checkout; this copy just tells them it's there, no code needed.
     trial_reminder_discount: {
-      subject: `10% off to come back — ${tenantName}'s trial has ended`,
+      subject: `10% off to come back ${tenantName}'s trial has ended`,
       body: `Your 7-day free trial for ${tenantName} ended and access is paused. Your data is safe and waiting for you.\n\nAs a thank you for trying tengaPOS, we've applied a 10% discount to your account automatically -- no code needed, it's already applied when you sign in and choose a plan. This offer won't stay up forever, so it's worth doing sooner rather than later.\n\n(Day ${extra.day} of this reminder.)`,
     },
     // Staff-facing nudge from notify_medication_refills() -- goes to the
@@ -87,40 +87,40 @@ function template(name: string, tenantName: string, extra: Record<string, unknow
     // The patient themselves gets a separate WhatsApp send (see
     // send-whatsapp-notification), not this email.
     medication_refill_reminder: {
-      subject: `Refill due: ${extra.customer_name} — ${tenantName}`,
+      subject: `Refill due: ${extra.customer_name} ${tenantName}`,
       body: `${extra.customer_name} is due for a refill of ${extra.product_name}, based on their last dispense and the reminder schedule set for them. Consider reaching out, or check Prescriptions for details.`,
     },
     // ── Admin alerts (ops mailbox) ──────────────────────────────
     new_request_admin: {
-      subject: `Approval needed: ${extra.what || 'Add-on request'} — ${tenantName}`,
-      body: `${tenantName} submitted a request that needs manual approval.\n\nRequest: ${extra.what || '—'}\nAmount: $${extra.amount || '—'}\nMethod: ${extra.method || '—'}\n\nOwner: ${extra.ownerName || '—'} · ${extra.ownerEmail || '—'} · ${extra.ownerPhone || '—'}\n\nApprove it in the admin portal (Requests section).`,
+      subject: `Approval needed: ${extra.what || 'Add-on request'} ${tenantName}`,
+      body: `${tenantName} submitted a request that needs manual approval.\n\nRequest: ${extra.what || '-'}\nAmount: $${extra.amount || '-'}\nMethod: ${extra.method || '-'}\n\nOwner: ${extra.ownerName || '-'} · ${extra.ownerEmail || '-'} · ${extra.ownerPhone || '-'}\n\nApprove it in the admin portal (Requests section).`,
     },
     checkout_started_admin: {
-      subject: `Checkout started: ${tenantName} — ${extra.what || 'plan'}`,
-      body: `${tenantName} just went to checkout.\n\nItem: ${extra.what || '—'}\nAmount: $${extra.amount || '—'}\nProvider: ${extra.provider || '—'}\n\nOwner: ${extra.ownerName || '—'} · ${extra.ownerEmail || '—'} · ${extra.ownerPhone || '—'}\n\nIf payment doesn't land you'll get a follow-up alert.`,
+      subject: `Checkout started: ${tenantName} ${extra.what || 'plan'}`,
+      body: `${tenantName} just went to checkout.\n\nItem: ${extra.what || '-'}\nAmount: $${extra.amount || '-'}\nProvider: ${extra.provider || '-'}\n\nOwner: ${extra.ownerName || '-'} · ${extra.ownerEmail || '-'} · ${extra.ownerPhone || '-'}\n\nIf payment doesn't land you'll get a follow-up alert.`,
     },
     checkout_failed_admin: {
-      subject: `Payment didn't complete: ${tenantName} — ${extra.what || 'checkout'}`,
-      body: `${tenantName} went to checkout but the payment never completed (${extra.reason || 'session expired / cancelled'}).\n\nItem: ${extra.what || '—'}\nAmount: $${extra.amount || '—'}\n\nOwner: ${extra.ownerName || '—'} · ${extra.ownerEmail || '—'} · ${extra.ownerPhone || '—'}\n\nWorth a follow-up call while they're still warm.`,
+      subject: `Payment didn't complete: ${tenantName} ${extra.what || 'checkout'}`,
+      body: `${tenantName} went to checkout but the payment never completed (${extra.reason || 'session expired / cancelled'}).\n\nItem: ${extra.what || '-'}\nAmount: $${extra.amount || '-'}\n\nOwner: ${extra.ownerName || '-'} · ${extra.ownerEmail || '-'} · ${extra.ownerPhone || '-'}\n\nWorth a follow-up call while they're still warm.`,
     },
     abandoned_signup_offer: {
-      subject: `10% off — finish setting up ${tenantName} on tengaPOS`,
-      body: `Hi,\n\nYou started setting up ${tenantName} on tengaPOS but never picked a plan — everything you entered is saved and waiting for you.\n\nTo make it easier to get going, we've applied a 10% discount to your account automatically — no code needed, it's already applied when you sign in and choose a plan. This offer won't stay up forever, so it's worth doing sooner rather than later.\n\nSign in here: https://tengapos.co.zw/login\n\nQuestions? Reply to this email or reach us on WhatsApp.`,
+      subject: `10% off, finish setting up ${tenantName} on tengaPOS`,
+      body: `Hi,\n\nYou started setting up ${tenantName} on tengaPOS but never picked a plan, everything you entered is saved and waiting for you.\n\nTo make it easier to get going, we've applied a 10% discount to your account automatically, no code needed, it's already applied when you sign in and choose a plan. This offer won't stay up forever, so it's worth doing sooner rather than later.\n\nSign in here: https://tengapos.co.zw/login\n\nQuestions? Reply to this email or reach us on WhatsApp.`,
     },
     abandoned_signup_admin: {
       subject: `Follow up: ${tenantName} signed up but hasn't paid`,
-      body: `${tenantName} registered more than 24h ago and still hasn't chosen a plan. A 10% win-back offer was just emailed to them automatically.\n\nOwner: ${extra.ownerName || '—'} · ${extra.ownerEmail || '—'} · ${extra.ownerPhone || '—'}\n\nA call or WhatsApp now converts well.`,
+      body: `${tenantName} registered more than 24h ago and still hasn't chosen a plan. A 10% win-back offer was just emailed to them automatically.\n\nOwner: ${extra.ownerName || '-'} · ${extra.ownerEmail || '-'} · ${extra.ownerPhone || '-'}\n\nA call or WhatsApp now converts well.`,
     },
     signup_failure_admin: {
       subject: `Signup hit an error: ${extra.email || 'unknown'}`,
-      body: `Someone tried to sign up and it didn't complete cleanly.\n\nEmail: ${extra.email || '—'}\nName: ${extra.name || '—'}\nPhone: ${extra.phone || '—'}\nBusiness: ${extra.business || '—'}\nError: ${extra.error_message || '—'}\n\nIf it's a real prospect, reach out and walk them through it.`,
+      body: `Someone tried to sign up and it didn't complete cleanly.\n\nEmail: ${extra.email || '-'}\nName: ${extra.name || '-'}\nPhone: ${extra.phone || '-'}\nBusiness: ${extra.business || '-'}\nError: ${extra.error_message || '-'}\n\nIf it's a real prospect, reach out and walk them through it.`,
     },
   }
   return templates[name] || null
 }
 
 // These go to the admin's own SMTP mailbox instead of the tenant owner
-// — a heads-up to act on, not a tenant-facing email.
+//, a heads-up to act on, not a tenant-facing email.
 const ADMIN_ALERT_TEMPLATES = new Set([
   'new_signup_admin', 'trial_expired_admin',
   'new_request_admin', 'checkout_started_admin', 'checkout_failed_admin',
@@ -162,7 +162,7 @@ serve(async (req) => {
     const body = await req.json()
 
     // Caller must be platform staff (Super Admin/Admin) or the pg_cron
-    // service-role call — checked BEFORE any branch, including
+    // service-role call, checked BEFORE any branch, including
     // daily_digest, which otherwise let any signed-in user (or nobody at
     // all) fire reminder emails to every tenant's owner on demand.
     const jwt = (req.headers.get('Authorization') || '').replace('Bearer ', '')
@@ -212,7 +212,7 @@ serve(async (req) => {
     if (!tenant_id && !isAdminAlert) return json({ error: 'tenant_id is required' }, 400)
 
     // (Caller already verified above: platform staff JWT or the
-    // service-role bearer — never trust a client-supplied recipient.)
+    // service-role bearer, never trust a client-supplied recipient.)
 
     const [{ data: tenant }, { data: owner }] = await Promise.all([
       tenant_id ? admin.from('tenants').select('name').eq('id', tenant_id).maybeSingle() : Promise.resolve({ data: null }),

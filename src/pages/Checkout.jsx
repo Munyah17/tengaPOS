@@ -144,7 +144,7 @@ export default function Checkout() {
       }
       if (data?.error) throw new Error(data.error)
       if (data?.cash) {
-        // No redirect — this just queues the request for Super Admin to
+        // No redirect, this just queues the request for Super Admin to
         // confirm once the cash payment's actually been received.
         setCashSubmitted(true)
         setRedirecting(false)
@@ -152,7 +152,7 @@ export default function Checkout() {
         return
       }
       if (!data?.url) throw new Error('No checkout URL returned')
-      // Full redirect to the hosted checkout — no payment details touch this app
+      // Full redirect to the hosted checkout, no payment details touch this app
       window.location.href = data.url
     } catch (err) {
       toast.error(err.message || 'Could not start checkout')

@@ -1,7 +1,7 @@
 -- Extends the Shop Manager 48h-approval flow to VAT (part of 'general') and
--- ZIMRA Fiscalisation ('fiscalisation', its own area — tenant_fiscal_configs
+-- ZIMRA Fiscalisation ('fiscalisation', its own area, tenant_fiscal_configs
 -- is a separate table). Confirmed scope: receipt config, VAT, fiscalisation,
--- and other account-level config — never POS/checkout activity, which has
+-- and other account-level config, never POS/checkout activity, which has
 -- no approval gate and isn't touched by any of this.
 ALTER TABLE public.pending_config_changes DROP CONSTRAINT IF EXISTS pending_config_changes_config_area_check;
 ALTER TABLE public.pending_config_changes ADD CONSTRAINT pending_config_changes_config_area_check
@@ -76,7 +76,7 @@ DECLARE
 BEGIN
   SELECT role, tenant_id, branch_id INTO caller_role, caller_tenant, caller_branch FROM public.users WHERE id = auth.uid();
   IF caller_role != 'shop_manager' THEN
-    RAISE EXCEPTION 'Only a Shop Manager submission goes through approval — Vendors save directly';
+    RAISE EXCEPTION 'Only a Shop Manager submission goes through approval, Vendors save directly';
   END IF;
   IF caller_tenant IS NULL OR caller_tenant != p_tenant_id THEN
     RAISE EXCEPTION 'Not authorized for this tenant';
@@ -141,7 +141,7 @@ BEGIN
 
   ELSIF p_config_area = 'fiscalisation' THEN
     -- The paid add-on itself must already be unlocked (Admin/Super Admin
-    -- approved) before anyone — Vendor or Shop Manager — can touch it.
+    -- approved) before anyone, Vendor or Shop Manager, can touch it.
     SELECT COALESCE((features->>'fiscalisation')::BOOLEAN, false) INTO fiscal_unlocked
     FROM public.tenants WHERE id = p_tenant_id;
     IF NOT fiscal_unlocked THEN

@@ -1,5 +1,5 @@
 // Platform-level Groq AI Insights edge function.
-// The GROQ_API_KEY is a Supabase project secret — never exposed to any client.
+// The GROQ_API_KEY is a Supabase project secret, never exposed to any client.
 // All tenants share this platform key (it is free / open-source quota).
 // Requires a valid Supabase JWT (authenticated tenant users only).
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
@@ -26,7 +26,7 @@ serve(async (req) => {
     if (!apiKey) return json({ error: 'AI service not configured (missing GROQ_API_KEY secret)' }, 503)
 
     // Caller must be a signed-in tenant user whose tenant actually has the
-    // paid AI Insights add-on — otherwise the platform's shared Groq quota
+    // paid AI Insights add-on, otherwise the platform's shared Groq quota
     // is a free proxy for anyone with a JWT (or nobody at all).
     const admin = createClient(
       Deno.env.get('SUPABASE_URL')!,
@@ -44,7 +44,7 @@ serve(async (req) => {
     // deno-lint-ignore no-explicit-any
     const features = (callerRow?.tenants as any)?.features || {}
     if (!callerRow?.is_active || !callerRow.tenant_id || features.ai_insights !== true) {
-      return json({ error: 'AI Insights isn\'t active for this business — subscribe in Settings to turn it on.' }, 403)
+      return json({ error: 'AI Insights isn\'t active for this business, subscribe in Settings to turn it on.' }, 403)
     }
 
     const { prompt } = await req.json()

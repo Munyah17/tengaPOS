@@ -18,12 +18,12 @@ createRoot(document.getElementById('root')).render(
 
 // Chrome (and other Chromium browsers) silently change a FOCUSED
 // type="number" input's value by one `step` when the mouse wheel scrolls
-// over it — no click, no keypress, just scrolling the page while the
+// over it, no click, no keypress, just scrolling the page while the
 // wheel happens to be hovering a focused price/quantity field. Reported
 // live as exactly this: $2.00 -> $1.99, 344 -> 343 (each off by exactly
 // one step) with the person certain they never touched those fields.
 // Blurring the moment a wheel event reaches a focused number input stops
-// the browser from ever applying that delta — one global handler instead
+// the browser from ever applying that delta, one global handler instead
 // of wiring an onWheel guard into every individual number input across
 // the app (dozens of them, more added over time).
 document.addEventListener('wheel', () => {
@@ -33,13 +33,13 @@ document.addEventListener('wheel', () => {
 
 // The service worker updates itself in the background (registerType:
 // 'autoUpdate'), but that alone never tells an already-open tab to
-// actually use the new version — someone could sit on a stale build
+// actually use the new version, someone could sit on a stale build
 // indefinitely, silently missing new features, with nothing visibly
 // "broken" to tip them off. This surfaces it explicitly and lets them
 // choose when to reload, rather than forcing it mid-transaction.
 //
 // The browser itself only re-checks the service worker script for changes
-// on a fresh navigation/reload — a POS terminal or workshop tablet that's
+// on a fresh navigation/reload, a POS terminal or workshop tablet that's
 // been left open (tab never closed) for days never triggers that check at
 // all, so it silently keeps running whatever build it loaded on first open,
 // forever, with no visible sign anything's wrong. onRegisteredSW below adds
@@ -48,10 +48,10 @@ document.addEventListener('wheel', () => {
 const SW_UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000
 
 // Reported live: this toast was showing up on effectively every page open,
-// "even when there are no updates" — costing real work time. workbox-
+// "even when there are no updates", costing real work time. workbox-
 // window's onNeedRefresh can re-fire for the same still-waiting worker on
 // more than one of the periodic checks below, not just once per genuine
-// new deploy — nothing here previously stopped it from showing again and
+// new deploy, nothing here previously stopped it from showing again and
 // again for what is, from the person's side, the exact same update they
 // already saw. This cooldown means it can surface at most once per
 // window, no matter how many update checks happen inside it.

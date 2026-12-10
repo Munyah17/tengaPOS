@@ -44,12 +44,12 @@ export const NAV_PERMISSIONS = {
   admin: ['dashboard', 'pos', 'inventory', 'orders', 'job_cards', 'vehicle_registry', 'mechanics', 'quotations', 'production', 'equipment_rental', 'prescriptions', 'doctors', 'insurers', 'controlled_substances', 'appointments', 'eye_prescriptions', 'age_verifications', 'transactions', 'security', 'discount_reviews', 'reports', 'insights', 'staff', 'tasks', 'branches', 'fiscalisation', 'payments', 'settings'],
   associate: ['dashboard', 'reports', 'branches'],
   vendor: ['dashboard', 'requests', 'pos', 'inventory', 'stock_take', 'reorder', 'orders', 'kitchen', 'job_cards', 'vehicle_registry', 'mechanics', 'quotations', 'production', 'equipment_rental', 'prescriptions', 'doctors', 'insurers', 'controlled_substances', 'appointments', 'eye_prescriptions', 'age_verifications', 'transactions', 'refund_audit', 'cash_up', 'security', 'discount_reviews', 'reports', 'insights', 'staff', 'tasks', 'branches', 'fiscalisation', 'payments', 'hr', 'invoicing', 'customers', 'statements', 'accounting', 'desktop', 'settings'],
-  // Shop managers run day-to-day operations for their own branch — payment
+  // Shop managers run day-to-day operations for their own branch, payment
   // gateway management and ZIMRA fiscal device registration stay Vendor-only.
   shop_manager: ['dashboard', 'pos', 'inventory', 'stock_take', 'reorder', 'orders', 'kitchen', 'job_cards', 'vehicle_registry', 'mechanics', 'quotations', 'production', 'equipment_rental', 'prescriptions', 'doctors', 'insurers', 'controlled_substances', 'appointments', 'eye_prescriptions', 'age_verifications', 'transactions', 'refund_audit', 'cash_up', 'security', 'discount_reviews', 'reports', 'insights', 'staff', 'tasks', 'branches', 'hr', 'invoicing', 'customers', 'statements', 'accounting', 'settings'],
   supervisor: ['dashboard', 'pos', 'inventory', 'stock_take', 'reorder', 'orders', 'job_cards', 'vehicle_registry', 'mechanics', 'quotations', 'production', 'equipment_rental', 'prescriptions', 'doctors', 'insurers', 'controlled_substances', 'appointments', 'eye_prescriptions', 'age_verifications', 'transactions', 'refund_audit', 'cash_up', 'security', 'discount_reviews', 'reports', 'tasks', 'invoicing', 'customers', 'statements', 'accounting'],
   // Dispensing happens at the till, so cashier/shop_assistant need the log
-  // too — same reasoning as prescription_dispenses' RLS policy. Stock Take
+  // too, same reasoning as prescription_dispenses' RLS policy. Stock Take
   // counting and Cash-Up are both deliberately open to them too (see
   // 1786120000_stock_take.sql / 1786130000_cash_up.sql) -- real
   // stock-takes are usually counted by whoever's on the floor, and a
@@ -118,7 +118,7 @@ export function firstAllowedPath(role) {
 async function loadProfile() {
   // Single round trip via RPC instead of up to 3 sequential queries
   // (app_users check, then users+tenants join, then a separate branches
-  // lookup) — meaningful latency savings on a slow connection, since this
+  // lookup), meaningful latency savings on a slow connection, since this
   // runs on every login and every app boot.
   const { data, error } = await supabase.rpc('get_my_profile')
   if (error) throw error
@@ -137,7 +137,7 @@ export const useAuthStore = create(
       branch: null,
       // Branch switching: `branch` stays the ACTIVE branch every page reads;
       // activeBranchId is its persisted id so the selection survives a
-      // reload, and allowedBranches is the set the switcher may offer —
+      // reload, and allowedBranches is the set the switcher may offer -
       // every branch for a Vendor, only assigned branches (home + grants)
       // for everyone else. Populated by AppLayout once branches load.
       activeBranchId: null,
@@ -185,13 +185,13 @@ export const useAuthStore = create(
               await supabase.auth.setSession(tokens)
             } catch { /* malformed/expired handoff -- fall through to a normal getSession() */ }
           }
-          // getSession() reads the persisted Supabase session locally — this
+          // getSession() reads the persisted Supabase session locally, this
           // succeeds offline as long as a prior login stored one.
           const { data: { session } } = await supabase.auth.getSession()
           if (session?.user) {
             try {
               // A slow (not fully offline) connection shouldn't hang the
-              // whole app boot indefinitely — fall through to the cached-
+              // whole app boot indefinitely, fall through to the cached-
               // profile branch below just like an outright failure would.
               const profileData = await withTimeout(loadProfile(), 10000, 'timeout')
               if (profileData.is_locked) {
@@ -212,7 +212,7 @@ export const useAuthStore = create(
                 isLoading: false,
               })
             } catch {
-              // loadProfile() needs the network — if that's what's missing
+              // loadProfile() needs the network, if that's what's missing
               // (not the session itself), keep the user logged in on the
               // last-known persisted profile instead of signing them out.
               // A valid session is still a valid session offline.
@@ -221,7 +221,7 @@ export const useAuthStore = create(
               // data for name/email/role, ignore the lock flag.
               const cached = get()
               if (cached.profile) {
-                // Have a cached profile and a valid session — authenticate,
+                // Have a cached profile and a valid session, authenticate,
                 // even if the profile refresh timed out. Network hiccups
                 // shouldn't prevent offline access.
                 // Pass the valid session through, ignore cached lock state.
@@ -244,7 +244,7 @@ export const useAuthStore = create(
       },
 
       // Accepts either an email, or a username + its account's email
-      // together — usernames are only unique within a tenant now, so a
+      // together, usernames are only unique within a tenant now, so a
       // bare username alone can no longer identify a single account
       // (Login.jsx collects the email alongside it whenever the typed
       // identifier isn't already email-shaped).
@@ -274,7 +274,7 @@ export const useAuthStore = create(
             )
             if (resolveErr || !resolvedEmail) {
               set({ isLoading: false })
-              // Same generic message a wrong password gets — never reveal
+              // Same generic message a wrong password gets, never reveal
               // whether it was the username/email pairing or the password
               // that was wrong.
               throw new Error('Invalid email/username or password')
@@ -323,16 +323,16 @@ export const useAuthStore = create(
           // Offline fallback: if this is the same person who was already
           // logged in on this device, getSession() still has their token
           // locally and we already have their profile persisted from last
-          // time — use that instead of re-fetching (which needs the network
+          // time, use that instead of re-fetching (which needs the network
           // that just failed). This only re-uses an existing valid session;
           // it never accepts a password without checking it when online.
           // The username->email resolution above needs the network too, so
-          // if we're offline it never ran — match the cached profile by
+          // if we're offline it never ran, match the cached profile by
           // either identifier, not just the (possibly still-unresolved) email.
           const cached = get()
           const matchesCachedIdentity = (p) => p?.email === identifier || (p?.username && p.username === identifier)
           if (matchesCachedIdentity(cached.profile) && cached.profile?.is_locked) {
-            // Must escape the inner try/catch below undiluted — it exists
+            // Must escape the inner try/catch below undiluted, it exists
             // to swallow network errors and fall through to the original
             // message, but a lock is a real, user-facing reason to stop.
             set({ isLoading: false })
@@ -444,7 +444,7 @@ export const useAuthStore = create(
       // a cached session while offline, but the moment connectivity returns
       // this quietly confirms the server still agrees with what the device
       // trusted locally. It only locks on a genuine mismatch (the session
-      // token now resolves to a different identity) — never for a plain
+      // token now resolves to a different identity), never for a plain
       // network failure, and never for email/profile changes (those are
       // routine admin actions with their own handling).
       validateSession: async () => {
@@ -473,31 +473,31 @@ export const useAuthStore = create(
           if (serverUser.id !== cached.user.id) {
             // Session token resolves to a different user than what's cached.
             // This can happen legitimately (logged out and back in on same device),
-            // but to be safe, just sign out. Don't lock — locking is only for
+            // but to be safe, just sign out. Don't lock, locking is only for
             // actual account security issues, not for session confusion.
             await get().clearAuth()
             return
           }
 
           // Session token is valid and consistent. Attempt to refresh profile,
-          // but don't fail the whole check if it times out — just skip the
+          // but don't fail the whole check if it times out, just skip the
           // refresh. Network hiccups mid-validation should not lock anyone out.
           try {
             const freshProfile = await withTimeout(loadProfile(), 5000, 'timeout')
             if (freshProfile?.is_locked) {
               // Already locked (by this check on another device, or by an
-              // admin) — just sign out locally, no need to lock again.
+              // admin), just sign out locally, no need to lock again.
               await get().clearAuth()
               return
             }
             // Quietly refresh the profile if it loaded successfully
             if (freshProfile) set({ profile: freshProfile })
           } catch {
-            // Profile refresh failed (network, timeout) — that's fine,
+            // Profile refresh failed (network, timeout), that's fine,
             // session is still valid. Keep working offline.
           }
         } catch {
-          // Network/timeout mid-check — inconclusive, try again next cycle
+          // Network/timeout mid-check, inconclusive, try again next cycle
         }
       },
 
@@ -508,7 +508,7 @@ export const useAuthStore = create(
       setActiveBranch: (branch) => set({ branch, activeBranchId: branch?.id || null }),
 
       // Merges a partial tenant row (e.g. from a realtime UPDATE payload) into
-      // the current tenant in place — so plan approvals, trial extensions, or
+      // the current tenant in place, so plan approvals, trial extensions, or
       // status changes made elsewhere (Super Admin, payment webhook) reach an
       // already-open session without waiting for the user to log out/in.
       updateTenant: (partialTenant) =>

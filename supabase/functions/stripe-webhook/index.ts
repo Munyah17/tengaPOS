@@ -1,4 +1,4 @@
-// Stripe webhook — confirms hosted-checkout payments and activates plans.
+// Stripe webhook, confirms hosted-checkout payments and activates plans.
 // Verifies the Stripe-Signature header (HMAC-SHA256) before trusting anything.
 // Deploy with --no-verify-jwt (Stripe cannot send a Supabase JWT).
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
@@ -91,7 +91,7 @@ serve(async (req) => {
     if (kind === 'desktop_license') {
       const purchaseId = session.metadata?.purchase_id
       if (!purchaseId) return new Response('Missing purchase_id', { status: 400 })
-      // Idempotent: retried webhook deliveries are no-ops — only a pending
+      // Idempotent: retried webhook deliveries are no-ops, only a pending
       // purchase flips here.
       const { data: purchase } = await admin
         .from('desktop_license_purchases')
@@ -154,7 +154,7 @@ serve(async (req) => {
     // delivery, and this branch previously re-applied activation AND
     // re-inserted the subscription_payments row on every retry (duplicate
     // ledger rows, and each retry pushed renewal further out). If the
-    // checkout is already 'paid', this delivery is a replay — stop here.
+    // checkout is already 'paid', this delivery is a replay, stop here.
     const { data: existingCheckout } = await admin
       .from('signup_checkouts')
       .select('status, branch_request_id')
@@ -222,7 +222,7 @@ serve(async (req) => {
       const reqMonths = (reqRow.months as number) || 1
 
       if (kind === 'branch') {
-        // Mark paid first — the billing trigger on branches requires a
+        // Mark paid first, the billing trigger on branches requires a
         // consumable paid request at INSERT time and links them itself.
         const paidUntil = new Date(now)
         paidUntil.setMonth(paidUntil.getMonth() + reqMonths)
@@ -282,7 +282,7 @@ serve(async (req) => {
     // Mark checkout + record the payment. The UPDATE is conditioned on
     // the row NOT already being 'paid', so between two racing webhook
     // deliveries only the one that actually flips the row writes the
-    // ledger entry + audit log — a losing delivery's `checkout` is null.
+    // ledger entry + audit log, a losing delivery's `checkout` is null.
     const { data: checkout } = await admin
       .from('signup_checkouts')
       .update({ status: 'paid', updated_at: now.toISOString() })

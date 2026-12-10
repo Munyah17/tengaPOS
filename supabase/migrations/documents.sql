@@ -1,4 +1,4 @@
--- Quotations and invoices — a simple, light "office" document tool.
+-- Quotations and invoices, a simple, light "office" document tool.
 -- One table for both types (doc_type distinguishes them) since they share
 -- the same shape; a quotation converts to an invoice by copying itself
 -- into a new row and linking the two, rather than mutating in place, so
@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS public.documents (
   customer_email    TEXT,
   customer_phone    TEXT,
   customer_address  TEXT,
-  -- [{ description, qty, unit_price, discount_pct }] — VAT-inclusive unit
+  -- [{ description, qty, unit_price, discount_pct }], VAT-inclusive unit
   -- prices, same convention as product prices everywhere else in the app.
   items             JSONB NOT NULL DEFAULT '[]'::jsonb,
   subtotal          NUMERIC NOT NULL DEFAULT 0,

@@ -1,5 +1,5 @@
 // Shared pure helpers for the desktop-license edge function.
-// No Deno-only or npm imports — this file must also run under Node
+// No Deno-only or npm imports, this file must also run under Node
 // (vitest) so the same canonicalization/semver/rollout logic the
 // server uses is what the tests verify.
 

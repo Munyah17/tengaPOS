@@ -1,8 +1,8 @@
-// Tenant (vendor) staff removal — a Vendor/Shop Manager removes a staff
+// Tenant (vendor) staff removal, a Vendor/Shop Manager removes a staff
 // member who has left. Soft-deletes the users row (deleted_at) so it stops
 // appearing anywhere staff are listed, without breaking the FK references
 // from their past orders/job cards/tasks, and bans the auth account so they
-// can no longer sign in (is_active alone never blocked login — see
+// can no longer sign in (is_active alone never blocked login, see
 // authStore's loadProfile, which only checks is_locked).
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
@@ -64,7 +64,7 @@ serve(async (req) => {
       .eq('id', user_id)
     if (updateErr) return json({ error: updateErr.message }, 400)
 
-    // Effectively permanent — Supabase has no "ban forever", so this is the
+    // Effectively permanent, Supabase has no "ban forever", so this is the
     // longest ban_duration it accepts (~100 years).
     const { error: banErr } = await admin.auth.admin.updateUserById(user_id, { ban_duration: '876000h' })
     if (banErr) return json({ error: banErr.message }, 400)

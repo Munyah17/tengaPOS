@@ -27,7 +27,7 @@ const ALL_NAV_ITEMS = [
   { key: 'vehicle_registry', icon: Car, label: 'Vehicle Registry', path: '/app/vehicle-registry', workshopOnly: true },
   { key: 'mechanics', icon: HardHat, label: 'Mechanics', path: '/app/mechanics', workshopOnly: true },
   { key: 'quotations', icon: FileSignature, label: 'Quotations', path: '/app/quotations', workshopOnly: true },
-  // Core POS feature, not part of the paid Accounting & ERP add-on — the
+  // Core POS feature, not part of the paid Accounting & ERP add-on, the
   // advanced payment-tracking layer within this same page is what's
   // add-on-gated (see accountingErpActive in Invoicing.jsx).
   { key: 'invoicing', icon: FileText, label: 'Invoicing', path: '/app/invoicing' },
@@ -149,7 +149,7 @@ export default function Sidebar({ open = false, onClose }) {
           'flex flex-col flex-shrink-0',
           'border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950',
           // Mobile slide transition. `invisible` when closed is load-bearing:
-          // this aside is position:fixed, so nothing clips it — its painted
+          // this aside is position:fixed, so nothing clips it, its painted
           // box sits at left:-256px off-screen, and iOS counts off-screen
           // fixed elements in its shrink-to-fit calc (the "app opens zoomed
           // out" bug). visibility:hidden stops it painting entirely; the
@@ -270,7 +270,7 @@ export default function Sidebar({ open = false, onClose }) {
                 )
               }
 
-              // Collapsible group (unlocked) — a parent that expands to reveal
+              // Collapsible group (unlocked), a parent that expands to reveal
               // its own pages underneath, instead of being a link itself.
               if (item.children) {
                 const open = isGroupOpen(item)

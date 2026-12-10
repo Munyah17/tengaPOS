@@ -10,7 +10,7 @@ import Navbar from '@/components/landing/Navbar'
 import Footer from '@/components/landing/Footer'
 
 // The download button hits the 302 endpoint, not the signed URL from
-// /download/info — that signed URL expires in 5 min, the 302 mints a fresh
+// /download/info, that signed URL expires in 5 min, the 302 mints a fresh
 // one per click.
 const DL_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/desktop-license/v1/download?os=win32-x64&channel=stable`
 

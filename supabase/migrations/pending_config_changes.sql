@@ -63,7 +63,7 @@ END;
 $$;
 
 -- Shop-Manager-only: apply new_values immediately, snapshot old_values, and
--- track it for Vendor review. Vendors don't call this — their own saves
+-- track it for Vendor review. Vendors don't call this, their own saves
 -- write directly (general settings: plain update; receipts: submit_receipt_config).
 CREATE OR REPLACE FUNCTION public.submit_config_change(
   p_tenant_id UUID,
@@ -83,7 +83,7 @@ DECLARE
 BEGIN
   SELECT role, tenant_id, branch_id INTO caller_role, caller_tenant, caller_branch FROM public.users WHERE id = auth.uid();
   IF caller_role != 'shop_manager' THEN
-    RAISE EXCEPTION 'Only a Shop Manager submission goes through approval — Vendors save directly';
+    RAISE EXCEPTION 'Only a Shop Manager submission goes through approval, Vendors save directly';
   END IF;
   IF caller_tenant IS NULL OR caller_tenant != p_tenant_id THEN
     RAISE EXCEPTION 'Not authorized for this tenant';

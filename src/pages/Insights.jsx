@@ -20,7 +20,7 @@ import * as XLSX from 'xlsx'
 import { saveAs } from 'file-saver'
 import Papa from 'papaparse'
 
-// Date-range presets — real accounts query actual sales for the matching
+// Date-range presets, real accounts query actual sales for the matching
 // window (see dateRanges.js). No trend deltas until a prior-period baseline
 // is tracked, so trends are simply omitted rather than fabricated.
 const TIMELINES = [
@@ -147,7 +147,7 @@ export default function Insights() {
 
   const tlMeta = TIMELINES.find((t) => t.key === timeline) || TIMELINES[2]
 
-  // Fetch actual sales for the date range — starts at zero for a brand-new
+  // Fetch actual sales for the date range, starts at zero for a brand-new
   // business and grows only from real transactions.
   useEffect(() => {
     if (!tenant?.id) return

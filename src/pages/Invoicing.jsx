@@ -414,7 +414,7 @@ export default function Invoicing({ standalone = false } = {}) {
   )
 
   // Invoicing/Quotations themselves are a core POS feature, free for every
-  // tenant — no add-on gate. Partial-payment tracking (Record Payment /
+  // tenant, no add-on gate. Partial-payment tracking (Record Payment /
   // Statements) is the advanced, bookkeeping-tier layer on top of this same
   // page, gated behind Accounting & ERP: basic tenants get a plain manual
   // status flip (including 'paid'), subscribers get real payment tracking.

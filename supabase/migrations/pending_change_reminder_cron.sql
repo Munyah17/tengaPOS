@@ -1,10 +1,10 @@
 -- Daily 07:00 digest email to each Vendor with config changes still
 -- awaiting their approval (send-tenant-email, mode=daily_digest). Inert
--- until SMTP_* secrets are set on the edge function — it'll just no-op.
+-- until SMTP_* secrets are set on the edge function, it'll just no-op.
 --
 -- The service-role key the cron job needs to call the edge function lives
 -- in Supabase Vault (`select vault.create_secret(<key>, 'service_role_key', ...)`
--- — run once, outside this file, never committed to source) rather than
+--, run once, outside this file, never committed to source) rather than
 -- hardcoded here.
 CREATE EXTENSION IF NOT EXISTS pg_net;
 

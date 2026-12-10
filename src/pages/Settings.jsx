@@ -42,7 +42,7 @@ const sections = [
   { id: 'whitelabel', label: 'White Label', icon: Globe },
 ]
 
-// Shop managers run day-to-day operations but don't own the business —
+// Shop managers run day-to-day operations but don't own the business -
 // payment gateway credentials, ZIMRA fiscal device registration, add-on
 // billing decisions, and the account-security/data-export tools stay Vendor-only.
 const SHOP_MANAGER_HIDDEN_SECTIONS = ['payments', 'fiscalisation', 'security', 'accounting_erp', 'ai_insights_addon', 'whatsapp_receipts_addon']
@@ -65,7 +65,7 @@ export default function Settings() {
   }, [role])
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  // ─── Platform Billing — invoices tengaPOS raises against this tenant ───
+  // ─── Platform Billing, invoices tengaPOS raises against this tenant ───
   const [searchParams] = useSearchParams()
   const [platformInvoices, setPlatformInvoices] = useState([])
   const [loadingInvoices, setLoadingInvoices] = useState(false)
@@ -152,7 +152,7 @@ export default function Settings() {
   }
 
   // Shop Manager edits apply immediately but revert automatically if the
-  // Vendor hasn't approved within 48 hours — this tracks anything still
+  // Vendor hasn't approved within 48 hours, this tracks anything still
   // awaiting that decision so the editor can see their own submission status.
   const [pendingChanges, setPendingChanges] = useState([])
   const loadPendingChanges = () => {
@@ -195,7 +195,7 @@ export default function Settings() {
   }, [tenant?.id])
 
   // Populate the form from whatever config already exists for the selected
-  // scope (tenant default, or a specific branch) — blank/defaults otherwise.
+  // scope (tenant default, or a specific branch), blank/defaults otherwise.
   // A scope can now hold two rows: the approved config plus a pending draft.
   // Shop managers see their own pending submission first (that's what they're
   // editing); vendors see the approved config that's actually printing.
@@ -230,7 +230,7 @@ export default function Settings() {
     try {
       if (isShopManager) {
         // Applies immediately and reverts automatically if the Vendor
-        // hasn't approved it within 48 hours — see submit_config_change.
+        // hasn't approved it within 48 hours, see submit_config_change.
         await submitConfigChange(tenant.id, homeBranch?.id, 'receipts_config', scopeBranchId || null, {
           template_mode: receiptForm.templateMode,
           store_name: receiptForm.storeName,
@@ -373,7 +373,7 @@ export default function Settings() {
     }
   }
 
-  // ─── Accounting & ERP add-on ($5/month flat — houses HR & Payroll and Invoicing) ───
+  // ─── Accounting & ERP add-on ($5/month flat, houses HR & Payroll and Invoicing) ───
   const ERP_PRICING = { monthly: { price: 5, label: 'Monthly' }, quarterly: { price: 13, label: '3 Months' }, halfyear: { price: 24, label: '6 Months' }, yearly: { price: 45, label: 'Yearly' } }
   const erpUnlocked = tenant?.features?.accounting_erp === true
   const [erpPeriod, setErpPeriod] = useState('monthly')
@@ -607,7 +607,7 @@ export default function Settings() {
     }
   }
 
-  // Stripe integration state — tenant's own keys, mirrors the Paynow card
+  // Stripe integration state, tenant's own keys, mirrors the Paynow card
   const [stripePubKey, setStripePubKey] = useState('')
   const [stripeSecretKey, setStripeSecretKey] = useState('')
   const [showStripeKey, setShowStripeKey] = useState(false)
@@ -637,7 +637,7 @@ export default function Settings() {
   }
   useEffect(loadStripeConfig, [tenant?.id])
 
-  // "Refresh Online Updates" button — reload all of this page's network data
+  // "Refresh Online Updates" button, reload all of this page's network data
   useEffect(() => {
     const handler = () => { loadPendingFiscalRequest(); loadPaynowConfig(); loadStripeConfig() }
     window.addEventListener('tengapos:force-refresh', handler)
@@ -693,7 +693,7 @@ export default function Settings() {
   }, [tenant])
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  // ─── VAT: free platform-gated request — Vendor requests, Super Admin
+  // ─── VAT: free platform-gated request, Vendor requests, Super Admin
   // approves. Once unlocked, the toggle above is a normal free switch,
   // Vendor-only (Shop Managers see it but can't touch it). ───
   const vatUnlocked = tenant?.features?.vat === true
@@ -744,7 +744,7 @@ export default function Settings() {
       if (isShopManager) {
         // Applies immediately and reverts automatically if the Vendor
         // hasn't approved it within 48 hours. VAT never goes through this
-        // path — Shop Managers can't see or edit it at all (see below).
+        // path, Shop Managers can't see or edit it at all (see below).
         await submitConfigChange(tenant.id, homeBranch?.id, 'general', null, {
           name: businessName.trim(),
           currency,

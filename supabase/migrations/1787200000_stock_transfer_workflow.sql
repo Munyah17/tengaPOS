@@ -65,7 +65,7 @@ BEGIN
   SELECT * INTO prod FROM public.products WHERE id = p_product_id AND tenant_id = p_tenant_id;
   IF prod.id IS NULL THEN RAISE EXCEPTION 'Product not found'; END IF;
   IF prod.branch_id IS NULL THEN
-    RAISE EXCEPTION 'This product is not assigned to a branch — assign it to a branch before transferring';
+    RAISE EXCEPTION 'This product is not assigned to a branch, assign it to a branch before transferring';
   END IF;
   IF prod.branch_id = p_to_branch_id THEN
     RAISE EXCEPTION 'Source and destination branch must be different';
@@ -110,12 +110,12 @@ BEGIN
     RAISE EXCEPTION 'This transfer is not awaiting authorization (status: %)', v_row.status;
   END IF;
   IF v_row.created_by = auth.uid() THEN
-    RAISE EXCEPTION 'You cannot authorize a transfer you requested yourself — a second person must sign off';
+    RAISE EXCEPTION 'You cannot authorize a transfer you requested yourself, a second person must sign off';
   END IF;
 
   SELECT * INTO prod FROM public.products WHERE id = v_row.product_id FOR UPDATE;
   IF prod.stock_qty < v_row.qty THEN
-    RAISE EXCEPTION 'Insufficient stock to dispatch — only % available', prod.stock_qty;
+    RAISE EXCEPTION 'Insufficient stock to dispatch, only % available', prod.stock_qty;
   END IF;
 
   UPDATE public.products

@@ -28,7 +28,7 @@ function formatShiftDate(iso) {
 const BLANK_SHIFT = { userId: '', shiftDate: '', startTime: '08:00', endTime: '17:00', notes: '' }
 
 // Shop managers plan working hours/rotations for their own branch instead of
-// managing staff accounts — that stays Vendor-only (see Staff.jsx).
+// managing staff accounts, that stays Vendor-only (see Staff.jsx).
 export default function ShiftRoster({ tenant, branch, staffList, userId }) {
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()))
   const [shifts, setShifts] = useState([])

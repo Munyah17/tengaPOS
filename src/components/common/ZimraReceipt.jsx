@@ -56,7 +56,7 @@ export default function ZimraReceipt({ receipt, onClose }) {
 
   const isFiscalised = fiscal.isEnabled && fiscal.isRegistered
   // Fully Customized hides the ZIMRA fiscal section even if fiscalisation is
-  // technically active — the vendor explicitly opted into their own layout.
+  // technically active, the vendor explicitly opted into their own layout.
   const showFiscalSection = isFiscalised && receiptConfig.templateMode !== 'fully_customized'
 
   const now = new Date(receipt.date)
@@ -64,15 +64,15 @@ export default function ZimraReceipt({ receipt, onClose }) {
   const timeStr = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
   // Receipts Config (Settings) is the real, persisted source of store
-  // branding — falls back to the ZIMRA fiscal registration's own values
+  // branding, falls back to the ZIMRA fiscal registration's own values
   // (for tenants who set up fiscalisation but never touched Receipts
-  // Config), then to the tenant's business name. Never demo placeholders —
+  // Config), then to the tenant's business name. Never demo placeholders -
   // a line with no real value for this tenant is simply not printed.
   const storeName = receiptConfig.storeName || fiscal.branchName || tenant?.name || 'Receipt'
   const storeAddress = receiptConfig.storeAddress || fiscal.branchAddress || ''
   const storeContacts = receiptConfig.storeContacts || fiscal.branchContacts || ''
   const tin = receiptConfig.tin || fiscal.tin || ''
-  // VAT registration only ever appears for tenants who actually run VAT —
+  // VAT registration only ever appears for tenants who actually run VAT -
   // a tenant that disabled VAT gets no VAT mention anywhere on the receipt.
   const vatNo = vatEnabled ? (receiptConfig.vatNumber || fiscal.vatNumber || '') : ''
   const deviceID = fiscal.deviceID ? fiscal.deviceID.padStart(10, '0') : '0000000000'
@@ -83,12 +83,12 @@ export default function ZimraReceipt({ receipt, onClose }) {
   const customLines = Array.isArray(receiptConfig.customLines) ? receiptConfig.customLines.filter((l) => l?.value) : []
 
   // Footer: the tenant's custom message (if any) replaces only the thank-you
-  // line — the "Developed & Powered By" + contact lines are permanent and
+  // line, the "Developed & Powered By" + contact lines are permanent and
   // always print after it. White-label tenants get their own brand's lines
   // there instead (or nothing, if hide_powered_by is set for them).
   const whitelabel = tenant?.whitelabel?.enabled ? tenant.whitelabel : null
   // Kept as two separate groups (not one flat list) so every render target
-  // can put clear space between them — the shop's own salutation vs. the
+  // can put clear space between them, the shop's own salutation vs. the
   // system's copyright line read as two unrelated things otherwise.
   const shopFooterLines = receiptConfig.footerMessage
     ? receiptConfig.footerMessage.split('\n').filter(Boolean)
@@ -102,14 +102,14 @@ export default function ZimraReceipt({ receipt, onClose }) {
       ]
     : ['Developed & Powered By Global Space Web', 'info@globalspaceweb.co.zw | +263773909307']
 
-  // Customer block (features.customer_details add-on — Siyaya Fit). Shared
+  // Customer block (features.customer_details add-on, Siyaya Fit). Shared
   // row shape with receiptPdf.js so every receipt surface prints the same
   // thing; [] for walk-ins, so the block is simply absent, never blank.
   const customerRows = customerReceiptRows(receipt.customerDetails)
 
   const zimraPaymentType = ZIMRA_PAYMENT_MAP[receipt.paymentMethod] || 'Cash'
 
-  // VAT breakdown — standard ZIMRA tax code D. VAT is inclusive in shelf prices.
+  // VAT breakdown, standard ZIMRA tax code D. VAT is inclusive in shelf prices.
   const taxableAmt = receipt.subtotal
   const vatAmt = receipt.tax
 
@@ -118,7 +118,7 @@ export default function ZimraReceipt({ receipt, onClose }) {
   const row = (left, right) => `<div class="row"><span>${esc(left)}</span><span>${esc(right)}</span></div>`
 
   const handlePrint = () => {
-    // Built from the receipt data with real CSS (not Tailwind class names) —
+    // Built from the receipt data with real CSS (not Tailwind class names) -
     // the print/PDF window has no access to the app's stylesheet, so relying
     // on className alone silently drops every border and layout rule.
     const itemsHtml = receipt.items.map((item) => `
@@ -129,7 +129,7 @@ export default function ZimraReceipt({ receipt, onClose }) {
       </div>
     `).join('')
 
-    // Fiscalisation is an optional add-on — if the tenant hasn't activated it,
+    // Fiscalisation is an optional add-on, if the tenant hasn't activated it,
     // the receipt shouldn't mention ZIMRA at all rather than flag itself as
     // "not yet fiscalised" to every customer.
     const fiscalHtml = showFiscalSection ? `
@@ -243,7 +243,7 @@ export default function ZimraReceipt({ receipt, onClose }) {
     printWindow.document.close()
     printWindow.focus()
     // Closing right after print() cancels the job on Chrome/Edge before the
-    // dialog even finishes rendering — the OS never gets a chance to hand it
+    // dialog even finishes rendering, the OS never gets a chance to hand it
     // to the printer, so it silently falls back to "Save as PDF" or nothing.
     // Wait for the browser's own afterprint signal (fired whether the user
     // printed or cancelled) before closing, with a generous fallback in case

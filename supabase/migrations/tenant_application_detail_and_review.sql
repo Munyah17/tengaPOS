@@ -1,6 +1,6 @@
 -- Super Admin couldn't see what a tenant actually typed at signup (only
 -- business name/slug), and had no clean Reject/Stall outcome for a pending
--- application — only Approve, or destructive Terminate/Delete meant for
+-- application, only Approve, or destructive Terminate/Delete meant for
 -- already-active tenants. This adds the missing signup-detail columns and a
 -- proper rejected/stalled status.
 

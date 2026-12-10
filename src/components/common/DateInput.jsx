@@ -37,9 +37,9 @@ function parseISODate(str) {
 }
 
 /**
- * Self-built calendar popover — deliberately NOT a bare <input type="date">.
+ * Self-built calendar popover, deliberately NOT a bare <input type="date">.
  * That native control's picker/typing UX is entirely up to the browser, and
- * on some older Android WebViews (the exact devices this app targets — see
+ * on some older Android WebViews (the exact devices this app targets, see
  * vite.config.js) it can silently fall back to plain keyboard text entry
  * with zero visible affordance, which reads as "greyed out and broken"
  * even though the input technically still works. This version renders its

@@ -55,7 +55,7 @@ Deno.serve(async (req) => {
       })
     }
 
-    // Spec: POST /Device/v1/{deviceID}/Ping — no body.
+    // Spec: POST /Device/v1/{deviceID}/Ping, no body.
     const res = await fdmsFetch(
       `${fdmsBaseUrl()}/Device/v1/${device_id}/Ping`,
       { method: 'POST', headers: fdmsHeaders(cfg || {}) },

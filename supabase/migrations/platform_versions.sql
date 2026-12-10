@@ -2,7 +2,7 @@
 -- Super Admin / Admin portals. Publishing a version reuses the existing
 -- announcements pipeline (same table, same tenant-dashboard delivery,
 -- same per-user dismiss rules) instead of building a second notification
--- system — a version row just also creates a linked announcement row.
+-- system, a version row just also creates a linked announcement row.
 CREATE TABLE IF NOT EXISTS public.platform_versions (
   id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   version        TEXT NOT NULL UNIQUE,          -- e.g. 'v1.4'
@@ -23,7 +23,7 @@ CREATE POLICY "app_users_manage_versions"
   WITH CHECK (public.is_active_app_user());
 
 -- Tenants can read published versions too (powers a future "What's New"
--- view in the client app) — same visibility rule as announcements.
+-- view in the client app), same visibility rule as announcements.
 DROP POLICY IF EXISTS "tenants_read_versions" ON public.platform_versions;
 CREATE POLICY "tenants_read_versions"
   ON public.platform_versions FOR SELECT

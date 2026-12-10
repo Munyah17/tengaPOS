@@ -1,6 +1,6 @@
 // Paynow payment session initiator
 // Creates a checkout session with Paynow and returns the hosted checkout URL.
-// Client NEVER sees the integration key — only this function reads it via service role.
+// Client NEVER sees the integration key, only this function reads it via service role.
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
@@ -42,8 +42,8 @@ serve(async (req) => {
 
     // Caller must be a signed-in member of the tenant the checkout is for.
     // Without this, anyone could open Paynow sessions against any
-    // tenant_id (fake payment records, and — paired with a tampered
-    // amount — under-priced settlements like desktop licenses).
+    // tenant_id (fake payment records, and, paired with a tampered
+    // amount, under-priced settlements like desktop licenses).
     const jwt = (req.headers.get('Authorization') || '').replace('Bearer ', '')
     const { data: { user: caller }, error: authErr } = await supabase.auth.getUser(jwt)
     if (authErr || !caller) return json({ error: 'Not authenticated' }, 401)
@@ -107,7 +107,7 @@ serve(async (req) => {
     const proxyUrl = Deno.env.get('PAYNOW_PROXY_URL')
     const proxySecret = Deno.env.get('PAYNOW_PROXY_SECRET')
     if (!proxyUrl || !proxySecret) {
-      return json({ error: 'Paynow proxy is not configured yet — contact support.' }, 503)
+      return json({ error: 'Paynow proxy is not configured yet, contact support.' }, 503)
     }
     const proxyRes = await fetch(proxyUrl, {
       method: 'POST',

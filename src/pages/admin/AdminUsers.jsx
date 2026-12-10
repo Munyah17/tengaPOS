@@ -238,7 +238,7 @@ function EditUserModal({ user, tenants, onClose, onDone }) {
         role: form.role,
         branch_id: form.branch_id || null,
         is_active: form.is_active,
-        // Email/tenant moves are Super Admin powers — only send when changed
+        // Email/tenant moves are Super Admin powers, only send when changed
         // so Admin saves don't trip the server-side permission check.
         ...(isSuper && form.email.trim() !== user.email ? { email: form.email.trim() } : {}),
         ...(isSuper && form.tenant_id !== user.tenant_id ? { tenant_id: form.tenant_id } : {}),
@@ -441,7 +441,7 @@ export default function AdminUsers() {
 
   const unlockUser = async (user) => {
     // Enforced server-side too (a DB trigger blocks is_locked true->false
-    // unless the caller is genuinely Super Admin) — this button is just the UI.
+    // unless the caller is genuinely Super Admin), this button is just the UI.
     const { error } = await supabase
       .from('users')
       .update({ is_locked: false, locked_reason: null, locked_at: null })

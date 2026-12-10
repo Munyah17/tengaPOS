@@ -1,18 +1,18 @@
 -- Completes a previously-abandoned feature: receipt_configs.com_port already
 -- existed in production (from an incomplete earlier attempt that left a
--- stray duplicate submit_receipt_config overload — see migration
+-- stray duplicate submit_receipt_config overload, see migration
 -- 1785424725_drop_duplicate_receipt_config_overload.sql, which removed the
 -- half-finished duplicate). This properly re-adds p_com_port to the ONE
 -- canonical function version and wires it through.
 --
--- Use case: a classic-Bluetooth (SPP) thermal printer — e.g. MPT-11 and
--- most cheap/generic printers — paired via Windows' own Bluetooth settings
+-- Use case: a classic-Bluetooth (SPP) thermal printer, e.g. MPT-11 and
+-- most cheap/generic printers, paired via Windows' own Bluetooth settings
 -- shows up as a virtual COM port. print-agent/TengaPOS-PrintAgent.ps1
 -- already supports sending raw bytes straight to a named COM port
 -- (Send-BytesToSerialPort); this column is how the web app tells it which
 -- port to use.
 -- CREATE OR REPLACE only replaces a function with the EXACT SAME parameter
--- list — adding p_com_port here means Postgres would otherwise treat this as
+-- list, adding p_com_port here means Postgres would otherwise treat this as
 -- a brand new overload and keep the old 15-param one alongside it, recreating
 -- the exact ambiguous-overload bug this migration is meant to avoid. Drop the
 -- old signature explicitly first so there is only ever one.

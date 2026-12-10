@@ -53,7 +53,7 @@ serve(async (req) => {
 
     // Callers: platform staff via a real JWT, or pg_cron using the
     // service-role key itself as the bearer token. Anything else is
-    // rejected — an open relay here lets strangers send WhatsApp messages
+    // rejected, an open relay here lets strangers send WhatsApp messages
     // to ANY phone number from the business's own sender account.
     const jwt = (req.headers.get('Authorization') || '').replace('Bearer ', '')
     const { data: { user: caller } } = await admin.auth.getUser(jwt)

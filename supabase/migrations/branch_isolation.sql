@@ -1,12 +1,12 @@
 -- Branch isolation: a shop_manager or cashier is bound to their one "home"
 -- branch (users.branch_id, already existed) unless manually granted extra
--- branches here. Same idea for products — attached to one branch by
+-- branches here. Same idea for products, attached to one branch by
 -- default, extra branches granted the same way. Only Vendor bypasses this
 -- and sees everything centrally, matching how the business owner role has
 -- always worked.
 --
 -- Existing rows with no branch_id (or no grants) stay visible to everyone
--- in the tenant exactly as before — this only starts restricting visibility
+-- in the tenant exactly as before, this only starts restricting visibility
 -- once something is actually assigned to a specific branch, so it can't
 -- suddenly hide a live tenant's current data.
 
@@ -51,7 +51,7 @@ $$;
 
 -- RESTRICTIVE policies AND with whatever permissive tenant-isolation policy
 -- already exists on these tables (not tracked in this repo's migrations,
--- set up directly at project setup) — so this narrows visibility without
+-- set up directly at project setup), so this narrows visibility without
 -- needing to know or touch that existing policy's exact definition.
 
 DROP POLICY IF EXISTS "branch_scope_products" ON public.products;
@@ -97,7 +97,7 @@ CREATE POLICY "branch_scope_transactions"
     OR transactions.branch_id IN (SELECT public.get_user_branch_ids())
   );
 
--- ─── Assignment RPCs — vendor or shop_manager only, tenant-scoped ───
+-- ─── Assignment RPCs, vendor or shop_manager only, tenant-scoped ───
 
 CREATE OR REPLACE FUNCTION public.assign_user_branch(p_user_id UUID, p_branch_id UUID)
 RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$

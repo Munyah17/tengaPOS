@@ -72,7 +72,7 @@ export default function Staff() {
 
   useEffect(() => { loadStaff() }, [tenant?.id])
 
-  // "Refresh Online Updates" button — forces this page to reload from the
+  // "Refresh Online Updates" button, forces this page to reload from the
   // network right now instead of waiting on its own cache.
   useEffect(() => {
     window.addEventListener('tengapos:force-refresh', loadStaff)

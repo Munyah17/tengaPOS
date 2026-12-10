@@ -1,5 +1,5 @@
 /**
- * ZIMRA FDMS v7.2 — Register Device
+ * ZIMRA FDMS v7.2, Register Device
  *
  * Spec: POST /Public/v1/{deviceID}/RegisterDevice
  *   Headers: DeviceModelName, DeviceModelVersion
@@ -9,7 +9,7 @@
  *   ZIMRA-<deviceSerialNo>-<deviceID zero-padded to 10 digits>
  * e.g. ZIMRA-ZIMRAVD-4295-0000049426.
  *
- * ZIMRA returns { operationID, certificate } — the PEM cert is stored
+ * ZIMRA returns { operationID, certificate }, the PEM cert is stored
  * server-side for mTLS on all subsequent /Device/v1 calls; the private
  * key never leaves the server and signs every receipt/day signature.
  */
@@ -28,7 +28,7 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json()
     const { tenant_id } = body
-    // Copy-pasted keys often carry stray whitespace — FDMS caps the field
+    // Copy-pasted keys often carry stray whitespace, FDMS caps the field
     // at 8 chars, so a trailing space alone is a guaranteed 400.
     const activation_key = String(body.activation_key || '').trim()
 
@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     )
 
-    // Caller must be a signed-in member of this tenant — device
+    // Caller must be a signed-in member of this tenant, device
     // registration writes fiscal credentials against ZIMRA.
     const jwt = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
     const { data: { user: caller } } = await supabase.auth.getUser(jwt)
@@ -63,7 +63,7 @@ Deno.serve(async (req) => {
       )
     }
 
-    // 1. Get tenant fiscal config — device ID + serial must be saved first
+    // 1. Get tenant fiscal config, device ID + serial must be saved first
     const { data: cfg, error: cfgErr } = await supabase
       .from('tenant_fiscal_configs')
       .select('*')
@@ -97,13 +97,13 @@ Deno.serve(async (req) => {
     }
     if (!cfg.device_serial_no) {
       return new Response(
-        JSON.stringify({ error: 'Device serial number not configured — it is required for the CSR subject.' }),
+        JSON.stringify({ error: 'Device serial number not configured, it is required for the CSR subject.' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
 
     // 2. Fresh RSA-2048 keypair + PKCS#10 CSR (CN per FDMS spec). A new pair
-    //    is generated on each registration attempt — keys are only ever
+    //    is generated on each registration attempt, keys are only ever
     //    persisted together with the certificate ZIMRA returns.
     const deviceId = String(cfg.device_id).trim()
     const serialNo = String(cfg.device_serial_no).trim()
@@ -154,7 +154,7 @@ Deno.serve(async (req) => {
       return new Response(
         JSON.stringify({
           error: zimraError || 'Device registration failed',
-          suggestion: 'Check activation key, device ID and serial number, then try again. Activation keys expire — re-order on the ZIMRA portal if it has lapsed.',
+          suggestion: 'Check activation key, device ID and serial number, then try again. Activation keys expire, re-order on the ZIMRA portal if it has lapsed.',
         }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )

@@ -261,7 +261,7 @@ function BranchDetail({ branch, onBack, staff = [], grants = [], allBranches = [
 export default function Branches() {
   const { role, tenant, branch: homeBranch } = useAuthStore()
   const canManage = CAN_MANAGE.includes(role)
-  // Shop managers only see their own branch — full cross-branch visibility
+  // Shop managers only see their own branch, full cross-branch visibility
   // stays Vendor-only, matching how staff/products are branch-scoped too.
   const isBranchScoped = role === 'shop_manager'
 
@@ -274,7 +274,7 @@ export default function Branches() {
   const [editing, setEditing] = useState(null)
   const [showNew, setShowNew] = useState(false)
   const [form, setForm] = useState(BLANK)
-  // Pay step — setup (new branch) or renewal (existing branch)
+  // Pay step, setup (new branch) or renewal (existing branch)
   const [payStep, setPayStep] = useState(null)
   const [payMonths, setPayMonths] = useState(1)
   const [payMethod, setPayMethod] = useState('paynow')
@@ -334,7 +334,7 @@ export default function Branches() {
   }, [tenant?.id])
 
   // Load staff + their extra-branch grants whenever the Vendor opens a
-  // branch detail — powers the Staff Access card.
+  // branch detail, powers the Staff Access card.
   useEffect(() => {
     if (!viewing || !canManage || !tenant?.id) return
     fetchStaff(tenant.id).then(setStaff).catch((err) => console.warn('Failed to load staff for branch access:', err))
@@ -408,7 +408,7 @@ export default function Branches() {
         setBranches(prev => prev.map(b => b.id === editing.id ? { ...b, ...updated, isMain: updated.is_main, status: updated.is_active ? 'active' : 'inactive' } : b))
         toast.success('Branch updated'); setEditing(null)
       } else if (branches.length === 0) {
-        // First branch is always free — paid branches never reach
+        // First branch is always free, paid branches never reach
         // insertBranch (the DB trigger enforces this server-side too).
         const created = await insertBranch(tenant.id, { name: form.name, address: form.address, phone: form.phone })
         setBranches(prev => [...prev, { ...created, isMain: false, status: 'active', location: created.address || '', manager: '', staff: 0, revenue: 0, expenses: 0, orders: 0, topProducts: [], inventory: [] }])

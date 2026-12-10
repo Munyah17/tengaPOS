@@ -2,13 +2,13 @@
 -- RELIABLE EMAIL OUTBOX + SIGNUP / PAYMENT / REQUEST ALERTS
 -- ============================================================
 -- Root cause of missed notifications (Dec 10 signup): every email was
--- a single fire-and-forget net.http_post — one transient 5xx from the
+-- a single fire-and-forget net.http_post, one transient 5xx from the
 -- edge function and the email was gone for good. Two 503s that day,
 -- nobody was ever told the signup happened.
 --
 -- Fix: a durable outbox table. Anything that wants an email INSERTs a
 -- row; a 1-minute cron drains it through the same net.http_post path,
--- then checks net._http_response on the next run — 2xx marks sent,
+-- then checks net._http_response on the next run 2xx marks sent,
 -- 5xx/time-out re-posts (up to 5 attempts, 2-min backoff), 4xx goes
 -- straight to 'dead' (a malformed request won't fix itself).
 --
@@ -87,7 +87,7 @@ BEGIN
   FROM vault.decrypted_secrets WHERE name = 'service_role_key';
   IF service_key IS NULL THEN RETURN; END IF;
 
-  -- Step 1: rows already handed to pg_net — did the response land?
+  -- Step 1: rows already handed to pg_net, did the response land?
   FOR o IN
     SELECT * FROM public.email_outbox
     WHERE status = 'pending' AND net_request_id IS NOT NULL
@@ -100,7 +100,7 @@ BEGIN
       SET status = 'sent', sent_at = NOW(), last_status = resp_status
       WHERE id = o.id;
     ELSIF resp_status IS NOT NULL AND resp_status < 500 THEN
-      -- 4xx = our bug (bad template, auth) — retrying won't help.
+      -- 4xx = our bug (bad template, auth), retrying won't help.
       UPDATE public.email_outbox
       SET status = 'dead', last_status = resp_status,
           last_error = 'unretryable HTTP ' || resp_status
@@ -181,7 +181,7 @@ $$;
 
 -- ─── 4. Cash / manual-approval request alerts ────────────────────
 -- One trigger function reused across every *_requests table. Online
--- payments (stripe/paynow) are skipped — those alert through the
+-- payments (stripe/paynow) are skipped, those alert through the
 -- checkout/webhook path instead; anything else needs ops to approve.
 CREATE OR REPLACE FUNCTION public.notify_new_request_email()
 RETURNS TRIGGER
@@ -203,9 +203,9 @@ BEGIN
     WHEN 'accounting_erp_requests' THEN 'Accounting & ERP (' || COALESCE(rec ->> 'period', '?') || ')'
     WHEN 'ai_insights_requests'    THEN 'AI Insights (' || COALESCE(rec ->> 'period', '?') || ')'
     WHEN 'hr_payroll_requests'     THEN 'HR & Payroll (' || COALESCE(rec ->> 'period', '?') || ')'
-    WHEN 'vat_requests'            THEN 'VAT Registration (VAT no. ' || COALESCE(rec ->> 'vat_number', '—') || ')'
+    WHEN 'vat_requests'            THEN 'VAT Registration (VAT no. ' || COALESCE(rec ->> 'vat_number', '-') || ')'
     WHEN 'branch_requests'         THEN (CASE WHEN rec ->> 'kind' = 'renewal' THEN 'Branch hosting renewal' ELSE 'Additional branch' END
-                                        || ' — ' || COALESCE(rec ->> 'name', ''))
+                                        || ', ' || COALESCE(rec ->> 'name', ''))
     ELSE TG_TABLE_NAME
   END;
 
@@ -242,7 +242,7 @@ END $$;
 
 -- ─── 5. Failed-signup alerts (signup_failures table) ─────────────
 -- handle_new_user() logs unrecoverable signup errors + missing-phone
--- signups here — previously nobody was ever told.
+-- signups here, previously nobody was ever told.
 CREATE OR REPLACE FUNCTION public.notify_signup_failure_email()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -274,7 +274,7 @@ CREATE TRIGGER trg_notify_signup_failure_email
 
 -- ─── 6. Abandoned-signup offers (hourly) ─────────────────────────
 -- Tenants who signed up but never paid (no plan_start_date, still
--- pending/active). The prospect gets a 10%-off win-back email —
+-- pending/active). The prospect gets a 10%-off win-back email -
 -- checkout already honours trial_discount_expires_at for ANY tenant,
 -- so setting it is what makes the offer real; the email just says so.
 ALTER TABLE public.tenants ADD COLUMN IF NOT EXISTS abandoned_notified_at TIMESTAMPTZ;

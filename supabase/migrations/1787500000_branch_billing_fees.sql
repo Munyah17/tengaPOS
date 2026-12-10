@@ -1,26 +1,26 @@
 -- ============================================================
--- PAID ADDITIONAL BRANCHES — $50 once-off setup + $10/branch/month
+-- PAID ADDITIONAL BRANCHES $50 once-off setup + $10/branch/month
 -- ============================================================
 -- Rules (effective 2026-12-10):
 --   * The first/main branch is always free.
 --   * Every additional branch requires payment: $50 once-off setup
 --     plus $10/month hosting, billed per branch.
 --   * Grandfathering: branches that already existed before this rule
---     stay 'included' forever — the fee only hits branches created
+--     stay 'included' forever, the fee only hits branches created
 --     after today, even for tenants who already had several.
 --   * The old per-plan branch cap (tenants.features.branches via
 --     enforce_branch_limit) is replaced by per-branch billing:
 --     any number of branches, each one paid.
 --
--- Enforcement sits in a BEFORE INSERT trigger on branches — the same
--- place the plan cap lived — so a hand-crafted client insert can't
+-- Enforcement sits in a BEFORE INSERT trigger on branches, the same
+-- place the plan cap lived, so a hand-crafted client insert can't
 -- create an unpaid branch. Paid branches arrive through:
 --   1. Online checkout → webhook marks branch_request 'paid' →
 --      inserts the branch (service role) → trigger links + bills it.
 --   2. Cash request    → platform staff run approve_branch_request()
 --      → marks 'approved' + inserts the branch → same trigger path.
 -- Monthly hosting: branches.billing_paid_until drives
--- lock_lapsed_branch_hosting() (hourly pg_cron) — unpaid branches go
+-- lock_lapsed_branch_hosting() (hourly pg_cron), unpaid branches go
 -- inactive after a 5-day grace (same convention as the ERP add-on
 -- calendar lock); renewing reactivates them.
 
@@ -36,7 +36,7 @@ ALTER TABLE public.branches
   ADD CONSTRAINT branches_billing_status_check
   CHECK (billing_status IN ('included', 'active', 'lapsed'));
 
--- Grandfather every existing branch — extra branches tenants already
+-- Grandfather every existing branch, extra branches tenants already
 -- have stay free permanently. The trigger below forces any NEW row to
 -- prove payment, so this backfill can't be used to dodge the fee.
 UPDATE public.branches SET billing_status = 'included';
@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS public.branch_requests (
 
 ALTER TABLE public.branch_requests ENABLE ROW LEVEL SECURITY;
 
--- Tenants read their own requests and create pending ones — but can
+-- Tenants read their own requests and create pending ones, but can
 -- never UPDATE them (status flips are service-role / platform staff
 -- only, so a vendor can't mark their own request 'paid').
 DROP POLICY IF EXISTS "tenant_read_branch_requests" ON public.branch_requests;
@@ -85,7 +85,7 @@ CREATE POLICY "app_users_manage_branch_requests"
   USING (public.is_active_app_user())
   WITH CHECK (public.is_active_app_user());
 
--- ─── 3. Billing trigger — replaces the old plan branch cap ───────
+-- ─── 3. Billing trigger, replaces the old plan branch cap ───────
 
 DROP TRIGGER IF EXISTS trg_enforce_branch_limit ON public.branches;
 DROP FUNCTION IF EXISTS public.enforce_branch_limit();
@@ -100,7 +100,7 @@ DECLARE
   v_req RECORD;
 BEGIN
   -- The first (or main) branch is always free. Runs AFTER INSERT so
-  -- the row exists before branch_requests.branch_id can point at it —
+  -- the row exists before branch_requests.branch_id can point at it -
   -- a raised exception still rolls the whole INSERT back, so unpaid
   -- branches can never persist.
   IF NEW.is_main = true
@@ -124,7 +124,7 @@ BEGIN
   FOR UPDATE;
 
   IF v_req.id IS NULL THEN
-    RAISE EXCEPTION 'Additional branches cost $50 setup + $10/month hosting — pay from the Branches page first';
+    RAISE EXCEPTION 'Additional branches cost $50 setup + $10/month hosting, pay from the Branches page first';
   END IF;
 
   UPDATE public.branch_requests SET branch_id = NEW.id WHERE id = v_req.id;
@@ -187,8 +187,8 @@ BEGIN
     RETURN v_req.branch_id;
   END IF;
 
-  -- Setup: mark approved first — the billing trigger requires a
-  -- consumable request at INSERT time — then create the branch; the
+  -- Setup: mark approved first, the billing trigger requires a
+  -- consumable request at INSERT time, then create the branch; the
   -- trigger links them and stamps billing fields.
   UPDATE public.branch_requests
   SET status = 'approved',
@@ -263,7 +263,7 @@ ALTER TABLE public.signup_checkouts
   ));
 
 -- Both webhooks resolve the request through the checkout row (Stripe
--- metadata is duplicated there too, but the row is authoritative —
+-- metadata is duplicated there too, but the row is authoritative -
 -- Paynow callbacks carry no custom metadata at all).
 ALTER TABLE public.signup_checkouts
   ADD COLUMN IF NOT EXISTS branch_request_id UUID REFERENCES public.branch_requests(id);

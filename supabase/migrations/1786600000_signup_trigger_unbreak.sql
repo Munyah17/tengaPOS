@@ -12,26 +12,26 @@
 -- The currently-live handle_new_user() (from
 -- 1786060000_whatsapp_receipts_addon.sql) RAISES on missing
 -- whatsapp_number OUTSIDE its exception block, so any client whose
--- signup metadata doesn't carry that field — stale cached PWA builds
+-- signup metadata doesn't carry that field, stale cached PWA builds
 -- from before the field existed, API-driven signups, anything other
--- than today's Register.jsx — is refused wholesale. A rejected signup
+-- than today's Register.jsx, is refused wholesale. A rejected signup
 -- is a lost customer; a missing WhatsApp number is recoverable data.
 -- WhatsApp therefore defaults to the signup phone (the Register form
 -- itself defaults "Same as phone"), and missing phone no longer
--- hard-kills the signup either — it's logged to signup_failures for
+-- hard-kills the signup either, it's logged to signup_failures for
 -- follow-up instead, matching the self-heal intent of
 -- 1785683005_signup_trigger_self_heal.sql.
 --
 -- This is also a CONSOLIDATED version: the live trigger had silently
--- dropped work from later migrations —
+-- dropped work from later migrations -
 --   * application-detail columns (industry, location,
 --     requested_branches, team_size_range, requested_plan_pref,
 --     work_address, work_contact, special_requirements) from
 --     handle_new_user_application_detail.sql / tenant_multi_mode.sql
---     — every signup since whatsapp_receipts went live has been
+--    , every signup since whatsapp_receipts went live has been
 --     losing that data;
 --   * 'workshop' as a resolved pos_mode + enabled_modes backfill from
---     tenant_multi_mode.sql — restaurant/workshop signups were being
+--     tenant_multi_mode.sql, restaurant/workshop signups were being
 --     defaulted to enabled_modes='{retail}'.
 -- Both are restored here.
 -- ============================================================
@@ -65,8 +65,8 @@ BEGIN
     business_name := COALESCE(NEW.raw_user_meta_data->>'business_name', 'My Business');
     user_name     := COALESCE(NEW.raw_user_meta_data->>'name', split_part(NEW.email, '@', 1));
     user_phone    := NULLIF(TRIM(NEW.raw_user_meta_data->>'phone'), '');
-    -- WhatsApp defaults to the phone line — the Register form's own
-    -- "same as phone" behaviour — rather than refusing the signup.
+    -- WhatsApp defaults to the phone line, the Register form's own
+    -- "same as phone" behaviour, rather than refusing the signup.
     user_whatsapp := COALESCE(
       NULLIF(TRIM(NEW.raw_user_meta_data->>'whatsapp_number'), ''),
       user_phone
@@ -110,14 +110,14 @@ BEGIN
     VALUES (new_tenant_id, 'Main Branch', true, true);
 
     -- Phone was meant to be mandatory at the form level; if it arrived
-    -- empty anyway (stale client, API path) the signup still succeeds —
+    -- empty anyway (stale client, API path) the signup still succeeds -
     -- flag it for follow-up instead of losing the customer.
     IF user_phone IS NULL THEN
       INSERT INTO public.signup_failures (auth_user_id, email, error_message, raw_meta)
       VALUES (NEW.id, NEW.email, 'phone_missing_at_signup', NEW.raw_user_meta_data);
     END IF;
   EXCEPTION WHEN OTHERS THEN
-    -- Don't destroy the signup — log it and let the auth account stand so
+    -- Don't destroy the signup, log it and let the auth account stand so
     -- its email isn't permanently burned (see 1785683005).
     INSERT INTO public.signup_failures (auth_user_id, email, error_message, raw_meta)
     VALUES (NEW.id, NEW.email, SQLERRM, NEW.raw_user_meta_data);

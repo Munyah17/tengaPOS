@@ -1,5 +1,5 @@
 -- ============================================================
--- PUBLIC API — developer/organisation integration keys
+-- PUBLIC API, developer/organisation integration keys
 -- Run this ONCE in Supabase Dashboard > SQL Editor.
 -- Idempotent: safe to re-run.
 --
@@ -7,16 +7,16 @@
 -- developers/organisations so they can integrate their own
 -- systems with a tenant's tengaPOS data:
 --
---   publishable  (tpos_pk_...)  — safe for client-side/public
+--   publishable  (tpos_pk_...) , safe for client-side/public
 --                  use; read-only access to catalogue-style
 --                  endpoints only.
---   integration  (tpos_sk_...)  — secret server-side key;
+--   integration  (tpos_sk_...) , secret server-side key;
 --                  full access within its granted scopes.
 --
 -- Keys can ONLY be issued by the Super Admin
--- (is_super_admin() RLS gate below — mirrors super_admin_launch).
+-- (is_super_admin() RLS gate below, mirrors super_admin_launch).
 --
--- Raw keys are never stored — only a SHA-256 hash. The
+-- Raw keys are never stored, only a SHA-256 hash. The
 -- public-api edge function hashes the presented key and
 -- compares hashes to authenticate.
 -- ============================================================
@@ -71,7 +71,7 @@ CREATE POLICY "super_admin_manage_api_keys"
   WITH CHECK (public.is_super_admin());
 
 -- Other platform staff may READ key metadata (never hashes) for
--- audit/support views — the UI only renders non-secret columns.
+-- audit/support views, the UI only renders non-secret columns.
 DROP POLICY IF EXISTS "app_users_read_api_keys" ON public.api_keys;
 CREATE POLICY "app_users_read_api_keys"
   ON public.api_keys FOR SELECT

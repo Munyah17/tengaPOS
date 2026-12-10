@@ -62,9 +62,9 @@ function parseBankDetails(text) {
  * Generates and downloads a PDF for a quotation or invoice. `doc` is a row
  * from the `documents` table (or the in-memory equivalent before saving).
  * `store` is { name, address, contacts, tin, vatNumber, logoUrl, bankDetails }
- * — pulled from Receipts Config the same way receipts are, so branding stays
+ *, pulled from Receipts Config the same way receipts are, so branding stays
  * consistent across receipts, quotations, and invoices. `brandColor` (hex)
- * comes from the tenant's white-label config, if they have one — falls back
+ * comes from the tenant's white-label config, if they have one, falls back
  * to tengaPOS blue.
  */
 export async function generateDocumentPDF(doc, store, currency = 'USD', brandColor = null) {
@@ -75,7 +75,7 @@ export async function generateDocumentPDF(doc, store, currency = 'USD', brandCol
 
   // ── Header: logo stays top-left at its own aspect ratio (never
   // stretched into a square), nothing else beside it. Everything about
-  // the business — name, address, contacts, TIN, VAT reg — stacks in the
+  // the business, name, address, contacts, TIN, VAT reg, stacks in the
   // right column below the TAX INVOICE/QUOTATION heading. ──
   const logoDataUrl = await fetchLogoDataUrl(store.logoUrl)
   let logoBottom = MARGIN
@@ -125,7 +125,7 @@ export async function generateDocumentPDF(doc, store, currency = 'USD', brandCol
   pdf.line(MARGIN, y, 196, y)
   y += 8
 
-  // ── Bill To — a light card, not just bare text, so it reads as a
+  // ── Bill To, a light card, not just bare text, so it reads as a
   // distinct block rather than blending into whatever's above/below it. ──
   pdf.setTextColor(0, 0, 0)
   const billToLines = [doc.customer_name || '-', doc.customer_email, doc.customer_phone, doc.customer_address].filter(Boolean)
@@ -194,7 +194,7 @@ export async function generateDocumentPDF(doc, store, currency = 'USD', brandCol
     pdf.text(fmt(doc.vat_amount), totalsX, finalY, { align: 'right' })
   }
 
-  // Highlighted total box — the one number on the page that should be
+  // Highlighted total box, the one number on the page that should be
   // impossible to miss.
   finalY += 6
   pdf.setFillColor(...tint(r, g, b, 0.9))
@@ -229,7 +229,7 @@ export async function generateDocumentPDF(doc, store, currency = 'USD', brandCol
     finalY += notesLines.length * 5 + 8
   }
 
-  // ── Bank details — a real two-column table when the field's filled in
+  // ── Bank details, a real two-column table when the field's filled in
   // as "Label: Value" lines (the Settings placeholder already models this),
   // otherwise the previous plain-paragraph rendering. ──
   const bankRows = parseBankDetails(store.bankDetails)
@@ -263,7 +263,7 @@ export async function generateDocumentPDF(doc, store, currency = 'USD', brandCol
     finalY += lines.length * 5 + 10
   }
 
-  // ── Prepared By / Approved By — a physical sign-off line, common
+  // ── Prepared By / Approved By, a physical sign-off line, common
   // practice for formal quotes/invoices in this market. ──
   if (finalY > 297 - FOOTER_H - 16) { pdf.addPage(); finalY = MARGIN }
   pdf.setDrawColor(210, 210, 210)
@@ -279,7 +279,7 @@ export async function generateDocumentPDF(doc, store, currency = 'USD', brandCol
   pdf.text(doc.users?.name || '', MARGIN + 3, finalY + 8.5)
 
   // ── Footer on every page: company name, address, contacts, page number
-  // — signs the document even if it gets separated from an email/cover. ──
+  //, signs the document even if it gets separated from an email/cover. ──
   const totalPages = pdf.internal.getNumberOfPages()
   for (let p = 1; p <= totalPages; p++) {
     pdf.setPage(p)

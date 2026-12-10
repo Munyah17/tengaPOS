@@ -42,11 +42,11 @@ export default function Register() {
         specialRequirements: form.specialRequirements,
       })
       if (data.user && !data.session) {
-        // Email confirmation required — they pick a plan after signing in
+        // Email confirmation required, they pick a plan after signing in
         toast.success('Almost there! Check your email to confirm, then sign in to choose your plan.')
         navigate('/login')
       } else {
-        // Immediate session — choose a plan on checkout
+        // Immediate session, choose a plan on checkout
         toast.success('Account created! Pick your plan next.')
         navigate('/checkout')
       }

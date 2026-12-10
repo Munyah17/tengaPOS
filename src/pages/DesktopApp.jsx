@@ -12,7 +12,7 @@ import {
 import { initiatePaynowCheckout } from '@/lib/paynow'
 import toast from 'react-hot-toast'
 
-// Purchases are charged to the business — buying stays owner-level.
+// Purchases are charged to the business, buying stays owner-level.
 const CAN_MANAGE = ['vendor']
 
 const PURCHASE_STYLES = {
@@ -77,7 +77,7 @@ export default function DesktopApp() {
     setTimeout(() => setCopied(false), 1500)
   }
 
-  // Pay for a pending purchase — either the one just created in the code
+  // Pay for a pending purchase, either the one just created in the code
   // modal, or an older pending row in the licenses list.
   const payVia = async (provider, purchaseId) => {
     const id = purchaseId || newCode?.purchase?.id

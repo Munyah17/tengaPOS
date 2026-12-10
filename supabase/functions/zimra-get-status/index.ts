@@ -1,11 +1,11 @@
 /**
- * ZIMRA FDMS v7.2 — Get Status
+ * ZIMRA FDMS v7.2, Get Status
  *
  * Spec: GET /Device/v1/{deviceID}/GetStatus (mTLS).
  *
  * Returns the server's fiscal day state (FiscalDayOpened / FiscalDayClosed /
  * FiscalDayCloseFailed / FiscalDayCloseInProgress). closeDay is processed
- * asynchronously on FDMS — clients poll this until the day reports closed.
+ * asynchronously on FDMS, clients poll this until the day reports closed.
  */
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'

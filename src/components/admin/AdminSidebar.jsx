@@ -224,7 +224,7 @@ export default function AdminSidebar({ open = false, onClose }) {
           'border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950',
           'transition-all duration-300 ease-in-out',
           // `invisible` when closed (mobile): the aside is position:fixed and
-          // paints off-screen at left:-256px — iOS counts off-screen fixed
+          // paints off-screen at left:-256px, iOS counts off-screen fixed
           // elements in its shrink-to-fit calc and renders the whole page
           // zoomed out. visibility:hidden unpaints it; the transition keeps
           // it visible through the slide-out animation.

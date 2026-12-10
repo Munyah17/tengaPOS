@@ -2,7 +2,7 @@
 -- list. Stored on the vendor's own user row (that's who you'd actually
 -- call). Platform staff (admin/super_admin) can already SELECT every user
 -- via the existing app_users_select_users RLS policy, so no new policy is
--- needed to read it — this migration just adds the column and threads it
+-- needed to read it, this migration just adds the column and threads it
 -- through the signup trigger.
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS phone TEXT;
 

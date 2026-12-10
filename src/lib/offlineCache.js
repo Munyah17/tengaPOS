@@ -1,7 +1,7 @@
 // Generic read-through cache for any React Query data, on top of the same
 // IndexedDB (Dexie) database POS/Inventory already use for offline product
 // data. Reuses the existing `settings` table (a plain key/value store) so no
-// schema migration is needed — every page gets the same three guarantees:
+// schema migration is needed, every page gets the same three guarantees:
 //   1. Instant paint from whatever was last fetched, instead of a blank
 //      loading state, the moment the page mounts.
 //   2. If the network fetch fails (offline, or the request errors out),
@@ -17,7 +17,7 @@ async function writeCache(key, value) {
   try {
     await db.settings.put({ key: cacheKey(key), value, cachedAt: Date.now() })
   } catch {
-    // Best-effort — a failed cache write just means no offline fallback next time
+    // Best-effort, a failed cache write just means no offline fallback next time
   }
 }
 
@@ -64,7 +64,7 @@ export async function seedFromOfflineCache(queryClient, queryKey) {
  * Same cache-then-refresh behavior for pages using plain useState+useEffect
  * instead of React Query. Calls onData immediately with any cached value
  * (so the page paints instantly), then again with the fresh value once the
- * network call resolves — or leaves the cached value in place if the fetch
+ * network call resolves, or leaves the cached value in place if the fetch
  * fails, only surfacing onError when there's nothing cached to fall back on.
  */
 export async function loadWithOfflineCache(key, fetcher, { onData, onError, onLoadingChange } = {}) {

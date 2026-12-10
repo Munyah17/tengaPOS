@@ -108,7 +108,7 @@ BEGIN
   VALUES (
     'payment_due',
     tenant_name || ' claims payment for ' || inv.description,
-    COALESCE(p_note, 'No note provided') || ' — amount: ' || inv.amount || ' ' || inv.currency,
+    COALESCE(p_note, 'No note provided') || ', amount: ' || inv.amount || ' ' || inv.currency,
     caller_tenant
   );
 END;

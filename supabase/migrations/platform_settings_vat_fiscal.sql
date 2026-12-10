@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS public.platform_settings (
 
 ALTER TABLE public.platform_settings ENABLE ROW LEVEL SECURITY;
 
--- Everyone (including the public landing page) can READ settings —
+-- Everyone (including the public landing page) can READ settings -
 -- they hold only public values: plan prices, banner text.
 DROP POLICY IF EXISTS "public_read_platform_settings" ON public.platform_settings;
 CREATE POLICY "public_read_platform_settings"

@@ -1,7 +1,7 @@
 /**
- * ZIMRA FDMS v7.2 — Get Config
+ * ZIMRA FDMS v7.2, Get Config
  *
- * Spec: GET /Device/v1/{deviceID}/GetConfig (mTLS — requires the issued
+ * Spec: GET /Device/v1/{deviceID}/GetConfig (mTLS, requires the issued
  * device certificate; call after RegisterDevice).
  *
  * Retrieves the taxpayer/device configuration FDMS holds: applicable tax

@@ -66,7 +66,7 @@ serve(async (req) => {
     if (!reference) return json({ error: 'Missing reference' }, 400)
 
     // Caller must be a signed-in member of the tenant that owns this
-    // session — the reference is guessable enough (timestamp + 5 chars)
+    // session, the reference is guessable enough (timestamp + 5 chars)
     // that leaving this open leaks payment statuses across tenants.
     const jwt = (req.headers.get('Authorization') || '').replace('Bearer ', '')
     const { data: { user: caller }, error: authErr } = await supabase.auth.getUser(jwt)

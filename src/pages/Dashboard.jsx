@@ -22,7 +22,7 @@ import { useTenantNotifications } from '@/hooks/useTenantNotifications'
 import OnboardingChecklist from '@/components/common/OnboardingChecklist'
 import Modal from '@/components/common/Modal'
 
-// Closing with 'x' only hides an announcement for this browser session —
+// Closing with 'x' only hides an announcement for this browser session -
 // it comes back next time. "Don't show again" persists the dismissal in the
 // DB so it never appears again for this user, on any device.
 const SESSION_DISMISS_KEY = 'tengapos_session_dismissed_announcements'
@@ -80,11 +80,11 @@ export default function Dashboard() {
     try {
       await supabase.from('announcement_dismissals').insert({ user_id: user.id, announcement_id: id })
     } catch {
-      // Best-effort — if this fails it just reappears next session, not a hard error
+      // Best-effort, if this fails it just reappears next session, not a hard error
     }
   }
 
-  // Cached instead of a hard fetch on every mount — revisiting the
+  // Cached instead of a hard fetch on every mount, revisiting the
   // dashboard within a minute reuses what's already loaded. Also falls back
   // to the last-known numbers when offline instead of a blank dashboard.
   // 'receipts' in the key busts caches that predate todayTransactions, so
@@ -102,7 +102,7 @@ export default function Dashboard() {
     staleTime: 60000,
   })
 
-  // Approvals waiting on the Vendor — surfaced here so requests from staff
+  // Approvals waiting on the Vendor, surfaced here so requests from staff
   // never pile up unseen on the Requests page.
   const { data: pendingRequests = null } = useQuery({
     queryKey: ['vendorRequests', tenant?.id],
@@ -150,11 +150,11 @@ export default function Dashboard() {
     ? Math.max(0, Math.ceil((new Date(tenant.trial_ends_at) - Date.now()) / 86400000))
     : null
   // End-of-day verification: tapping a figure shows exactly which records
-  // make it up — receipts by receipt number for Orders/Revenue, job cards
+  // make it up, receipts by receipt number for Orders/Revenue, job cards
   // by job card number for the workshop summary (client request).
   const [verifyModal, setVerifyModal] = useState(null) // 'receipts' | 'jobs' | null
 
-  // Workshop end-of-day summary — computed once here so the stat block and
+  // Workshop end-of-day summary, computed once here so the stat block and
   // the jobs verification modal share the same numbers.
   const todayStr = new Date().toDateString()
   const completedToday = isWorkshop

@@ -49,7 +49,7 @@ export function exportToExcel(data, filename, columns, summaryRows) {
 }
 
 // White-label brand colour (set by Super Admin per tenant) falls back to
-// tengaPOS blue when a tenant has no white-label configured — so every PDF
+// tengaPOS blue when a tenant has no white-label configured, so every PDF
 // export reflects the tenant's own brand once it's set, with no visible
 // change for anyone who doesn't have it.
 export function hexToRgb(hex, fallback = [30, 64, 175]) {
@@ -161,7 +161,7 @@ export function generateTemplate() {
   // Mass-inventory upload template. price is VAT-INCLUSIVE.
   // landing_price = what the product cost you (feeds margins & AI insights).
   // vat_treatment: standard | zero_rated | exempt (leave blank for standard).
-  // weight/volume/color/size are optional — leave blank if not applicable.
+  // weight/volume/color/size are optional, leave blank if not applicable.
   const template = [
     {
       name: 'Sugar 2kg', sku: 'SUG-2KG', barcode: '6001234567890',

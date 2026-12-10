@@ -182,7 +182,7 @@ export default function Fiscalisation() {
       toast.success('Device registered with ZIMRA! Ready to use.')
       fiscal.setRegistered(true)
       // Spec flow: after registration fetch device config (taxes, qrUrl,
-      // certificate validity) — non-fatal if it fails.
+      // certificate validity), non-fatal if it fails.
       try {
         await getDeviceConfig({ tenantId: tenant.id, deviceID: fiscalForm.deviceID })
       } catch { /* getConfig can be retried later */ }
@@ -199,7 +199,7 @@ export default function Fiscalisation() {
       return
     }
     // Check the form field being typed into, not the last-saved store value
-    // — otherwise a Device ID entered but not yet saved reads as empty here.
+    //, otherwise a Device ID entered but not yet saved reads as empty here.
     if (!fiscalForm.deviceID) {
       toast.error('Enter a Device ID before testing')
       return
@@ -226,7 +226,7 @@ export default function Fiscalisation() {
   const inputClass =
     'w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
   const labelClass = 'mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300'
-  // Fiscalisation switched off — the whole configuration is greyed out
+  // Fiscalisation switched off, the whole configuration is greyed out
   // (visible but not editable or submittable) until it's enabled again.
   const locked = !fiscal.isEnabled
 

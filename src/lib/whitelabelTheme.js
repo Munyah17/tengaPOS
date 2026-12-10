@@ -118,7 +118,7 @@ export function clearWhitelabelTheme() {
   if (themeMeta && originals.themeColor) themeMeta.setAttribute('content', originals.themeColor)
 }
 
-/** Industry verticals a tenant can be tagged with — used for admin filtering
+/** Industry verticals a tenant can be tagged with, used for admin filtering
  *  today and as the hook for per-vertical presets later. */
 export const INDUSTRIES = [
   { key: 'general_retail', label: 'General Retail' },

@@ -1,10 +1,10 @@
 /**
- * ZIMRA FDMS v7.2 — Issue Certificate (renewal)
+ * ZIMRA FDMS v7.2, Issue Certificate (renewal)
  *
  * Spec: POST /Device/v1/{deviceID}/IssueCertificate (mTLS)
  *   Body: { certificateRequest }
  *
- * Renews the device certificate before expiry — ZIMRA recommends renewing
+ * Renews the device certificate before expiry, ZIMRA recommends renewing
  * about a month out. A fresh keypair + CSR is generated (same CN rules as
  * registerDevice) and the returned cert replaces the stored one.
  */

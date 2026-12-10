@@ -1,4 +1,4 @@
-// Contract tests for the desktop-license shared logic — the same file
+// Contract tests for the desktop-license shared logic, the same file
 // the edge function imports (supabase/functions/_shared/license-utils.ts),
 // run under Node so canonicalisation/semver/rollout behaviour is locked
 // to the contract in docs/desktop-license-api-v1.md.
@@ -96,7 +96,7 @@ describe('generateCode', () => {
 
 describe('hashing + encoding helpers', () => {
   it('sha256hex matches a known vector', async () => {
-    // sha256("abc") — canonical test vector
+    // sha256("abc"), canonical test vector
     expect(await sha256hex('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
   })
   it('sha256b64 produces valid base64 of 32-byte digest', async () => {

@@ -34,7 +34,7 @@ const exportColumns = [
   { header: 'Method', key: 'method' },
 ]
 
-// User-selectable ordering — each key pulls the value a row sorts on, and
+// User-selectable ordering, each key pulls the value a row sorts on, and
 // the direction toggle flips it. Date stays the default (newest first);
 // everything else lets staff read the list the way they need to.
 const ORDER_SORTS = {
@@ -186,7 +186,7 @@ export default function Orders() {
   // keeps ticking even with no new realtime events
   const [, setClockTick] = useState(0)
 
-  // Same live-sync pattern as Kitchen.jsx — previously this page only
+  // Same live-sync pattern as Kitchen.jsx, previously this page only
   // fetched once on mount, so an order advancing through the kitchen
   // (received -> cooking -> ready) never reflected here without a manual
   // reload. Now both boards subscribe to the same table and stay in sync.
@@ -223,7 +223,7 @@ export default function Orders() {
     }
   }, [tenant?.id])
 
-  // Re-print builds a fresh ZimraReceipt straight from the stored order —
+  // Re-print builds a fresh ZimraReceipt straight from the stored order -
   // no re-running the sale, no touching stock/totals. Fiscal fields (QR,
   // device/global receipt no) aren't persisted per-order today, so a
   // reprint of a fiscalised sale shows the current fiscal state rather

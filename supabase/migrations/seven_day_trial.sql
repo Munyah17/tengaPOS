@@ -8,7 +8,7 @@
 --    without a paid plan (plan_start_date stays NULL until a
 --    payment webhook or Super Admin approval sets it).
 --  - pg_cron runs the expiry hourly, so lockout is enforced in
---    the database — not just in the browser.
+--    the database, not just in the browser.
 -- ============================================================
 
 -- ─── 1. Signup trigger: start trial immediately ───

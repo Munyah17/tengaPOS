@@ -5,7 +5,7 @@
 ALTER TABLE public.users
   ADD COLUMN IF NOT EXISTS username TEXT UNIQUE;
 
--- Supabase Auth only ever signs in by email — this resolves a typed
+-- Supabase Auth only ever signs in by email, this resolves a typed
 -- username back to its account's real email so the client can pass that
 -- to signInWithPassword() transparently. Callable by anon (needed before
 -- login) but only ever returns an email, never a password or other detail,

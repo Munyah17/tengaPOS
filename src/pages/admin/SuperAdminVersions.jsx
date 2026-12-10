@@ -1,9 +1,9 @@
 /**
- * Platform version tracker — a real changelog (v1.2, v1.3, …) that Super
+ * Platform version tracker, a real changelog (v1.2, v1.3, …) that Super
  * Admin / Admin can publish from here. Publishing a version does two
  * things atomically: records it in platform_versions (the permanent
  * history), and creates a row in the existing `announcements` table so it
- * flows through the tenant Dashboard exactly like any other announcement —
+ * flows through the tenant Dashboard exactly like any other announcement -
  * same banner, same per-user dismiss/"don't show again" rules, no second
  * delivery system to maintain.
  */

@@ -80,7 +80,7 @@ serve(async (req) => {
       if (createErr?.message?.includes('already been registered')) {
         // See tenant-add-staff's identical check: a leftover auth.users row
         // with no matching public.users/app_users is an orphan (from an
-        // earlier failed attempt), not a genuine duplicate — clean it up
+        // earlier failed attempt), not a genuine duplicate, clean it up
         // and retry once instead of permanently refusing this email.
         const { data: existing } = await admin.auth.admin.listUsers()
         const orphan = existing?.users?.find((u) => u.email === email)
@@ -265,7 +265,7 @@ serve(async (req) => {
       const { data: target } = await admin.from('users').select('id, email').eq('id', user_id).maybeSingle()
       if (!target) return json({ error: 'User not found' }, 404)
 
-      // GoTrue admin endpoint — revokes every session/refresh token
+      // GoTrue admin endpoint, revokes every session/refresh token
       const res = await fetch(`${Deno.env.get('SUPABASE_URL')}/auth/v1/admin/users/${user_id}/logout`, {
         method: 'POST',
         headers: {

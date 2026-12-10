@@ -68,7 +68,7 @@ export default function AppLayout() {
     window.location.href = '/admin/super/tenants'
   }
 
-  // Real, persisted receipt branding — loaded here (not just when Settings
+  // Real, persisted receipt branding, loaded here (not just when Settings
   // happens to be visited) so every role gets correctly-branded receipts,
   // not just whoever last opened the Fiscalisation/Receipts Config page.
   // Wrapped in the shared IndexedDB offline cache so an offline relaunch or
@@ -87,7 +87,7 @@ export default function AppLayout() {
     return () => window.removeEventListener('tengapos:force-refresh', loadReceiptConfig)
   }, [tenant?.id, branch?.id])
 
-  // Fiscal config too — previously only loaded when a Vendor opened the
+  // Fiscal config too, previously only loaded when a Vendor opened the
   // Settings/Fiscalisation pages, so cashier sessions printed receipts with
   // an empty fiscal store (no branch branding fallback, no FDMS submission).
   // Same cache key the Fiscalisation page uses, so they share one copy.
@@ -116,7 +116,7 @@ export default function AppLayout() {
   }, [tenant?.whitelabel])
 
   // The active POS mode is the tenant's own assignment, not a free local
-  // toggle — previously posMode lived only in localStorage, so any user
+  // toggle, previously posMode lived only in localStorage, so any user
   // could flip into "Restaurant" on a plain retail tenant. Whenever the
   // tenant record loads or changes (including live, via the realtime
   // listener below), snap the local mode back in line: keep it if it's
@@ -134,7 +134,7 @@ export default function AppLayout() {
   // Branch scope: decide which branches this user may act in and make sure
   // the active branch (`branch`, read by every page) is one of them.
   // Vendor sees/switches across ALL branches; everyone else is limited to
-  // their home branch plus explicit user_branches grants — the same set
+  // their home branch plus explicit user_branches grants, the same set
   // get_user_branch_ids() enforces server-side, so the switcher can never
   // offer a branch checkout would reject. profile.branch is the home
   // branch resolved at login (users.branch_id, main-branch fallback);
@@ -192,7 +192,7 @@ export default function AppLayout() {
       },
       // A permanent failure (e.g. no longer enough stock by the time an
       // offline sale replayed) will never resolve itself by retrying again
-      // — surface it instead of leaving it silently stuck. The TopBar's
+      //, surface it instead of leaving it silently stuck. The TopBar's
       // pending-sync badge is where they review/retry/discard it.
       onFailed: ({ permanentlyFailed }) => {
         toast.error(
@@ -204,7 +204,7 @@ export default function AppLayout() {
   }, [tenant?.id, queryClient])
 
   // Quietly reconfirm the offline-cached session against the server on the
-  // same rhythm as data sync — immediately once online, then every 5
+  // same rhythm as data sync, immediately once online, then every 5
   // minutes. Locks the account only on a genuine identity mismatch; a
   // network hiccup here does nothing (see validateSession).
   useEffect(() => {
@@ -221,7 +221,7 @@ export default function AppLayout() {
 
   // A plan approval or trial extension can happen while the tenant already
   // has this tab open (Super Admin approving them, or a payment webhook
-  // firing) — without this, the trial banner and gated features would stay
+  // firing), without this, the trial banner and gated features would stay
   // stuck on stale data until the user manually logs out and back in.
   useEffect(() => {
     if (!tenant?.id || isDemoRoute()) return

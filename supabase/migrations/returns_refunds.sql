@@ -1,4 +1,4 @@
--- Returns/Refunds workflow — same approval tiers as voids (anyone can
+-- Returns/Refunds workflow, same approval tiers as voids (anyone can
 -- request, Shop Manager/Supervisor approve, only Vendor gives final
 -- validation), but distinct from a void: a return means goods were
 -- actually sold and are now physically coming back, so validating one
@@ -32,7 +32,7 @@ CREATE POLICY "returns_select_same_tenant"
   ON public.returns FOR SELECT
   USING (tenant_id = get_user_tenant_id() OR is_active_app_user());
 
--- All state transitions go through the SECURITY DEFINER functions below —
+-- All state transitions go through the SECURITY DEFINER functions below -
 -- no direct INSERT/UPDATE policy, matching the voids table.
 
 CREATE OR REPLACE FUNCTION public.request_return(p_order_id UUID, p_reason TEXT, p_refund_amount NUMERIC)
@@ -102,7 +102,7 @@ BEGIN
 END;
 $$;
 
--- ─── validate_return: Vendor only — restores stock and records the refund
+-- ─── validate_return: Vendor only, restores stock and records the refund
 CREATE OR REPLACE FUNCTION public.validate_return(p_return_id UUID)
 RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER

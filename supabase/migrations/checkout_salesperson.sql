@@ -2,7 +2,7 @@
 -- (`served_by`), optional, either picked from staff (snapshots their name +
 -- employee number at sale time, same pattern order_items already uses for
 -- product name/sku) or typed in manually. Receipts stay silent about it
--- entirely when none was selected — no "Salesperson: N/A" line.
+-- entirely when none was selected, no "Salesperson: N/A" line.
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS employee_no TEXT;
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS salesperson_name TEXT;
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS salesperson_employee_no TEXT;

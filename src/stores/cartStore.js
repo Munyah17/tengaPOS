@@ -26,7 +26,7 @@ export const useCartStore = create((set, get) => ({
   discountAuthId: null,
   customerId: null,
   orderType: 'counter',
-  // Set when a Workshop job card is sent to POS to be paid out — after
+  // Set when a Workshop job card is sent to POS to be paid out, after
   // checkout succeeds, POS.jsx uses this to mark that job card completed
   // and link it to the resulting order, then clears it.
   sourceJobCardId: null,
@@ -109,7 +109,7 @@ export const useCartStore = create((set, get) => ({
     return gross * (1 - discount / 100)
   },
 
-  // VAT portion INCLUDED in the total: total × r / (100 + r) — but only for
+  // VAT portion INCLUDED in the total: total × r / (100 + r), but only for
   // the share of the cart that's actually standard-rated. Zero-rated and
   // exempt products (a per-product setting, not a blanket on/off) contribute
   // no VAT at all, matching how VAT actually works (these are legally
@@ -128,7 +128,7 @@ export const useCartStore = create((set, get) => ({
     }, 0)
     if (grossTaxable === 0) return 0
 
-    // A cart-level discount applies to the whole basket — prorate it across
+    // A cart-level discount applies to the whole basket, prorate it across
     // the taxable and non-taxable shares by their portion of the gross total.
     const totalAfterDiscount = get().getTotal()
     const taxableShare = grossTaxable / grossAll
@@ -142,7 +142,7 @@ export const useCartStore = create((set, get) => ({
     return get().getTotal() - get().getTax()
   },
 
-  // Customer pays exactly the shelf-price total — VAT is inside it
+  // Customer pays exactly the shelf-price total, VAT is inside it
   getGrandTotal: () => {
     return get().getTotal()
   },

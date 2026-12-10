@@ -1,4 +1,4 @@
-// Real, tenant-specific notifications — low stock alerts, kitchen orders
+// Real, tenant-specific notifications, low stock alerts, kitchen orders
 // ready to serve, and platform announcements. Shared by TopBar and the
 // full Notifications page so the two never drift out of sync.
 import { useState, useEffect, useCallback } from 'react'
@@ -22,7 +22,7 @@ function saveReadIds(ids) {
 }
 
 // Platform-wide announcements (trial reminders, product updates, etc.) are
-// operator/management noise for front-of-house staff — cashiers and shop
+// operator/management noise for front-of-house staff, cashiers and shop
 // assistants only need what affects the till: low stock and ready orders.
 const ANNOUNCEMENTS_HIDDEN_FOR = ['cashier', 'shop_assistant']
 
@@ -45,7 +45,7 @@ export function useTenantNotifications({ tenantId, posMode, role, userId, limit 
         : Promise.resolve({ data: [] }),
     ])
 
-    // Vendors also get a bell entry for approvals waiting on them — cheap
+    // Vendors also get a bell entry for approvals waiting on them, cheap
     // head-only counts, not full fetches, since this polls every minute.
     let pendingApprovals = 0
     if (role === 'vendor') {
@@ -59,7 +59,7 @@ export function useTenantNotifications({ tenantId, posMode, role, userId, limit 
       pendingApprovals = (counts || []).reduce((s, r) => s + (r?.count || 0), 0)
     }
 
-    // Shop Managers see the status of their own submitted changes — these
+    // Shop Managers see the status of their own submitted changes, these
     // apply immediately but revert automatically if the Vendor hasn't
     // approved them within 48 hours.
     let ownPendingChanges = []

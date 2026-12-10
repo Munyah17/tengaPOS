@@ -24,7 +24,7 @@ const CHECKOUT_SAFE_ERROR_PATTERNS = [
 // sellable-at-branch rule): a product belongs to its home branch
 // (branch_id) plus any extra branches granted in product_branches;
 // branch_id NULL with no grants is shared across every branch. A falsy
-// branchId means "no branch context" (e.g. vendor oversight views) —
+// branchId means "no branch context" (e.g. vendor oversight views) -
 // everything stays visible, same as before branch scoping existed.
 export function productVisibleAtBranch(product, branchId) {
   if (!branchId) return true
@@ -78,9 +78,9 @@ export async function insertProduct(tenantId, product) {
       sku: product.sku || null,
       barcode: product.barcode || null,
       price: parseOptionalMoney(product.price),
-      // landing price (what it cost you) — powers margins & AI insights
+      // landing price (what it cost you), powers margins & AI insights
       cost_price: parseOptionalMoney(product.landingPrice !== undefined && product.landingPrice !== '' ? product.landingPrice : product.costPrice),
-      // A service has no stock to run out of — always 0, never gated on
+      // A service has no stock to run out of, always 0, never gated on
       // the qty field the form hides for it (see process_checkout, which
       // also skips the stock check entirely when is_service is true).
       stock_qty: product.isService ? 0 : parseOptionalNumber(product.stock),
@@ -93,18 +93,18 @@ export async function insertProduct(tenantId, product) {
       attributes: product.attributes || {},
       branch_id: product.branchId || null,
       category_id: product.categoryId || null,
-      // Hardware Mode bulk/trade pricing — [{ min_qty, price }], highest
+      // Hardware Mode bulk/trade pricing, [{ min_qty, price }], highest
       // qualifying tier wins. Empty for every other tenant.
       price_tiers: (product.priceTiers || []).filter((t) => t.min_qty > 0 && t.price >= 0),
-      // Pharmacy Mode — 'otc' (default) needs nothing extra at checkout;
+      // Pharmacy Mode, 'otc' (default) needs nothing extra at checkout;
       // 'prescription'/'controlled' gate the sale on prescriber details.
       dispensing_class: product.dispensingClass || 'otc',
       controlled_schedule: product.dispensingClass === 'controlled' ? (product.controlledSchedule || null) : null,
-      // Pharmacy Mode — batch/expiry/storage detail, all optional.
+      // Pharmacy Mode, batch/expiry/storage detail, all optional.
       batch_no: product.batchNo || null,
       expiry_date: product.expiryDate || null,
       storage_location: product.storageLocation || null,
-      // Bar/Liquor Store Mode — gates the sale on an ID/age check at checkout.
+      // Bar/Liquor Store Mode, gates the sale on an ID/age check at checkout.
       age_restricted: product.ageRestricted === true,
       is_active: true,
       pos_visible: true,
@@ -292,17 +292,17 @@ export async function deleteProduct(id) {
 // ─── Checkout / POS ──────────────────────────────────────────────────────────
 
 export async function saveCheckout({ tenantId, branchId, userId, cartItems, paymentMethod, subtotal, tax, total, posMode, orderType, receiptNo: receiptNoIn, clientRef: clientRefIn, salespersonName, salespersonEmployeeNo, discountAuthId, customerDetails }, _retried = false) {
-  // clientRef is the real idempotency key — a UUID with no meaningful
+  // clientRef is the real idempotency key, a UUID with no meaningful
   // collision risk, generated once by the caller and reused on every retry
   // (a live retry queued after a network blip, or an offline-sync replay).
   // process_checkout runs the stock reservation + order + order_items +
-  // transaction as one atomic, idempotent call keyed on this — if this
+  // transaction as one atomic, idempotent call keyed on this, if this
   // exact clientRef was already processed, it returns that order instead
   // of reprocessing it.
   //
   // receiptNo is a SEPARATE, purely cosmetic printed number. It used to
   // double as the dedup key too, but its random suffix only had 10,000
-  // slots/tenant/day — busy tenants hit real collisions between totally
+  // slots/tenant/day, busy tenants hit real collisions between totally
   // unrelated sales, which silently short-circuited the second sale as
   // "already processed" (no new order, no stock decrement, no error).
   const receiptNo = receiptNoIn || generateReceiptNumber(null, cartItems?.[0]?.name)
@@ -350,7 +350,7 @@ export async function saveCheckout({ tenantId, branchId, userId, cartItems, paym
     // this as a generic failure means it gets queued offline and retried
     // forever with the same stale token, never actually reaching the
     // server. Refresh once and retry with the exact same clientRef/receiptNo
-    // (safe — process_checkout is idempotent on clientRef).
+    // (safe, process_checkout is idempotent on clientRef).
     if (!_retried && isStaleJwtError(error.message) && await refreshSessionOnce(supabase)) {
       return saveCheckout({
         tenantId, branchId, userId, cartItems, paymentMethod, subtotal, tax, total, posMode, orderType,
@@ -696,7 +696,7 @@ export async function completeKitchenOrder(orderId) {
 // ─── Staff ────────────────────────────────────────────────────────────────────
 
 export async function fetchStaff(tenantId) {
-  // users has no branch_id FK — embedding branches() breaks PostgREST
+  // users has no branch_id FK, embedding branches() breaks PostgREST
   const { data, error } = await supabase
     .from('users')
     .select('*')
@@ -751,7 +751,7 @@ export async function updateStaffName(userId, name) {
 // ─── Tasks ────────────────────────────────────────────────────────────────────
 
 export async function fetchTasks(tenantId) {
-  // Explicit aliases are required here — embedding `users` twice via two
+  // Explicit aliases are required here, embedding `users` twice via two
   // different FK hints with no alias makes PostgREST error on every single
   // call ("table name ... specified more than once"), which was silently
   // swallowed client-side and made every assigned task disappear.
@@ -1302,7 +1302,7 @@ export async function fetchBillOfMaterials(tenantId, finishedProductId) {
 }
 
 // Whole-tenant BOM, for the Production Reports component-consumption
-// breakdown — unlike fetchBillOfMaterials, not scoped to one finished product.
+// breakdown, unlike fetchBillOfMaterials, not scoped to one finished product.
 export async function fetchAllBillOfMaterials(tenantId) {
   const { data, error } = await supabase
     .from('bill_of_materials')
@@ -1313,7 +1313,7 @@ export async function fetchAllBillOfMaterials(tenantId) {
 }
 
 // Replaces the whole BOM for a finished product with the given component
-// list — simplest correct way to save an edited list (add/remove/change
+// list, simplest correct way to save an edited list (add/remove/change
 // qty) without diffing row by row.
 export async function saveBillOfMaterials(tenantId, finishedProductId, components) {
   const { error: delErr } = await supabase
@@ -1364,7 +1364,7 @@ export async function fetchProductionRunsInRange(tenantId, { startDate, endDate 
 
 // Consumes each BOM component's stock (scaled by qty) and adds qty to the
 // finished product's stock, atomically, via record_production_run(). If no
-// BOM is defined for this product yet, it just adds stock — see
+// BOM is defined for this product yet, it just adds stock, see
 // manufacturing_mode.sql.
 export async function recordProductionRun(tenantId, finishedProductId, qty, branchId, note) {
   const { data, error } = await supabase.rpc('record_production_run', {
@@ -1391,7 +1391,7 @@ export async function fetchPrescriptionDispenses(tenantId) {
   return data
 }
 
-// Compliance log for one dispensed line item — separate from the order
+// Compliance log for one dispensed line item, separate from the order
 // itself, and never blocks the sale if it fails (called best-effort after
 // checkout already succeeded, same as the ZIMRA fiscal submission).
 export async function recordPrescriptionDispense(tenantId, {
@@ -1656,7 +1656,7 @@ export async function fetchAgeVerifications(tenantId) {
   return data
 }
 
-// Compliance log for one age-restricted line item — separate from the order
+// Compliance log for one age-restricted line item, separate from the order
 // itself, and never blocks the sale if it fails (called best-effort after
 // checkout already succeeded, same as recordPrescriptionDispense).
 export async function recordAgeVerification(tenantId, {
@@ -1745,7 +1745,7 @@ export async function fetchUserBranchGrants(tenantId) {
   return data || []
 }
 
-// A staff member's HOME branch (users.branch_id) — vendor-only RPC.
+// A staff member's HOME branch (users.branch_id), vendor-only RPC.
 export async function setStaffHomeBranch(userId, branchId) {
   const { error } = await supabase.rpc('set_user_home_branch', { p_user_id: userId, p_branch_id: branchId })
   if (error) throw error
@@ -1789,7 +1789,7 @@ export async function fetchReportMetrics(tenantId, { startDate, endDate } = {}) 
       .gte('created_at', periodStart)
       .lte('created_at', periodEnd),
 
-    // Last 6 months, grouped by month (fetch raw, group client-side) —
+    // Last 6 months, grouped by month (fetch raw, group client-side) -
     // always the rolling window, independent of the period filter
     supabase
       .from('transactions')
@@ -1920,7 +1920,7 @@ export async function fetchAllTenantData(tenantId) {
   }
 }
 
-// Raw transactions for a specific date range — used for formatted report
+// Raw transactions for a specific date range, used for formatted report
 // exports (custom range or quick presets like "This Week", "Yesterday").
 export async function fetchTransactionsInRange(tenantId, startISO, endISO) {
   const { data, error } = await supabase
@@ -1952,7 +1952,7 @@ export async function fetchDashboardMetrics(tenantId) {
   weekStart.setDate(weekStart.getDate() - 6)
 
   const [txRes, weekTxRes, productRes, staffRes, recentRes, itemsRes] = await Promise.all([
-    // Today's transactions — reference + order_id power the dashboard's
+    // Today's transactions, reference + order_id power the dashboard's
     // end-of-day "verify by receipt number" drill-down, and order_id lets
     // workshop mode tell job-card billings apart from counter sales.
     supabase
@@ -2063,7 +2063,7 @@ export async function fetchDashboardMetrics(tenantId) {
 
 // Per-branch rollup for the Branches page: revenue/order counts from
 // transactions, staff counts (home + extra grants), product counts
-// (home + grants), top sellers, and low-stock items — all real queries,
+// (home + grants), top sellers, and low-stock items, all real queries,
 // previously this page rendered hardcoded zeros.
 export async function fetchBranchOverview(tenantId) {
   const since90 = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString()
@@ -2334,7 +2334,7 @@ export async function fetchReceiptConfigs(tenantId) {
  *  scope) and prefers whichever is actually filled in. A session with no
  *  branch pinned (or one that briefly doesn't match) used to fall straight to
  *  the tenant-wide default row even when that row had never been configured
- *  — printing a blank/placeholder-looking receipt even though the tenant had
+ * , printing a blank/placeholder-looking receipt even though the tenant had
  *  real details saved under a specific branch. Once a tenant has configured
  *  anything, no session should ever see a blank receipt again. */
 export async function fetchEffectiveReceiptConfig(tenantId, branchId) {
@@ -2393,7 +2393,7 @@ export async function uploadDocumentLogo(tenantId, file) {
   return data.publicUrl
 }
 
-/** Everything currently waiting on the Vendor's decision, in one call —
+/** Everything currently waiting on the Vendor's decision, in one call -
  *  receipt-config drafts, void/return requests and validations, and Paynow
  *  sessions needing manual review. Powers the Requests page and the
  *  dashboard notice. */
@@ -2792,7 +2792,7 @@ export async function deleteCustomer(id) {
 
 // Best-effort: reuse an existing customer (matched by phone, then by exact
 // name) so repeat customers build up one real record instead of a fresh
-// free-text entry every time a quote/invoice is made out to them — used by
+// free-text entry every time a quote/invoice is made out to them, used by
 // Invoicing.jsx, which (unlike Job Cards) doesn't force an explicit
 // select-or-create choice. Never throws; a failure here shouldn't block
 // saving the document itself.
@@ -2868,7 +2868,7 @@ export async function createJobCard(tenantId, { branchId, customerId, vehicleId,
   return data
 }
 
-// ─── Technicians (Workshop Mode master data — never log in) ───────────────────
+// ─── Technicians (Workshop Mode master data, never log in) ───────────────────
 
 export async function fetchTechnicians(tenantId) {
   const { data, error } = await supabase

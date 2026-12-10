@@ -7,7 +7,7 @@ import { useAuthStore, NAV_PERMISSIONS, firstAllowedPath } from '@/stores/authSt
 import AppLayout from '@/components/layout/AppLayout'
 import AdminLayout from '@/components/admin/AdminLayout'
 
-// Route-level code splitting — each page ships as its own chunk instead of
+// Route-level code splitting, each page ships as its own chunk instead of
 // one ~2.5MB bundle everyone downloads before anything renders, regardless
 // of which single page they actually landed on.
 const Landing = lazy(() => import('@/pages/Landing'))
@@ -163,7 +163,7 @@ function DashboardGate() {
   return PERSONAL_DASHBOARD_ROLES.includes(role) ? <MyDashboard /> : <Dashboard />
 }
 
-// Sidebar links already hide pages a role can't use, but that's cosmetic —
+// Sidebar links already hide pages a role can't use, but that's cosmetic -
 // this is the actual access control: a cashier typing /app/settings in the
 // URL bar must not reach it just because ProtectedRoute passed.
 function RequireNav({ navKey, children }) {

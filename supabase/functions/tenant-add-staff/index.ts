@@ -1,4 +1,4 @@
-// Tenant (vendor) staff creation — a Vendor/Shop Manager adds staff directly,
+// Tenant (vendor) staff creation, a Vendor/Shop Manager adds staff directly,
 // with a password, no invitation link. Mirrors create-staff for the platform
 // side, but scoped to the caller's own tenant and tenant-level roles only.
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
@@ -56,7 +56,7 @@ serve(async (req) => {
     if (cleanUsername && !/^[a-z0-9._-]{3,30}$/.test(cleanUsername)) {
       return json({ error: 'Username must be 3-30 characters: letters, numbers, dots, underscores, or hyphens only' }, 400)
     }
-    // Every tenant has exactly one Vendor (the business owner) — that
+    // Every tenant has exactly one Vendor (the business owner), that
     // account is created once, at signup. Staff can only ever be added as
     // one of the roles below.
     if (!TENANT_ROLES.includes(role)) {
@@ -67,7 +67,7 @@ serve(async (req) => {
     }
 
     // Vendor-only branch grants (see 1787100000): a shop_manager may add
-    // staff, but only into branches THEY are assigned to — their own access
+    // staff, but only into branches THEY are assigned to, their own access
     // was granted by the Vendor, and they can't widen it for new hires.
     if (callerRow.role === 'shop_manager') {
       const { data: callerUser } = await admin
@@ -84,7 +84,7 @@ serve(async (req) => {
           .filter(Boolean)
       )
       if (!allowedBranchIds.size) {
-        return json({ error: 'Your account has no branch assigned — ask the business owner to assign you one first' }, 403)
+        return json({ error: 'Your account has no branch assigned, ask the business owner to assign you one first' }, 403)
       }
       if (branch_id && !allowedBranchIds.has(branch_id)) {
         return json({ error: 'You can only add staff to branches you are assigned to' }, 403)
@@ -121,7 +121,7 @@ serve(async (req) => {
       // earlier attempt that never got its public.users row created (see
       // 1785683005_signup_trigger_self_heal.sql for the same class of bug
       // on the signup path). If nothing in public.users/app_users claims
-      // this email, it's an orphan blocking a legitimately new attempt —
+      // this email, it's an orphan blocking a legitimately new attempt -
       // clean it up and retry once instead of permanently refusing this
       // email.
       const { data: existing } = await admin.auth.admin.listUsers()
@@ -160,7 +160,7 @@ serve(async (req) => {
       await admin.auth.admin.deleteUser(created.user.id)
       // Only show username-specific error if it's actually the username constraint
       const msg = insertErr.message?.includes('users_tenant_username_key')
-        ? 'That username is already taken in your business — try another'
+        ? 'That username is already taken in your business, try another'
         : insertErr.message || 'Failed to create staff member'
       return json({ error: msg }, 400)
     }

@@ -12,7 +12,7 @@ import { isDemoRoute } from '@/lib/demoMode'
 import { exitDemoMode } from '@/lib/demoAuth'
 import SyncQueueManager from './SyncQueueManager'
 
-// Retail/Restaurant/Workshop/Hardware/Manufacturing/Pharmacy — same modes as
+// Retail/Restaurant/Workshop/Hardware/Manufacturing/Pharmacy, same modes as
 // Sidebar.jsx and AdminTenants.jsx's Business Modes control. A tenant only
 // ever sees the modes Super Admin actually enabled for it (tenant.enabled_modes).
 const MODE_META = {

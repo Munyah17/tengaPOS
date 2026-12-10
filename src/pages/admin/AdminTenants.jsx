@@ -34,10 +34,10 @@ const TEAM_SIZE_LABELS = { '1-5': '1–5', '6-15': '6–15', '16-30': '16–30',
 const PLAN_PREF_LABELS = { byod: 'BYOD (own device)', combo: 'Hardware Combo', undecided: 'Not sure yet' }
 
 // Every paid add-on's unlock flag is included here too, so a custom
-// Enterprise/Business plan can grant or revoke any single feature by hand —
-// independent of that add-on's own request/approve flow — instead of being
+// Enterprise/Business plan can grant or revoke any single feature by hand -
+// independent of that add-on's own request/approve flow, instead of being
 // limited to whatever the plan-tier defaults bundle together.
-// Only flags the app actually enforces are listed — toggles for
+// Only flags the app actually enforces are listed, toggles for
 // pos/inventory/kitchen/etc. used to appear here but nothing in the
 // tenant app ever read them, so admins could "disable" features that
 // kept working. max_users_per_branch and branches/reports limits live
@@ -337,7 +337,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
     if (newStatus) {
       updates.status = newStatus
     }
-    // Assigning a plan ends the trial — whether that happens by approving a
+    // Assigning a plan ends the trial, whether that happens by approving a
     // pending signup, or by picking a plan for a tenant already active on trial
     // (isPending is false there, so the old check below never fired and the
     // trial banner kept showing even after a real plan was assigned).
@@ -353,7 +353,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
     // flips the flag back off whenever that expiry is past. If the admin
     // turns a flag ON while a stale expiry is still sitting on the tenant,
     // the feature "turns itself off" within the hour. Clearing the stale
-    // expiry marks it an indefinite manual grant — a future paid expiry is
+    // expiry marks it an indefinite manual grant, a future paid expiry is
     // left untouched so paid periods still auto-lock at expiry + grace.
     const ADDON_EXPIRY_COL = {
       accounting_erp: 'accounting_erp_expires_at',
@@ -375,7 +375,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
     if (error) {
       toast.error(error.message)
     } else if (!updated || updated.length === 0) {
-      // RLS silently blocked the write — surface it instead of a false success
+      // RLS silently blocked the write, surface it instead of a false success
       toast.error('Update blocked by database permissions. Run the super_admin_launch.sql migration in Supabase.')
     } else {
       const action = newStatus === 'active' && isPending ? 'tenant_approved'
@@ -1268,7 +1268,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
 // For businesses onboarded over the phone/WhatsApp, or any case where a
 // tenant shouldn't have to go through the public /register + approval flow.
 // Creates the tenant, the vendor's auth account, and the main branch as one
-// atomic unit (see supabase/functions/admin-create-tenant) — status is
+// atomic unit (see supabase/functions/admin-create-tenant), status is
 // 'active' immediately since the Super Admin creating it directly is itself
 // the approval.
 function CreateTenantModal({ onClose, onCreated }) {

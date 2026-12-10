@@ -47,7 +47,7 @@ BEGIN
     RAISE EXCEPTION 'Return request not found or not awaiting validation';
   END IF;
 
-  -- Only restore stock when the goods actually came back sellable —
+  -- Only restore stock when the goods actually came back sellable -
   -- damaged/not-returnable goods still get refunded below (already
   -- decided when the return was requested/approved) but never silently
   -- re-enter inventory that could get sold again.
