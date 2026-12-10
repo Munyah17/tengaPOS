@@ -25,6 +25,7 @@ import { isNetworkError } from '@/lib/authRetry'
 import { generateUUID } from '@/lib/uuid'
 import { supabase } from '@/lib/supabase'
 import { useFiscalStore } from '@/stores/fiscalStore'
+import { edgeErrorMessage } from '@/lib/fiscalApi'
 import toast from 'react-hot-toast'
 
 const restaurantCategories = [
@@ -583,20 +584,21 @@ export default function POS() {
               },
             },
           )
-          if (!fdmsErr && fdmsData && !fdmsData.error) {
-            fiscal.incrementReceiptNo()
-            if (fdmsData.fdmsHash) fiscal.setLastReceiptHash(fdmsData.fdmsHash)
-            fdmsQrUrl = fdmsData.receiptQrUrl || null
-            if (fdmsData.warning) {
-              toast(`Fiscalised locally — ZIMRA unreachable: ${fdmsData.warning}`, { duration: 5000 })
-            }
+          if (fdmsErr || !fdmsData || fdmsData.error) {
+            throw new Error(fdmsData?.error || await edgeErrorMessage(fdmsErr) || 'No response from ZIMRA')
+          }
+          fiscal.incrementReceiptNo()
+          if (fdmsData.fdmsHash) fiscal.setLastReceiptHash(fdmsData.fdmsHash)
+          fdmsQrUrl = fdmsData.receiptQrUrl || null
+          if (fdmsData.validationErrors?.length) {
+            toast(`ZIMRA accepted the receipt with warnings: ${fdmsData.validationErrors.map((v) => v.validationErrorCode).join(', ')}`, { duration: 6000 })
           }
         } catch (fiscalErr) {
           // Non-blocking — the sale is already saved; fiscal failure is not
           // fatal, but it MUST be visible: a sale that never reached ZIMRA
           // is a compliance gap the cashier needs to know about.
           console.error('Fiscal submission failed after checkout:', fiscalErr)
-          toast.error('Sale completed, but fiscal submission failed — flag this receipt for review', { duration: 6000 })
+          toast.error(`Sale completed, but NOT fiscalised: ${fiscalErr.message}`, { duration: 8000 })
         }
       }
     }

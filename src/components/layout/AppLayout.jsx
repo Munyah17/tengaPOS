@@ -8,7 +8,7 @@ import BottomNav from './BottomNav'
 import { useAuthStore, ROLE_LABELS } from '@/stores/authStore'
 import { useThemeStore } from '@/stores/themeStore'
 import { useReceiptConfigStore } from '@/stores/receiptConfigStore'
-import { useFiscalStore } from '@/stores/fiscalStore'
+import { useFiscalStore, FISCAL_CONFIG_COLUMNS } from '@/stores/fiscalStore'
 import { startBackgroundSync } from '@/lib/offlineSync'
 import { fetchEffectiveReceiptConfig } from '@/lib/db'
 import { fetchBranches, fetchUserBranches } from '@/lib/dataLayer'
@@ -96,7 +96,7 @@ export default function AppLayout() {
     const loadFiscalConfig = () => loadWithOfflineCache(
       ['fiscalConfig', tenant.id],
       () => supabase.from('tenant_fiscal_configs')
-        .select('*')
+        .select(FISCAL_CONFIG_COLUMNS)
         .eq('tenant_id', tenant.id)
         .maybeSingle()
         .then(({ data, error }) => { if (error) throw error; return data }),

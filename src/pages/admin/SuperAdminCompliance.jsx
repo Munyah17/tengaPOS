@@ -1,3 +1,4 @@
+import { FISCAL_CONFIG_COLUMNS } from '@/stores/fiscalStore'
 import { useEffect, useState } from 'react'
 import { Eye, CheckCircle, XCircle, AlertTriangle } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
@@ -9,7 +10,7 @@ export default function SuperAdminCompliance() {
   useEffect(() => {
     supabase
       .from('tenant_fiscal_configs')
-      .select('*, tenants(name, slug, status)')
+      .select(`${FISCAL_CONFIG_COLUMNS}, id, updated_at, tenants(name, slug, status)`)
       .order('updated_at', { ascending: false })
       .then(({ data }) => {
         setRows(data || [])

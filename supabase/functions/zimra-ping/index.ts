@@ -1,87 +1,42 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+/**
+ * ZIMRA FDMS — Test connection. Pings FDMS with the device certificate and
+ * syncs the fiscal day status ZIMRA holds for the device.
+ */
+import {
+  authorizeFiscalCaller, corsHeaders, errorResponse, fdmsFetch, HttpError, json, loadFiscalConfig, requireDeviceId,
+} from '../_shared/fdms.ts'
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
+const localDayStatus = (s?: string) =>
+  s === 'FiscalDayOpened' || s === 'FiscalDayCloseFailed' ? 'open' : s === 'FiscalDayCloseInitiated' ? 'closing' : 'closed'
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
-
   try {
-    const { tenant_id, deviceID } = await req.json()
+    const { tenant_id } = await req.json()
+    if (!tenant_id) throw new HttpError(400, 'tenant_id required')
+    const { admin } = await authorizeFiscalCaller(req, tenant_id)
+    const cfg = await loadFiscalConfig(admin, tenant_id)
+    const deviceId = requireDeviceId(cfg)
 
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
-    )
+    const ping = await fdmsFetch<{ reportingFrequency?: number }>(cfg, `/Device/v1/${deviceId}/Ping`, { body: {} })
+    // deno-lint-ignore no-explicit-any
+    const status = await fdmsFetch<any>(cfg, `/Device/v1/${deviceId}/GetStatus`, { method: 'GET' })
 
-    // Caller must be signed in; when a tenant_id is supplied it must be
-    // their own (the ping reads that tenant's fiscal device config).
-    const jwt = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
-    const { data: { user: caller } } = await supabase.auth.getUser(jwt)
-    if (!caller) {
-      return new Response(JSON.stringify({ error: 'Not authenticated' }), {
-        status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-    if (tenant_id) {
-      const { data: callerRow } = await supabase
-        .from('users').select('tenant_id, is_active').eq('id', caller.id).maybeSingle()
-      if (!callerRow?.is_active || callerRow.tenant_id !== tenant_id) {
-        return new Response(JSON.stringify({ error: 'Not authorized for this tenant' }), {
-          status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        })
-      }
-    }
+    const fiscalDayStatus = localDayStatus(status.fiscalDayStatus)
+    await admin.from('tenant_fiscal_configs').update({
+      fiscal_day_status: fiscalDayStatus,
+      ...(status.lastFiscalDayNo ? { fiscal_day_no: status.lastFiscalDayNo } : {}),
+      updated_at: new Date().toISOString(),
+    }).eq('tenant_id', tenant_id)
 
-    let device_id = deviceID
-    let model_name = 'tengaPOS-v2'
-    let model_version = '2.0.0'
-
-    if (tenant_id) {
-      const { data: cfg } = await supabase
-        .from('tenant_fiscal_configs')
-        .select('device_id, device_model_name, device_model_version_no')
-        .eq('tenant_id', tenant_id)
-        .maybeSingle()
-      if (cfg) {
-        device_id = cfg.device_id || device_id
-        model_name = cfg.device_model_name || model_name
-        model_version = cfg.device_model_version_no || model_version
-      }
-    }
-
-    if (!device_id) {
-      return new Response(JSON.stringify({ error: 'Device ID not configured' }), {
-        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-
-    const baseUrl = Deno.env.get('ZIMRA_BASE_URL') || 'https://fdms.zimra.co.zw'
-    const res = await fetch(`${baseUrl}/Device/v1/${device_id}/ping`, {
-      method: 'GET',
-      headers: {
-        'DeviceID': String(device_id),
-        'DeviceModelName': model_name,
-        'DeviceModelVersion': model_version,
-      },
+    return json({
+      success: true,
+      reportingFrequency: ping.reportingFrequency,
+      fiscalDayStatus,
+      zimraFiscalDayStatus: status.fiscalDayStatus,
+      lastFiscalDayNo: status.lastFiscalDayNo ?? null,
+      lastReceiptGlobalNo: status.lastReceiptGlobalNo ?? null,
+      environment: cfg.fdms_environment || 'production',
     })
-
-    if (res.ok) {
-      return new Response(JSON.stringify({ success: true, status: 'reachable' }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-
-    const body = await res.text()
-    return new Response(
-      JSON.stringify({ error: `ZIMRA FDMS returned ${res.status}: ${body}` }),
-      { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
-    )
-  } catch (err) {
-    return new Response(JSON.stringify({ error: err.message }), {
-      status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    })
-  }
+  } catch (err) { return errorResponse(err) }
 })

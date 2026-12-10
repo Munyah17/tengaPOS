@@ -5,6 +5,10 @@
  */
 import { create } from 'zustand'
 
+// Never select the device private key / certificate into the browser.
+export const FISCAL_CONFIG_COLUMNS =
+  'tenant_id, device_id, activation_key, device_serial_no, device_model_name, device_model_version_no, tin, vat_number, taxpayer_name, branch_name, branch_address, branch_contacts, is_enabled, is_registered, certificate_valid_till, qr_url, fdms_environment, fiscal_day_status, fiscal_day_no, last_receipt_global_no, last_receipt_hash'
+
 export const useFiscalStore = create((set, get) => ({
   // Credentials — populated by loadFromDB()
   deviceID:             '',
@@ -46,7 +50,7 @@ export const useFiscalStore = create((set, get) => ({
     isEnabled:            row.is_enabled            ?? false,
     isRegistered:         row.is_registered         ?? false,
     certificateValidTill: row.certificate_valid_till ?? null,
-    qrUrl:                row.qr_url               || 'https://www.zimra.co.zw/verify',
+    qrUrl:                row.qr_url               || 'https://fdms.zimra.co.zw',
     fiscalDayStatus:      row.fiscal_day_status     || 'closed',
     fiscalDayNo:          row.fiscal_day_no         ?? 0,
     lastReceiptGlobalNo:  row.last_receipt_global_no ?? 0,

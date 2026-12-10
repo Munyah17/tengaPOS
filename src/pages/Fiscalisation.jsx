@@ -3,9 +3,9 @@ import {
   Cpu, CheckCircle, AlertTriangle, Loader, Power, PowerOff,
   Calendar, Hash, Wifi, ToggleLeft, ToggleRight, Sun, Moon,
 } from 'lucide-react'
-import { useFiscalStore } from '@/stores/fiscalStore'
+import { useFiscalStore, FISCAL_CONFIG_COLUMNS } from '@/stores/fiscalStore'
 import { useAuthStore } from '@/stores/authStore'
-import { pingDevice, registerDevice } from '@/lib/fiscalApi'
+import { pingDevice, registerDevice, edgeErrorMessage } from '@/lib/fiscalApi'
 import { supabase } from '@/lib/supabase'
 import { loadWithOfflineCache } from '@/lib/offlineCache'
 import toast from 'react-hot-toast'
@@ -29,6 +29,7 @@ export default function Fiscalisation() {
     branchName: fiscal.branchName,
     branchAddress: fiscal.branchAddress,
     branchContacts: fiscal.branchContacts,
+    environment: 'production',
   })
   const [pingLoading, setPingLoading] = useState(false)
   const [dayLoading, setDayLoading] = useState(false)
@@ -39,7 +40,7 @@ export default function Fiscalisation() {
     const loadFiscalConfig = () => loadWithOfflineCache(
       ['fiscalConfig', tenant.id],
       () => supabase.from('tenant_fiscal_configs')
-        .select('*')
+        .select(FISCAL_CONFIG_COLUMNS)
         .eq('tenant_id', tenant.id)
         .maybeSingle()
         .then(({ data, error }) => { if (error) throw error; return data }),
@@ -58,6 +59,7 @@ export default function Fiscalisation() {
             branchName:           data.branch_name           || '',
             branchAddress:        data.branch_address        || '',
             branchContacts:       data.branch_contacts       || '',
+            environment:          data.fdms_environment      || 'production',
           })
         },
       },
@@ -73,17 +75,12 @@ export default function Fiscalisation() {
     setDayLoading(true)
     try {
       const { data, error } = await supabase.functions.invoke('zimra-open-day', { body: { tenant_id: tenant.id } })
-      if (error) throw new Error(error.message)
+      if (error) throw new Error(await edgeErrorMessage(error))
       if (data?.error) throw new Error(data.error)
-      if (data?.warning) {
-        toast(`Fiscal day opened locally (ZIMRA unreachable: ${data.warning})`, { duration: 6000 })
-        fiscal.setFiscalDayStatus('open')
-      } else {
-        toast.success(`Fiscal day #${data.fiscalDayNo} opened successfully`)
-        fiscal.setFiscalDayStatus('open')
-      }
+      toast.success(`Fiscal day #${data.fiscalDayNo} ${data.alreadyOpen ? 'is already open at ZIMRA' : 'opened successfully'}`)
+      fiscal.setFiscalDayStatus('open', data.fiscalDayNo)
     } catch (err) {
-      toast.error(err.message || 'Failed to open fiscal day')
+      toast.error(err.message || 'Failed to open fiscal day', { duration: 9000 })
     } finally {
       setDayLoading(false)
     }
@@ -94,17 +91,12 @@ export default function Fiscalisation() {
     setDayLoading(true)
     try {
       const { data, error } = await supabase.functions.invoke('zimra-close-day', { body: { tenant_id: tenant.id } })
-      if (error) throw new Error(error.message)
+      if (error) throw new Error(await edgeErrorMessage(error))
       if (data?.error) throw new Error(data.error)
-      if (data?.warning) {
-        toast(`Fiscal day closed locally (ZIMRA unreachable: ${data.warning})`, { duration: 6000 })
-        fiscal.setFiscalDayStatus('closed')
-      } else {
-        toast.success(`Fiscal day #${data.fiscalDayNo} closed — ${data.receiptCount} receipts, total ${data.totalSales?.toFixed(2)}`)
-        fiscal.setFiscalDayStatus('closed')
-      }
+      toast.success(data.pending ? `Fiscal day #${data.fiscalDayNo} close sent — ZIMRA is still processing it` : `Fiscal day #${data.fiscalDayNo} closed — ${data.receiptCount} receipts, total ${data.totalSales?.toFixed(2)}`)
+      fiscal.setFiscalDayStatus(data.pending ? 'closing' : 'closed')
     } catch (err) {
-      toast.error(err.message || 'Failed to close fiscal day')
+      toast.error(err.message || 'Failed to close fiscal day', { duration: 9000 })
     } finally {
       setDayLoading(false)
     }
@@ -113,27 +105,33 @@ export default function Fiscalisation() {
   const updateForm = (field) => (e) =>
     setFiscalForm((prev) => ({ ...prev, [field]: e.target.value }))
 
+  const saveConfig = async () => {
+    const { error } = await supabase
+      .from('tenant_fiscal_configs')
+      .upsert({
+        tenant_id:              tenant.id,
+        device_id:              String(fiscalForm.deviceID || '').trim() || null,
+        activation_key:         String(fiscalForm.activationKey || '').trim() || null,
+        device_serial_no:       String(fiscalForm.deviceSerialNo || '').trim() || null,
+        device_model_name:      fiscalForm.deviceModelName       || 'tengaPOS-v2',
+        device_model_version_no: fiscalForm.deviceModelVersionNo || '2.0.0',
+        tin:                    fiscalForm.tin                   || null,
+        vat_number:             fiscalForm.vatNumber             || null,
+        branch_name:            fiscalForm.branchName            || null,
+        branch_address:         fiscalForm.branchAddress         || null,
+        branch_contacts:        fiscalForm.branchContacts        || null,
+        // The environment is fixed once ZIMRA has issued the certificate.
+        ...(fiscal.isRegistered ? {} : { fdms_environment: fiscalForm.environment || 'production' }),
+        updated_at:             new Date().toISOString(),
+      }, { onConflict: 'tenant_id' })
+    if (error) throw error
+    fiscal.setConfig(fiscalForm)
+  }
+
   const handleSave = async () => {
     if (!tenant?.id) return
     try {
-      const { error } = await supabase
-        .from('tenant_fiscal_configs')
-        .upsert({
-          tenant_id:              tenant.id,
-          device_id:              fiscalForm.deviceID              || null,
-          activation_key:         fiscalForm.activationKey         || null,
-          device_serial_no:       fiscalForm.deviceSerialNo        || null,
-          device_model_name:      fiscalForm.deviceModelName       || 'tengaPOS-v2',
-          device_model_version_no: fiscalForm.deviceModelVersionNo || '2.0.0',
-          tin:                    fiscalForm.tin                   || null,
-          vat_number:             fiscalForm.vatNumber             || null,
-          branch_name:            fiscalForm.branchName            || null,
-          branch_address:         fiscalForm.branchAddress         || null,
-          branch_contacts:        fiscalForm.branchContacts        || null,
-          updated_at:             new Date().toISOString(),
-        }, { onConflict: 'tenant_id' })
-      if (error) throw error
-      fiscal.setConfig(fiscalForm)
+      await saveConfig()
       toast.success('ZIMRA configuration saved')
     } catch (err) {
       toast.error(err.message || 'Failed to save configuration')
@@ -159,22 +157,21 @@ export default function Fiscalisation() {
 
   const handleRegisterDevice = async () => {
     if (!tenant?.id) { toast.error('Not authenticated'); return }
-    if (!fiscalForm.activationKey) { toast.error('Enter activation key from ZIMRA'); return }
+    if (!/^\d+$/.test(String(fiscalForm.deviceID || '').trim())) { toast.error('Device ID must be the number ZIMRA issued (digits only)'); return }
+    if (String(fiscalForm.activationKey || '').trim().length !== 8) { toast.error('Activation key must be exactly 8 characters'); return }
+    if (!String(fiscalForm.deviceSerialNo || '').trim()) { toast.error('Enter the device serial number'); return }
     if (!isSupabaseConfigured) { toast.error('Service not available — contact support'); return }
 
     setRegisterLoading(true)
     try {
-      const result = await registerDevice({
-        tenantId: tenant.id,
-        activationKey: fiscalForm.activationKey,
-        tin: fiscalForm.tin,
-        vatNumber: fiscalForm.vatNumber
-      })
+      await saveConfig()
+      const result = await registerDevice({ tenantId: tenant.id, environment: fiscalForm.environment })
       if (result?.error) throw new Error(result.error)
-      toast.success('Device registered with ZIMRA! Ready to use.')
+      toast.success(`Device registered with ZIMRA${result?.taxpayerName ? ` for ${result.taxpayerName}` : ''}. Open a fiscal day to start.`)
       fiscal.setRegistered(true)
+      window.dispatchEvent(new Event('tengapos:force-refresh'))
     } catch (err) {
-      toast.error('Registration failed: ' + (err.message || 'Unknown error'))
+      toast.error('Registration failed: ' + (err.message || 'Unknown error'), { duration: 9000 })
     } finally {
       setRegisterLoading(false)
     }
@@ -197,14 +194,11 @@ export default function Fiscalisation() {
     }
     setPingLoading(true)
     try {
-      await pingDevice({ deviceID: fiscalForm.deviceID })
-      toast.success('ZIMRA FDMS is reachable — device connected!')
+      const res = await pingDevice({ tenantId: tenant.id })
+      if (res?.fiscalDayStatus) fiscal.setFiscalDayStatus(res.fiscalDayStatus, res.lastFiscalDayNo ?? undefined)
+      toast.success(`Connected to ZIMRA (${res?.environment === 'test' ? 'test' : 'live'}) — fiscal day is ${res?.fiscalDayStatus || 'closed'}`)
     } catch (err) {
-      const msg = err?.message || ''
-      toast.error(msg.includes('FunctionNotFound') || msg.includes('404')
-        ? 'ZIMRA service unavailable — contact support. Check: 1) Edge functions deployed 2) ZIMRA_BASE_URL set 3) Device exists'
-        : `Connection failed: ${msg || 'Unknown error'}`
-      )
+      toast.error(`Connection failed: ${err?.message || 'Unknown error'}`, { duration: 9000 })
     } finally {
       setPingLoading(false)
     }
@@ -302,6 +296,18 @@ export default function Fiscalisation() {
               <h2 className="font-bold text-slate-900 dark:text-white">Device Credentials</h2>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label className={labelClass}>ZIMRA Environment</label>
+                <select
+                  value={fiscalForm.environment}
+                  onChange={updateForm('environment')}
+                  disabled={locked || fiscal.isRegistered}
+                  className={inputClass}
+                >
+                  <option value="production">Live (fdmsapi.zimra.co.zw)</option>
+                  <option value="test">Test (fdmsapitest.zimra.co.zw)</option>
+                </select>
+              </div>
               <div>
                 <label className={labelClass}>Device ID</label>
                 <input
@@ -310,7 +316,7 @@ export default function Fiscalisation() {
                   onChange={updateForm('deviceID')}
                   disabled={locked}
                   className={inputClass}
-                  placeholder="e.g. ZW123456"
+                  placeholder="e.g. 12345"
                 />
               </div>
               <div>
@@ -453,12 +459,12 @@ export default function Fiscalisation() {
                 onClick={handleRegisterDevice}
                 disabled={
                   registerLoading || locked || !isSupabaseConfigured
-                  || !fiscalForm.deviceID || !fiscalForm.activationKey
+                  || !fiscalForm.deviceID || !fiscalForm.activationKey || !fiscalForm.deviceSerialNo
                 }
                 className="flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
                 title={
-                  !fiscalForm.deviceID || !fiscalForm.activationKey
-                    ? 'Enter and save Device ID + Activation Key first'
+                  !fiscalForm.deviceID || !fiscalForm.activationKey || !fiscalForm.deviceSerialNo
+                    ? 'Enter Device ID, Activation Key and Serial Number first'
                     : 'Register this device with ZIMRA FDMS'
                 }
               >

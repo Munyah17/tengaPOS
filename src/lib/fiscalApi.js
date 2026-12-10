@@ -11,7 +11,13 @@ import { supabase } from '@/lib/supabase'
 
 async function callEdgeFunction(name, body) {
   const { data, error } = await supabase.functions.invoke(name, { body })
-  if (error) throw new Error(error.message)
+  if (error) {
+    // Non-2xx responses carry the real reason in the JSON body.
+    let detail = null
+    try { detail = (await error.context?.json?.())?.error } catch { /* not JSON */ }
+    throw new Error(detail || error.message)
+  }
+  if (data?.error) throw new Error(data.error)
   return data
 }
 
@@ -47,11 +53,11 @@ export async function closeFiscalDay({ tenantId, deviceID, fiscalDayNo, counters
   return callEdgeFunction('zimra-close-day', { tenant_id: tenantId, deviceID, fiscalDayNo, counters })
 }
 
-export async function registerDevice({ tenantId, activationKey, tin, vatNumber }) {
-  return callEdgeFunction('zimra-register-device', {
-    tenant_id: tenantId,
-    activation_key: activationKey,
-    tin,
-    vat_number: vatNumber
-  })
+export async function registerDevice({ tenantId, environment }) {
+  return callEdgeFunction('zimra-register-device', { tenant_id: tenantId, environment })
+}
+
+/** Reason from a failed supabase.functions.invoke() call. */
+export async function edgeErrorMessage(error) {
+  try { return (await error?.context?.json?.())?.error || error?.message } catch { return error?.message }
 }

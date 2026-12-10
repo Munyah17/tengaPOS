@@ -15,7 +15,7 @@ export const DEFAULT_FISCAL_PRICING = {
   monthly:   { price: 20,  months: 1,  label: 'Monthly' },
   quarterly: { price: 50,  months: 3,  label: '3 Months' },
   halfyear:  { price: 90,  months: 6,  label: '6 Months' },
-  yearly:    { price: 170, months: 12, label: 'Yearly' },
+  yearly:    { price: 180, months: 12, label: 'Yearly' },
 }
 
 export async function getSetting(key, fallback = null) {

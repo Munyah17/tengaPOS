@@ -134,11 +134,16 @@ serve(async (req) => {
       renewal.setMonth(renewal.getMonth() + months)
 
       if (isFiscal) {
-        // Unlock the ZIMRA Fiscalisation add-on for the paid period
-        const { data: t } = await admin.from('tenants').select('features').eq('id', checkout.tenant_id).maybeSingle()
+        // Unlock for the paid period. Periods end on the 1st of a month: paid
+        // on day 1-15 counts from this month's 1st, day 16+ from next month's.
+        const { data: t } = await admin.from('tenants').select('features, fiscal_expires_at').eq('id', checkout.tenant_id).maybeSingle()
+        const { data: fiscalExpiry, error: fiscalErr } = await admin.rpc('fiscal_period_end', {
+          p_paid_at: now.toISOString(), p_current_expiry: t?.fiscal_expires_at ?? null, p_months: months,
+        })
+        if (fiscalErr || !fiscalExpiry) throw new Error(`fiscal_period_end failed: ${fiscalErr?.message}`)
         await admin.from('tenants').update({
           features: { ...(t?.features || {}), fiscalisation: true },
-          fiscal_expires_at: renewal.toISOString(),
+          fiscal_expires_at: fiscalExpiry,
         }).eq('id', checkout.tenant_id)
       } else if (isAccountingErp) {
         // Unlock the Accounting & ERP bundle for the paid period. Monthly
