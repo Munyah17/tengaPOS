@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { fdmsDate, fdmsBaseUrl, fdmsHeaders, fdmsFetch } from '../_shared/fdms.ts'
+import { fdmsDate, fdmsBaseUrl, fdmsHeaders, fdmsFetch, fdmsErrorMessage } from '../_shared/fdms.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -88,8 +88,7 @@ Deno.serve(async (req) => {
         fdmsDayNo = typeof data?.fiscalDayNo === 'number' ? data.fiscalDayNo : null
         zimraSuccess = true
       } else {
-        const text = await res.text()
-        zimraError  = `ZIMRA returned ${res.status}: ${text}`
+        zimraError  = await fdmsErrorMessage(res)
       }
     } catch (e: unknown) {
       zimraError = `Network error reaching ZIMRA FDMS: ${(e as Error).message}`

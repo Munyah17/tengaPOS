@@ -19,7 +19,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import {
   buildReceiptSignatureData, signFiscalData, fdmsDate,
-  fdmsBaseUrl, fdmsHeaders, fdmsFetch, buildReceiptQrUrl,
+  fdmsBaseUrl, fdmsHeaders, fdmsFetch, buildReceiptQrUrl, fdmsErrorMessage,
 } from '../_shared/fdms.ts'
 
 const corsHeaders = {
@@ -208,8 +208,7 @@ Deno.serve(async (req) => {
         fdmsResponse = await res.json()
         fdmsSuccess  = true
       } else {
-        const text = await res.text()
-        fdmsError   = `ZIMRA returned ${res.status}: ${text}`
+        fdmsError   = await fdmsErrorMessage(res)
       }
     } catch (e: unknown) {
       fdmsError = `Network error reaching ZIMRA FDMS: ${(e as Error).message}`

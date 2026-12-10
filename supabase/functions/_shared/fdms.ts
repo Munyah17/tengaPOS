@@ -76,6 +76,34 @@ export async function fdmsFetch(
   return fetch(url, init)
 }
 
+/**
+ * FDMS failures come back as ASP.NET ProblemDetails:
+ *   { title, status, detail, errorCode }        — business errors (e.g. DEV01)
+ *   { title, status, errors: { field: [msg] } } — validation errors
+ * Extract the readable part so callers/users don't see a raw JSON blob.
+ */
+export async function fdmsErrorMessage(res: Response): Promise<string> {
+  const text = await res.text()
+  try {
+    const pd = JSON.parse(text) as {
+      detail?: string
+      title?: string
+      errorCode?: string
+      errors?: Record<string, unknown>
+    }
+    const code = pd.errorCode ? ` [${pd.errorCode}]` : ''
+    if (pd.detail) return `ZIMRA returned ${res.status}${code}: ${pd.detail}`
+    if (pd.errors && typeof pd.errors === 'object') {
+      const fields = Object.entries(pd.errors)
+        .map(([f, msgs]) => `${f}: ${(Array.isArray(msgs) ? msgs : [msgs]).join(', ')}`)
+        .join('; ')
+      return `ZIMRA returned ${res.status}${code}: ${fields}`
+    }
+    if (pd.title) return `ZIMRA returned ${res.status}${code}: ${pd.title}`
+  } catch { /* non-JSON body — fall through */ }
+  return `ZIMRA returned ${res.status}: ${text.slice(0, 300)}`
+}
+
 // ── ASN.1 DER helpers (for PKCS#10 CSR generation) ─────────────────────────
 
 function derLen(n: number): number[] {

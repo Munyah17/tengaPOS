@@ -15,7 +15,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import {
   signFiscalData, fdmsDate, fdmsBaseUrl, fdmsHeaders, fdmsFetch,
-  buildFiscalDaySignatureData, sortFiscalCounters,
+  buildFiscalDaySignatureData, sortFiscalCounters, fdmsErrorMessage,
   type FdmsCounter,
 } from '../_shared/fdms.ts'
 
@@ -206,8 +206,7 @@ Deno.serve(async (req) => {
       if (res.ok) {
         zimraSuccess = true
       } else {
-        const text = await res.text()
-        zimraError  = `ZIMRA returned ${res.status}: ${text}`
+        zimraError  = await fdmsErrorMessage(res)
       }
     } catch (e: unknown) {
       zimraError = `Network error reaching ZIMRA FDMS: ${(e as Error).message}`

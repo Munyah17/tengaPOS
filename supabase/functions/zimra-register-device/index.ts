@@ -15,7 +15,7 @@
  */
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { generateDeviceCsr, fdmsBaseUrl, fdmsHeaders, fdmsFetch } from '../_shared/fdms.ts'
+import { generateDeviceCsr, fdmsBaseUrl, fdmsHeaders, fdmsFetch, fdmsErrorMessage } from '../_shared/fdms.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -26,7 +26,11 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
 
   try {
-    const { tenant_id, activation_key } = await req.json()
+    const body = await req.json()
+    const { tenant_id } = body
+    // Copy-pasted keys often carry stray whitespace — FDMS caps the field
+    // at 8 chars, so a trailing space alone is a guaranteed 400.
+    const activation_key = String(body.activation_key || '').trim()
 
     if (!tenant_id || !activation_key) {
       return new Response(
@@ -101,8 +105,9 @@ Deno.serve(async (req) => {
     // 2. Fresh RSA-2048 keypair + PKCS#10 CSR (CN per FDMS spec). A new pair
     //    is generated on each registration attempt — keys are only ever
     //    persisted together with the certificate ZIMRA returns.
-    const deviceId = String(cfg.device_id)
-    const cn = `ZIMRA-${cfg.device_serial_no}-${deviceId.padStart(10, '0')}`
+    const deviceId = String(cfg.device_id).trim()
+    const serialNo = String(cfg.device_serial_no).trim()
+    const cn = `ZIMRA-${serialNo}-${deviceId.padStart(10, '0')}`
 
     let privateKeyPem: string, csrPem: string
     try {
@@ -139,8 +144,7 @@ Deno.serve(async (req) => {
         zimraSuccess = true
         deviceCertificate = (responseData.certificate || responseData.deviceCertificate) as string
       } else {
-        const text = await res.text()
-        zimraError = `ZIMRA returned ${res.status}: ${text}`
+        zimraError = await fdmsErrorMessage(res)
       }
     } catch (e: unknown) {
       zimraError = `Network error reaching ZIMRA: ${(e as Error).message}`

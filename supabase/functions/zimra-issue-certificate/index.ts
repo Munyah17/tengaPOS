@@ -10,7 +10,7 @@
  */
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { generateDeviceCsr, fdmsBaseUrl, fdmsHeaders, fdmsFetch } from '../_shared/fdms.ts'
+import { generateDeviceCsr, fdmsBaseUrl, fdmsHeaders, fdmsFetch, fdmsErrorMessage } from '../_shared/fdms.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -81,7 +81,7 @@ Deno.serve(async (req) => {
         const data = await res.json() as Record<string, unknown>
         certificate = (data.certificate || data.deviceCertificate) as string
       } else {
-        zimraError = `ZIMRA returned ${res.status}: ${await res.text()}`
+        zimraError = await fdmsErrorMessage(res)
       }
     } catch (e: unknown) {
       zimraError = `Network error reaching ZIMRA: ${(e as Error).message}`

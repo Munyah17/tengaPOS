@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { useFiscalStore } from '@/stores/fiscalStore'
 import { useAuthStore } from '@/stores/authStore'
-import { pingDevice, registerDevice, getDeviceConfig } from '@/lib/fiscalApi'
+import { pingDevice, registerDevice, getDeviceConfig, openFiscalDay, closeFiscalDay } from '@/lib/fiscalApi'
 import { supabase } from '@/lib/supabase'
 import { loadWithOfflineCache } from '@/lib/offlineCache'
 import toast from 'react-hot-toast'
@@ -72,9 +72,7 @@ export default function Fiscalisation() {
     if (!tenant?.id) { toast.error('Not authenticated'); return }
     setDayLoading(true)
     try {
-      const { data, error } = await supabase.functions.invoke('zimra-open-day', { body: { tenant_id: tenant.id } })
-      if (error) throw new Error(error.message)
-      if (data?.error) throw new Error(data.error)
+      const data = await openFiscalDay({ tenantId: tenant.id })
       if (data?.warning) {
         toast(`Fiscal day opened locally (ZIMRA unreachable: ${data.warning})`, { duration: 6000 })
         fiscal.setFiscalDayStatus('open')
@@ -93,9 +91,7 @@ export default function Fiscalisation() {
     if (!tenant?.id) { toast.error('Not authenticated'); return }
     setDayLoading(true)
     try {
-      const { data, error } = await supabase.functions.invoke('zimra-close-day', { body: { tenant_id: tenant.id } })
-      if (error) throw new Error(error.message)
-      if (data?.error) throw new Error(data.error)
+      const data = await closeFiscalDay({ tenantId: tenant.id })
       if (data?.warning) {
         toast(`Fiscal day closed locally (ZIMRA unreachable: ${data.warning})`, { duration: 6000 })
         fiscal.setFiscalDayStatus('closed')
@@ -118,9 +114,9 @@ export default function Fiscalisation() {
       .from('tenant_fiscal_configs')
       .upsert({
         tenant_id:              tenant.id,
-        device_id:              fiscalForm.deviceID              || null,
-        activation_key:         fiscalForm.activationKey         || null,
-        device_serial_no:       fiscalForm.deviceSerialNo        || null,
+        device_id:              fiscalForm.deviceID?.trim()      || null,
+        activation_key:         fiscalForm.activationKey?.trim() || null,
+        device_serial_no:       fiscalForm.deviceSerialNo?.trim() || null,
         device_model_name:      fiscalForm.deviceModelName       || 'tengaPOS-v2',
         device_model_version_no: fiscalForm.deviceModelVersionNo || '2.0.0',
         tin:                    fiscalForm.tin                   || null,
@@ -327,7 +323,7 @@ export default function Fiscalisation() {
                   onChange={updateForm('deviceID')}
                   disabled={locked}
                   className={inputClass}
-                  placeholder="e.g. ZW123456"
+                  placeholder="e.g. 49426"
                 />
               </div>
               <div>

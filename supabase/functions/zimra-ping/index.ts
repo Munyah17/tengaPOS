@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { fdmsBaseUrl, fdmsHeaders, fdmsFetch } from '../_shared/fdms.ts'
+import { fdmsBaseUrl, fdmsHeaders, fdmsFetch, fdmsErrorMessage } from '../_shared/fdms.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -70,9 +70,8 @@ Deno.serve(async (req) => {
       )
     }
 
-    const body = await res.text()
     return new Response(
-      JSON.stringify({ error: `ZIMRA FDMS returned ${res.status}: ${body}` }),
+      JSON.stringify({ error: await fdmsErrorMessage(res) }),
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     )
   } catch (err) {

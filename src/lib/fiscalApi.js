@@ -23,6 +23,9 @@ async function callEdgeFunction(name, body) {
     } catch { /* non-JSON body — keep the generic message */ }
     throw new Error(msg)
   }
+  // Some functions report failure in a 200 body (e.g. zimra-ping), so the
+  // HTTP status alone isn't a reliable success signal.
+  if (data?.error) throw new Error(data.error)
   return data
 }
 
