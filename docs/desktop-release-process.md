@@ -25,7 +25,7 @@ Copy `desktop-release.yml` into the desktop repo, set the three secrets listed a
 ## Pre-publish verification checklist (mandatory)
 
 - [ ] Installer built with production API URL `https://ajxephsnqdepupxkvlji.supabase.co/functions/v1/desktop-license`
-- [ ] Embedded public key = `/f/sYjfoRuA3sX8upBhhkQii2zB3MMwApftRPHgArZw=` (matches `DESKTOP_LICENSE_PRIVATE_KEY` secret)
+- [x] Embedded public key = `OZJ+dmZtMl6aNWvL74a731+F6LUuamWpZjppdKkjdCc=` (verified live via `GET /v1/meta` — matches `DESKTOP_LICENSE_PRIVATE_KEY` secret)
 - [ ] Clean VM: install → launch → activate a purchased `TGA-…` code → device appears in Super Admin fleet
 - [ ] Close + reopen offline → app still fully functional (lease grace)
 - [ ] SHA-256 on the download page matches the CI/publish checksum
@@ -39,7 +39,9 @@ Already designed into the licensing contract — no electron-updater dependency:
 - `rollout_pct` enables staged rollout; `min_supported_version` forces upgrades; `withdrawn_at` kills a bad release instantly.
 - Fallback: if an update fails, the user returns to `/download` and reinstalls the stable build manually — manual download always stays available.
 
-## Current blockers
+## Deployment status
 
-- `desktop-license` edge function + `DESKTOP_LICENSE_PRIVATE_KEY` secret are **not yet deployed** (CLI 403 — needs org-owner login or Dashboard deploy). Until then `/download` returns "Installer coming soon" and activation can't succeed.
-- `stripe-webhook` redeploy needed for the `desktop_license` settlement branch.
+- `desktop-license` edge function: **deployed** (v6 — includes `/v1/beacon` piracy telemetry + `PATCH /v1/admin/tenants/:id/desktop-seats` super-admin seat override; `verify_jwt=false` — redeploys must pass `--no-verify-jwt`).
+- `DESKTOP_LICENSE_PRIVATE_KEY` secret: set, derives `OZJ+dmZt…` public key (matches `licensing-config.cjs`).
+- `stripe-webhook`: deployed, includes the `desktop_license` settlement branch.
+- Migration `desktop_seat_override` applied + recorded.
