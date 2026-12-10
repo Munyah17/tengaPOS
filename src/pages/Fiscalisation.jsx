@@ -106,6 +106,9 @@ export default function Fiscalisation() {
     setFiscalForm((prev) => ({ ...prev, [field]: e.target.value }))
 
   const saveConfig = async () => {
+    const deviceChanged = fiscal.isRegistered && (
+      String(fiscalForm.deviceID || '').trim() !== String(fiscal.deviceID || '').trim()
+      || String(fiscalForm.deviceSerialNo || '').trim() !== String(fiscal.deviceSerialNo || '').trim())
     const { error } = await supabase
       .from('tenant_fiscal_configs')
       .upsert({
@@ -122,10 +125,13 @@ export default function Fiscalisation() {
         branch_contacts:        fiscalForm.branchContacts        || null,
         // The environment is fixed once ZIMRA has issued the certificate.
         ...(fiscal.isRegistered ? {} : { fdms_environment: fiscalForm.environment || 'production' }),
+        // A different device needs its own certificate — register it again.
+        ...(deviceChanged ? { is_registered: false, fiscal_day_status: 'closed' } : {}),
         updated_at:             new Date().toISOString(),
       }, { onConflict: 'tenant_id' })
     if (error) throw error
     fiscal.setConfig(fiscalForm)
+    if (deviceChanged) { fiscal.setRegistered(false); fiscal.setFiscalDayStatus('closed') }
   }
 
   const handleSave = async () => {

@@ -180,6 +180,8 @@ export class FdmsError extends Error {
   constructor(status: number, message: string, code?: string) { super(message); this.status = status; this.code = code }
 }
 
+const FDMS_TIMEOUT_MS = 20_000
+
 /** Calls FDMS. `mtls` presents the device certificate (all /Device/v1 calls). */
 export async function fdmsFetch<T = Record<string, unknown>>(
   cfg: FiscalConfig, path: string,
@@ -188,7 +190,7 @@ export async function fdmsFetch<T = Record<string, unknown>>(
   const { method = 'POST', body, mtls = true } = opts
   let client: Deno.HttpClient | undefined
   if (mtls) {
-    if (!cfg.device_certificate || !cfg.device_private_key) {
+    if (!cfg.is_registered || !cfg.device_certificate || !cfg.device_private_key) {
       throw new HttpError(400, 'Device not registered with ZIMRA. Register the device first.')
     }
     client = Deno.createHttpClient({ cert: normalizeCertPem(cfg.device_certificate), key: cfg.device_private_key })
@@ -203,6 +205,7 @@ export async function fdmsFetch<T = Record<string, unknown>>(
         'DeviceModelVersion': cfg.device_model_version_no || '2.0.0',
       },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(FDMS_TIMEOUT_MS),
       // deno-lint-ignore no-explicit-any
       ...(client ? { client } as any : {}),
     })
@@ -312,17 +315,24 @@ export function verificationCode(signatureB64: string): string {
 
 // ── Short lease so two tills can't take the same receipt number ─────────────
 
+// The lease outlives the longest locked operation (close day: ~12 FDMS calls
+// of at most FDMS_TIMEOUT_MS would be cut off by the edge function limit first).
+const FISCAL_LOCK_MS = 150_000
+
 export async function withFiscalLock<T>(admin: SupabaseClient, tenantId: string, fn: () => Promise<T>): Promise<T> {
   for (let attempt = 0; attempt < 40; attempt++) {
     const now = new Date()
+    const lease = new Date(now.getTime() + FISCAL_LOCK_MS).toISOString()
     const { data } = await admin.from('tenant_fiscal_configs')
-      .update({ fiscal_lock_until: new Date(now.getTime() + 45_000).toISOString() })
+      .update({ fiscal_lock_until: lease })
       .eq('tenant_id', tenantId)
       .or(`fiscal_lock_until.is.null,fiscal_lock_until.lt.${now.toISOString()}`)
       .select('tenant_id')
     if (data?.length) {
       try { return await fn() } finally {
-        await admin.from('tenant_fiscal_configs').update({ fiscal_lock_until: null }).eq('tenant_id', tenantId)
+        // Only release our own lease, never one another request took over.
+        await admin.from('tenant_fiscal_configs').update({ fiscal_lock_until: null })
+          .eq('tenant_id', tenantId).eq('fiscal_lock_until', lease)
       }
     }
     await new Promise((r) => setTimeout(r, 250))

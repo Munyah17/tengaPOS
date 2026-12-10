@@ -123,7 +123,7 @@ BEGIN
   IF to_regclass('public.platform_settings') IS NOT NULL THEN
     UPDATE public.platform_settings
     SET value = jsonb_set(value, '{yearly,price}', '180'::jsonb)
-    WHERE key = 'fiscal_pricing' AND value #>> '{yearly,price}' = '170';
+    WHERE key = 'fiscalisation_pricing' AND value #>> '{yearly,price}' = '170';
   END IF;
 END;
 $$;

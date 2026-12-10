@@ -572,7 +572,7 @@ export default function POS() {
                 tenant_id: tenant.id,
                 receipt: {
                   receiptNumber,
-                  items: cart.items.map((i) => ({ name: i.name, price: i.price, quantity: i.quantity })),
+                  items: cart.items.map((i) => ({ name: i.name, price: i.price, quantity: i.quantity, vatTreatment: i.vat_treatment })),
                   subtotal,
                   tax,
                   total,
