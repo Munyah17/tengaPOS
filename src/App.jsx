@@ -12,6 +12,7 @@ import AdminLayout from '@/components/admin/AdminLayout'
 // of which single page they actually landed on.
 const Landing = lazy(() => import('@/pages/Landing'))
 const Download = lazy(() => import('@/pages/Download'))
+const GetLicense = lazy(() => import('@/pages/GetLicense'))
 const Demo = lazy(() => import('@/pages/Demo'))
 const Login = lazy(() => import('@/pages/Login'))
 const StaffLogin = lazy(() => import('@/pages/StaffLogin'))
@@ -210,6 +211,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Landing />} />
 <Route path="/download" element={<Download />} />
+          <Route path="/get-license" element={<GetLicense />} />
           <Route path="/demo" element={<Demo />} />
           <Route path="/login" element={<Login />} />
           {/* Staff sign-in — separate from client /login. /super-admin is

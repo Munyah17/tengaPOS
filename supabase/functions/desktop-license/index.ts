@@ -470,12 +470,24 @@ serve(async (req) => {
       if (body.device_fingerprint && device.device_fingerprint
           && body.device_fingerprint !== device.device_fingerprint
           && !device.flags?.cloned) {
-        await admin.rpc('flag_device', { p_device_id: device.id, p_flag: 'cloned' })
-        await logEvent(admin, {
-          type: 'device_cloned', device_id: device.id, tenant_id: device.tenant_id,
-          detail: { expected: device.device_fingerprint, reported: body.device_fingerprint },
-          ip: clientIp(req),
-        })
+        const storedIsLegacy = !String(device.device_fingerprint).startsWith('v2')
+        const reportedIsV2 = String(body.device_fingerprint).startsWith('v2')
+        if (storedIsLegacy && reportedIsV2) {
+          // One-time migration: pre-v2 clients stored a random install id in
+          // license.dat — a copied folder carried it intact, so it detected
+          // nothing. v2 fingerprints are derived from the hardware itself;
+          // adopt the upgraded client's value on its first check-in.
+          await admin.from('desktop_devices')
+            .update({ device_fingerprint: body.device_fingerprint })
+            .eq('id', device.id)
+        } else {
+          await admin.rpc('flag_device', { p_device_id: device.id, p_flag: 'cloned' })
+          await logEvent(admin, {
+            type: 'device_cloned', device_id: device.id, tenant_id: device.tenant_id,
+            detail: { expected: device.device_fingerprint, reported: body.device_fingerprint },
+            ip: clientIp(req),
+          })
+        }
       }
       // Unauthorized build: app_version that no published release ships —
       // a patched/self-built binary phoning home.

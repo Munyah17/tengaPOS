@@ -20,7 +20,7 @@ import toast from 'react-hot-toast'
 const TABS = [
   { key: 'fleet', label: 'Fleet', icon: Monitor },
   { key: 'licenses', label: 'Licenses', icon: KeyRound },
-  { key: 'events', label: 'Security Events', icon: ShieldAlert },
+  { key: 'events', label: 'Piracy Alerts', icon: ShieldAlert },
   { key: 'piracy', label: 'Piracy Cases', icon: Scale },
   { key: 'releases', label: 'Releases', icon: Package },
 ]
