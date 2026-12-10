@@ -39,6 +39,13 @@ Deno.serve(async (req) => {
       device_certificate: normalizeCertPem(res.certificate),
       is_registered: true,
       fiscal_day_status: 'closed',
+      // A newly registered device starts its own receipt sequence; open day
+      // then takes the real numbers from ZIMRA's GetStatus.
+      fiscal_day_no: 0,
+      receipt_counter: 0,
+      fiscal_day_counters: [],
+      last_receipt_global_no: 0,
+      last_receipt_hash: null,
       updated_at: new Date().toISOString(),
     }
     const { error } = await admin.from('tenant_fiscal_configs').update(patch).eq('tenant_id', tenant_id)

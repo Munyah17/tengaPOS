@@ -88,7 +88,8 @@ Deno.serve(async (req) => {
       const lineSum = round2(lines.reduce((s, l) => s + l.receiptLineTotal, 0))
       const diff = round2(total - lineSum)
       if (Math.abs(diff) >= 0.01) {
-        const list = [...groups.values()]
+        // Fixed order, so the same cart always reports the same VAT.
+        const list = [...groups.values()].sort((a, b) => a.tax.taxID - b.tax.taxID)
         let left = diff
         list.forEach((g, i) => {
           const part = i === list.length - 1 ? round2(left) : round2(lineSum ? diff * g.amount / lineSum : 0)

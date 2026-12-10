@@ -106,9 +106,13 @@ export default function Fiscalisation() {
     setFiscalForm((prev) => ({ ...prev, [field]: e.target.value }))
 
   const saveConfig = async () => {
+    // FDMS uses the numeric Device ID, so leading zeros are not a change.
     const deviceChanged = fiscal.isRegistered && (
-      String(fiscalForm.deviceID || '').trim() !== String(fiscal.deviceID || '').trim()
+      Number(String(fiscalForm.deviceID || '').trim()) !== Number(String(fiscal.deviceID || '').trim())
       || String(fiscalForm.deviceSerialNo || '').trim() !== String(fiscal.deviceSerialNo || '').trim())
+    if (deviceChanged && fiscal.fiscalDayStatus !== 'closed') {
+      throw new Error('Close the fiscal day before changing the Device ID or serial number.')
+    }
     const { error } = await supabase
       .from('tenant_fiscal_configs')
       .upsert({
@@ -126,12 +130,12 @@ export default function Fiscalisation() {
         // The environment is fixed once ZIMRA has issued the certificate.
         ...(fiscal.isRegistered ? {} : { fdms_environment: fiscalForm.environment || 'production' }),
         // A different device needs its own certificate — register it again.
-        ...(deviceChanged ? { is_registered: false, fiscal_day_status: 'closed' } : {}),
+        ...(deviceChanged ? { is_registered: false } : {}),
         updated_at:             new Date().toISOString(),
       }, { onConflict: 'tenant_id' })
     if (error) throw error
     fiscal.setConfig(fiscalForm)
-    if (deviceChanged) { fiscal.setRegistered(false); fiscal.setFiscalDayStatus('closed') }
+    if (deviceChanged) fiscal.setRegistered(false)
   }
 
   const handleSave = async () => {
