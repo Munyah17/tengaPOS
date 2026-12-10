@@ -8,7 +8,7 @@
 # can sometimes reach a printer directly, but on Windows the printer's own
 # driver usually claims the USB interface first, which blocks WebUSB from
 # ever getting to it. This agent sidesteps that by going through the normal
-# Windows print spooler instead of around it — it sends the receipt as a
+# Windows print spooler instead of around it, it sends the receipt as a
 # "RAW" print job, which the spooler forwards byte-for-byte to the printer
 # without trying to render/reformat it, so it works with whatever driver is
 # already installed.
@@ -103,7 +103,7 @@ function Get-DefaultPrinterName {
     (Get-CimInstance -ClassName Win32_Printer -ErrorAction SilentlyContinue | Where-Object { $_.Default -eq $true } | Select-Object -First 1).Name
 }
 
-# Sends raw bytes straight to a COM port — used for Bluetooth printers paired
+# Sends raw bytes straight to a COM port, used for Bluetooth printers paired
 # as a virtual serial port on Windows, and genuine RS-232 serial printers.
 # Bypasses the print spooler entirely (there's no "printer object" for a
 # bare serial port), unlike the USB/LPT1/network path above.
@@ -128,7 +128,7 @@ function Add-CorsHeaders($response, $origin) {
     }
     $response.Headers.Add('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
     $response.Headers.Add('Access-Control-Allow-Headers', 'Content-Type')
-    # Chrome's Private Network Access check — required because the web page
+    # Chrome's Private Network Access check, required because the web page
     # is served from a public https origin but this agent lives on the
     # loopback/private network.
     $response.Headers.Add('Access-Control-Allow-Private-Network', 'true')

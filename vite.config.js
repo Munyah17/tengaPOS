@@ -18,7 +18,7 @@ const currentBuildVersion = JSON.parse(readFileSync(BUILD_VERSION_FILE, 'utf-8')
 
 // `vite build --mode capacitor` produces the bundle that ships inside the
 // Android APK (see capacitor.config.json / the android/ project). A WebView
-// app has no service worker — the APK version is the update mechanism — so
+// app has no service worker, the APK version is the update mechanism, so
 // VitePWA is skipped and virtual:pwa-register aliases to a no-op stub. It
 // also dodges workbox-build breaking on the apostrophe in this checkout's
 // path. Read via the function-form defineConfig below.
@@ -86,7 +86,7 @@ export default defineConfig(({ mode }) => ({
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
           {
-            // GET only — the Cache Storage API can't store a POST/PATCH/DELETE
+            // GET only, the Cache Storage API can't store a POST/PATCH/DELETE
             // response at all. Without this, Workbox tried to cache.put() the
             // response to every auth token exchange and mutation (which are
             // POST), threw, and the rejected promise surfaced to the app as a

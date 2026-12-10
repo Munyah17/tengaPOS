@@ -124,7 +124,7 @@ class MainActivity : AppCompatActivity() {
             append("Selected printer: $selectedName\n\n")
             append("1. Pair your printer in Android's own Bluetooth settings first (not here).\n")
             append("2. Pick it from the list below.\n")
-            append("3. Tap Start — leave this app running in the background while using TengaPOS.")
+            append("3. Tap Start, leave this app running in the background while using TengaPOS.")
         }
         startButton.text = if (running) "Stop Bridge" else "Start Bridge"
     }

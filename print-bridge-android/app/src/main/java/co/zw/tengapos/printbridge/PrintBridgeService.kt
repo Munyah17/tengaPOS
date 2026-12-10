@@ -22,16 +22,16 @@ import java.io.IOException
 import java.util.UUID
 
 /**
- * Runs a tiny local HTTP server on 127.0.0.1:38471 — the SAME port and
+ * Runs a tiny local HTTP server on 127.0.0.1:38471, the SAME port and
  * request/response contract as print-agent/TengaPOS-PrintAgent.ps1 (the
  * Windows till agent). src/lib/posPrinter.js already tries this URL first
- * for every printer connection type except literal "bluetooth" — so once
+ * for every printer connection type except literal "bluetooth", so once
  * this service is running on an Android till, direct printing just starts
  * working with ZERO changes to the web app.
  *
  * Why a bridge app at all: MPT-11 and most cheap/generic thermal printers
  * use classic Bluetooth (SPP/RFCOMM), not BLE. Chrome's Web Bluetooth API
- * can only see BLE devices — that's a W3C spec limitation, not something
+ * can only see BLE devices, that's a W3C spec limitation, not something
  * fixable from web code. Android's native BluetoothSocket API has no such
  * restriction, so this app does the one thing a browser can't: hold a
  * classic Bluetooth connection to the printer and forward raw ESC/POS bytes
@@ -43,7 +43,7 @@ class PrintBridgeService : Service() {
         const val PORT = 38471
         const val CHANNEL_ID = "tengapos_print_bridge"
         const val NOTIF_ID = 1
-        // Standard Serial Port Profile UUID — universal across SPP devices,
+        // Standard Serial Port Profile UUID, universal across SPP devices,
         // this is not printer-specific.
         val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
         const val PREFS = "tengapos_print_bridge"
@@ -74,7 +74,7 @@ class PrintBridgeService : Service() {
             }
         }
         // START_STICKY: if Android kills this service under memory pressure,
-        // restart it — a till with the app "running" but silently dead is
+        // restart it, a till with the app "running" but silently dead is
         // worse than a visible crash, since nothing would ever print again
         // until someone noticed and manually reopened the app.
         return START_STICKY
@@ -113,14 +113,14 @@ class PrintBridgeService : Service() {
     /**
      * Sends raw bytes to the currently-paired printer over classic
      * Bluetooth (SPP). The device must already be bonded via Android's own
-     * Bluetooth settings — this only opens a connection to an existing
+     * Bluetooth settings, this only opens a connection to an existing
      * pairing, it doesn't do discovery/pairing itself (that's exactly the
      * one part of Web Bluetooth that already worked fine; the OS-level
      * pairing was never the problem).
      */
     private fun sendToPrinter(bytes: ByteArray): Result<Unit> {
         val mac = prefs.getString(PREF_PRINTER_MAC, null)
-            ?: return Result.failure(Exception("No printer selected — open the TengaPOS Print Bridge app and pick your printer from the paired devices list"))
+            ?: return Result.failure(Exception("No printer selected, open the TengaPOS Print Bridge app and pick your printer from the paired devices list"))
 
         val adapter = BluetoothAdapter.getDefaultAdapter()
             ?: return Result.failure(Exception("This device has no Bluetooth adapter"))
@@ -131,7 +131,7 @@ class PrintBridgeService : Service() {
         val device: BluetoothDevice = try {
             adapter.getRemoteDevice(mac)
         } catch (e: IllegalArgumentException) {
-            return Result.failure(Exception("Saved printer address is invalid — re-select it in the app"))
+            return Result.failure(Exception("Saved printer address is invalid, re-select it in the app"))
         }
 
         var socket: BluetoothSocket? = null
@@ -139,20 +139,20 @@ class PrintBridgeService : Service() {
             socket = device.createRfcommSocketToServiceRecord(SPP_UUID)
             // Discovery doesn't need to be running to connect, but leaving it
             // running slows/blocks the connect() call on many Android
-            // Bluetooth stacks — cancel defensively.
+            // Bluetooth stacks, cancel defensively.
             adapter.cancelDiscovery()
             socket.connect()
             socket.outputStream.write(bytes)
             socket.outputStream.flush()
             Result.success(Unit)
         } catch (e: IOException) {
-            Result.failure(Exception("Couldn't reach the printer — check it's powered on, in range, and still paired. (${e.message})"))
+            Result.failure(Exception("Couldn't reach the printer, check it's powered on, in range, and still paired. (${e.message})"))
         } finally {
             try { socket?.close() } catch (e: IOException) { /* best-effort */ }
         }
     }
 
-    /** Bonded (paired) devices — used by MainActivity's picker and by /status
+    /** Bonded (paired) devices, used by MainActivity's picker and by /status
      *  so the web app / support staff can confirm what's available. */
     fun listPairedDevices(): List<BluetoothDevice> {
         val adapter = BluetoothAdapter.getDefaultAdapter() ?: return emptyList()
@@ -161,7 +161,7 @@ class PrintBridgeService : Service() {
 
     private inner class BridgeHttpServer : NanoHTTPD("127.0.0.1", PORT) {
 
-        // Matches print-agent/TengaPOS-PrintAgent.ps1's $AllowedOrigins list —
+        // Matches print-agent/TengaPOS-PrintAgent.ps1's $AllowedOrigins list -
         // keep these in sync. Chrome enforces CORS on the web app's side, so
         // an unlisted origin gets no Access-Control-Allow-Origin header and
         // the browser blocks the response before JS ever sees it.
@@ -178,7 +178,7 @@ class PrintBridgeService : Service() {
             }
             response.addHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
             response.addHeader("Access-Control-Allow-Headers", "Content-Type")
-            // Chrome's Private Network Access preflight — required because
+            // Chrome's Private Network Access preflight, required because
             // the page is served from a public https origin talking to a
             // loopback address. Same header the Windows agent sends.
             response.addHeader("Access-Control-Allow-Private-Network", "true")
@@ -233,12 +233,12 @@ class PrintBridgeService : Service() {
                         )
                     }
 
-                    // Stub for future hardware sharing the same bridge — a
+                    // Stub for future hardware sharing the same bridge, a
                     // cash drawer wired into the printer's kick-port opens via
                     // an ESC/POS command sent over this same Bluetooth socket,
                     // no separate device/pairing needed.
                     session.method == Method.POST && session.uri == "/drawer/open" -> {
-                        // ESC p 0 25 250 — the near-universal "kick drawer 1"
+                        // ESC p 0 25 250, the near-universal "kick drawer 1"
                         // command most thermal printers forward to their
                         // drawer port unmodified.
                         val kick = byteArrayOf(0x1B, 0x70, 0x00, 0x19, 0xFA.toByte())

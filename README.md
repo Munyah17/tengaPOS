@@ -1,4 +1,4 @@
-# tengaPOS — Cloud POS & Inventory Management System
+# tengaPOS, Cloud POS & Inventory Management System
 
 A premium, production-grade cloud-based POS and Inventory Management System built for African SMEs. Supports both **Retail POS** (blue theme) and **Restaurant POS** (green theme) modes.
 
@@ -55,4 +55,4 @@ npm run dev
 
 ## License
 
-Proprietary — All rights reserved.
+Proprietary, All rights reserved.

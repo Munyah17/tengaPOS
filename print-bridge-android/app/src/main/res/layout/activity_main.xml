@@ -29,7 +29,7 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Paired devices — tap to select as printer:"
+        android:text="Paired devices, tap to select as printer:"
         android:paddingTop="16dp"
         android:paddingBottom="4dp"
         android:textStyle="bold" />

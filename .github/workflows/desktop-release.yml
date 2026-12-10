@@ -1,5 +1,5 @@
 # ─────────────────────────────────────────────────────────────
-# tengaPOS Desktop — release pipeline (TEMPLATE)
+# tengaPOS Desktop, release pipeline (TEMPLATE)
 #
 # The Electron source lives in the desktop repository, NOT this
 # web repo. Copy this file into the desktop repo's
@@ -7,12 +7,12 @@
 # here so the whole release process is versioned next to the
 # licensing backend it publishes into.
 #
-# Trigger: push a git tag like v1.4.0 — or run manually.
+# Trigger: push a git tag like v1.4.0, or run manually.
 # Result: installer built → validated → sha256'd → uploaded to the
 # private `desktop-releases` Supabase bucket, then the release row
 # is created through POST /v1/releases (super-admin JWT) which
 # signs the manifest. Nothing on the public site changes until
-# this succeeds — drafts/test builds never reach /download.
+# this succeeds, drafts/test builds never reach /download.
 # ─────────────────────────────────────────────────────────────
 
 name: Desktop Release
@@ -124,9 +124,9 @@ jobs:
             Write-Error "Download feed still on $($info.version), expected ${{ steps.ver.outputs.version }}"
             exit 1
           }
-          echo "Published ${{ steps.ver.outputs.version }} — live on https://www.tengapos.co.zw/download"
+          echo "Published ${{ steps.ver.outputs.version }}, live on https://www.tengapos.co.zw/download"
 
 # Required secrets (desktop repo):
 #   SUPABASE_URL                  https://ajxephsnqdepupxkvlji.supabase.co
-#   SUPABASE_SERVICE_ROLE_KEY     service key — storage upload only
-#   SUPABASE_ADMIN_JWT            long-lived super-admin token — POST /v1/releases
+#   SUPABASE_SERVICE_ROLE_KEY     service key, storage upload only
+#   SUPABASE_ADMIN_JWT            long-lived super-admin token, POST /v1/releases

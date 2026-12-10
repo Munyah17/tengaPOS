@@ -24,7 +24,7 @@
     <noscript>
       <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     </noscript>
-    <title>tengaPOS — Cloud POS & Inventory</title>
+    <title>tengaPOS - Cloud POS <title>tengaPOS, Cloud POS & Inventory</title>amp; Inventory</title>
   </head>
   <body class="antialiased">
     <div id="root"></div>
@@ -101,7 +101,7 @@
         function showFatalError(message, allowSilentRetry) {
           if (shown) return
           var root = document.getElementById('root')
-          if (!root || root.childElementCount > 0) return // React already mounted something — not fatal
+          if (!root || root.childElementCount > 0) return // React already mounted something, not fatal
           if (isChunkLoadError(message)) {
             try {
               if (!sessionStorage.getItem(CHUNK_RELOAD_KEY)) {
@@ -109,7 +109,7 @@
                 hardReload()
                 return
               }
-            } catch (e) { /* sessionStorage unavailable — fall through to the message below */ }
+            } catch (e) { /* sessionStorage unavailable, fall through to the message below */ }
           }
           if (allowSilentRetry && trySilentReload()) return
           shown = true

@@ -7,7 +7,7 @@ import android.os.Build
 
 /**
  * Restarts the bridge automatically after the till reboots, provided it was
- * already configured (a printer had been selected) — so a power cut doesn't
+ * already configured (a printer had been selected), so a power cut doesn't
  * silently turn printing off until someone notices and reopens the app.
  */
 class BootReceiver : BroadcastReceiver() {

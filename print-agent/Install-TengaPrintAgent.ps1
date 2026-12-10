@@ -24,7 +24,7 @@ if ($urlAcl -notmatch [regex]::Escape("http://+:$Port/")) {
     netsh http add urlacl url="http://+:$Port/" user="$env:USERDOMAIN\$env:USERNAME" | Out-Null
 }
 
-# Run hidden, at logon, for the current user — restarts automatically if it
+# Run hidden, at logon, for the current user, restarts automatically if it
 # ever stops (e.g. after Windows Update reboots the till).
 $action = New-ScheduledTaskAction -Execute 'powershell.exe' `
     -Argument "-ExecutionPolicy Bypass -WindowStyle Hidden -File `"$InstallDir\TengaPOS-PrintAgent.ps1`""
@@ -41,7 +41,7 @@ Start-Sleep -Seconds 2
 
 try {
     $status = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/status" -TimeoutSec 5
-    Write-Host "`nSuccess — Print Agent is running." -ForegroundColor Green
+    Write-Host "`nSuccess, Print Agent is running." -ForegroundColor Green
     Write-Host "Default printer: $($status.defaultPrinter)"
     Write-Host "All printers seen on this machine: $($status.printers -join ', ')"
     Write-Host "`nGo back to the TengaPOS receipt screen and try 'POS Printer' again."
