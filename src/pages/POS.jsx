@@ -561,8 +561,9 @@ export default function POS() {
         toast('Connection issue, sale saved, will sync automatically', { icon: '📴' })
       }
 
-      // Submit to ZIMRA FDMS if fiscal day is open
-      if (fiscal.isEnabled && fiscal.isRegistered && fiscal.fiscalDayStatus === 'open') {
+      // Submit to ZIMRA FDMS when fiscalised — the edge function auto-opens a
+      // fiscal day if none is open, so a closed day never silently skips a sale.
+      if (fiscal.isEnabled && fiscal.isRegistered) {
         try {
           const { data: fdmsData, error: fdmsErr } = await supabase.functions.invoke(
             'zimra-submit-receipt',
@@ -585,6 +586,7 @@ export default function POS() {
           )
           if (!fdmsErr && fdmsData && !fdmsData.error) {
             fiscal.incrementReceiptNo()
+            if (fdmsData.fiscalDayOpened) fiscal.setFiscalDayStatus('open', fdmsData.fiscalDayNo)
             if (fdmsData.fdmsHash) fiscal.setLastReceiptHash(fdmsData.fdmsHash)
             fdmsQrUrl = fdmsData.receiptQrUrl || null
             if (fdmsData.warning) {

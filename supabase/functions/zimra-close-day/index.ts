@@ -133,20 +133,27 @@ Deno.serve(async (req) => {
     // Prices are VAT-inclusive → tax portion = gross × rate/(100+rate)
     const taxPortion = vatRate > 0 ? grossSales * vatRate / (100 + vatRate) : 0
 
+    // Counter taxID must come from the device's applicable tax table — FDMS
+    // rejects ids the device isn't registered for (non-VAT devices use e.g.
+    // taxID 513 at 0%, not the standard-rated taxID 2).
+    const applicableTaxes: { taxID?: number; taxPercent?: number }[] =
+      Array.isArray(cfg.applicable_taxes) ? cfg.applicable_taxes : []
+    const closeTaxID = applicableTaxes.find(t => t.taxPercent === vatRate)?.taxID ?? 2
+
     const fiscalDayCounters: FdmsCounter[] = []
     if (grossSales > 0) {
       fiscalDayCounters.push({
         fiscalCounterType:       'SaleByTax',
         fiscalCounterCurrency:   currency,
         fiscalCounterTaxPercent: vatRate,
-        fiscalCounterTaxID:      2, // matches submitReceipt's verified standard-rate taxID
+        fiscalCounterTaxID:      closeTaxID,
         fiscalCounterValue:      Math.round(grossSales * 100) / 100,
       })
       fiscalDayCounters.push({
         fiscalCounterType:       'SaleTaxByTax',
         fiscalCounterCurrency:   currency,
         fiscalCounterTaxPercent: vatRate,
-        fiscalCounterTaxID:      2,
+        fiscalCounterTaxID:      closeTaxID,
         fiscalCounterValue:      Math.round(taxPortion * 100) / 100,
       })
     }

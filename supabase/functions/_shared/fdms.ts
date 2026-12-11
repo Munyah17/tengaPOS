@@ -52,10 +52,13 @@ export function fdmsHeaders(cfg: { device_model_name?: string | null; device_mod
 
 /**
  * Fetch against FDMS, attaching the issued device certificate as an mTLS
- * client cert when available. Deno.createHttpClient supports certChain /
- * privateKey on runtimes that allow it; where it doesn't (or when no cert
- * is stored yet) we fall back to a plain fetch, the test gateway does
- * not enforce client certs, production does.
+ * client cert when available. Deno.createHttpClient takes the PEM pair as
+ * { cert, key } (TlsCertifiedKeyPem) — passing certChain/privateKey (Node
+ * option names) is silently ignored and produces a client with NO cert,
+ * which is exactly what FDMS answers with 401 Unauthorized (verified live:
+ * the TEST gateway rejects certless /Device/v1 calls too, it is not lax
+ * about mTLS). Where client creation fails (or no cert is stored yet) we
+ * fall back to a plain fetch.
  */
 export async function fdmsFetch(
   url: string,
@@ -63,15 +66,19 @@ export async function fdmsFetch(
   cert?: { certificate?: string | null; privateKey?: string | null },
 ): Promise<Response> {
   if (cert?.certificate && cert?.privateKey) {
+    let client: Deno.HttpClient | undefined
     try {
-      const client = Deno.createHttpClient({
-        certChain: cert.certificate,
-        privateKey: cert.privateKey,
+      client = Deno.createHttpClient({
+        cert: cert.certificate,
+        key: cert.privateKey,
       })
-      return await fetch(url, { ...init, client })
     } catch {
       // Runtime doesn't support client certs, fall through to plain fetch.
+      client = undefined
     }
+    // Only the client *creation* is guarded — an mTLS fetch failure must
+    // surface to the caller, not be silently retried without a certificate.
+    if (client) return fetch(url, { ...init, client })
   }
   return fetch(url, init)
 }
@@ -145,6 +152,31 @@ const derString = (s: string) =>
 const DER_NULL      = new Uint8Array([0x05, 0x00])
 const OID_CN        = [0x55, 0x04, 0x03]                                       // 2.5.4.3
 const OID_SHA256RSA = [0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0b]   // 1.2.840.113549.1.1.11
+const OID_ECDSASHA256 = [0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x02]       // 1.2.840.10045.4.3.2
+
+/** DER INTEGER — strips redundant leading zeros, pads when the high bit is
+ *  set so the value stays positive. */
+function derInteger(bytes: Uint8Array): Uint8Array {
+  let i = 0
+  while (i < bytes.length - 1 && bytes[i] === 0 && (bytes[i + 1] & 0x80) === 0) i++
+  let v = bytes.slice(i)
+  if (v[0] & 0x80) {
+    const padded = new Uint8Array(v.length + 1)
+    padded.set(v, 1)
+    v = padded
+  }
+  return tlv(0x02, v)
+}
+
+/**
+ * WebCrypto emits ECDSA signatures as raw IEEE P1363 (fixed-width r||s).
+ * X.509 and FDMS both expect the ASN.1 DER ECDSA-Sig-Value — FDMS rejects
+ * raw P1363 (RCPT020 / BadCertificateSignature). Convert.
+ */
+function p1363ToDer(sig: Uint8Array): Uint8Array {
+  const half = sig.length / 2
+  return derSeq(derInteger(sig.slice(0, half)), derInteger(sig.slice(half)))
+}
 
 function toPem(label: string, der: Uint8Array): string {
   let b64 = ''
@@ -167,8 +199,10 @@ export async function sha256b64(data: string): Promise<string> {
 }
 
 /**
- * Generate an RSA-2048 device keypair and a PKCS#10 CSR (PEM) for it.
- * CN format required by FDMS registerDevice:
+ * Generate an ECDSA P-256 device keypair and a PKCS#10 CSR (PEM) for it.
+ * FDMS device signatures are ECDSA/SHA-256 — an RSA CSR produces a
+ * certificate whose signatures FDMS cannot verify, so every downstream
+ * call fails. CN format required by FDMS registerDevice:
  *   ZIMRA-<deviceSerialNo>-<deviceID zero-padded to 10 digits>
  * Returns the PKCS#8 private key PEM for server-side storage plus the CSR.
  */
@@ -176,7 +210,7 @@ export async function generateDeviceCsr(
   cn: string,
 ): Promise<{ privateKeyPem: string; csrPem: string }> {
   const keyPair = await crypto.subtle.generateKey(
-    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+    { name: 'ECDSA', namedCurve: 'P-256' },
     true,
     ['sign', 'verify'],
   )
@@ -193,13 +227,14 @@ export async function generateDeviceCsr(
     tlv(0xa0, new Uint8Array(0)), // [0] attributes, empty
   )
 
-  const signature = new Uint8Array(
-    await crypto.subtle.sign('RSASSA-PKCS1-v1_5', keyPair.privateKey, cri),
-  )
+  const signature = p1363ToDer(new Uint8Array(
+    await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, keyPair.privateKey, cri),
+  ))
 
   const csr = derSeq(
     cri,
-    derSeq(derOid(OID_SHA256RSA), DER_NULL),   // signatureAlgorithm sha256WithRSAEncryption
+    // RFC 5758: ecdsa-with-SHA256 AlgorithmIdentifier carries NO parameters.
+    derSeq(derOid(OID_ECDSASHA256)),
     tlv(0x03, derConcat(new Uint8Array([0x00]), signature)), // signature BIT STRING
   )
 
@@ -336,26 +371,35 @@ export function buildFiscalDaySignatureData(parts: {
 
 let cachedKey: CryptoKey | null = null
 let cachedPem = ''
+let cachedIsRsa = false
 
-async function importPrivateKey(pem: string): Promise<CryptoKey> {
-  if (cachedKey && cachedPem === pem) return cachedKey
-  const key = await crypto.subtle.importKey(
-    'pkcs8',
-    pemToDer(pem).buffer as ArrayBuffer,
-    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
-    false,
-    ['sign'],
-  )
+async function importPrivateKey(pem: string): Promise<{ key: CryptoKey; isRsa: boolean }> {
+  if (cachedKey && cachedPem === pem) return { key: cachedKey, isRsa: cachedIsRsa }
+  const der = pemToDer(pem).buffer as ArrayBuffer
+  // Current registrations store ECDSA P-256 keys. Devices registered before
+  // the ECDSA fix carry RSA keys — try ECDSA first and fall back so the
+  // import doesn't throw; their signatures will fail FDMS-side either way
+  // until the device is re-registered.
+  let key: CryptoKey
+  let isRsa = false
+  try {
+    key = await crypto.subtle.importKey('pkcs8', der, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign'])
+  } catch {
+    key = await crypto.subtle.importKey(
+      'pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign'])
+    isRsa = true
+  }
   cachedKey = key
   cachedPem = pem
-  return key
+  cachedIsRsa = isRsa
+  return { key, isRsa }
 }
 
 /**
  * Returns { hash, signature } for a spec-canonical signature string.
- * hash = base64(SHA-256(data)); signature = base64(RSA-2048/SHA-256 over
- * the data). Hash-only fallback keeps the test gateway working when no
- * private key is stored.
+ * hash = base64(SHA-256(data)); signature = base64 of the DER-encoded
+ * ECDSA/SHA-256 signature over the data (FDMS rejects raw P1363). Hash-only
+ * fallback keeps the test gateway working when no private key is stored.
  */
 export async function signFiscalData(
   signatureData: string,
@@ -364,11 +408,12 @@ export async function signFiscalData(
   const hash = await sha256b64(signatureData)
   if (!privateKeyPem) return { hash, signature: hash, signatureBytes: new Uint8Array(0) }
 
-  const key = await importPrivateKey(privateKeyPem)
-  const sig = await crypto.subtle.sign(
-    'RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(signatureData),
-  )
-  const signatureBytes = new Uint8Array(sig)
+  const { key, isRsa } = await importPrivateKey(privateKeyPem)
+  const dataBytes = new TextEncoder().encode(signatureData)
+  const sig = isRsa
+    ? await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, dataBytes)
+    : await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, dataBytes)
+  const signatureBytes = isRsa ? new Uint8Array(sig) : p1363ToDer(new Uint8Array(sig))
   let b64 = ''
   for (let i = 0; i < signatureBytes.length; i++) b64 += String.fromCharCode(signatureBytes[i])
   return { hash, signature: btoa(b64), signatureBytes }

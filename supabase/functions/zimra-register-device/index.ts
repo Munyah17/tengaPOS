@@ -102,7 +102,7 @@ Deno.serve(async (req) => {
       )
     }
 
-    // 2. Fresh RSA-2048 keypair + PKCS#10 CSR (CN per FDMS spec). A new pair
+    // 2. Fresh ECDSA P-256 keypair + PKCS#10 CSR (CN per FDMS spec). A new pair
     //    is generated on each registration attempt, keys are only ever
     //    persisted together with the certificate ZIMRA returns.
     const deviceId = String(cfg.device_id).trim()

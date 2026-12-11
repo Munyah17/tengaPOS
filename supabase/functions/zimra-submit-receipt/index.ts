@@ -12,7 +12,7 @@
  *   - receiptCounter , receipts within the current fiscal day
  *
  * receiptDeviceSignature follows spec §13.2.1 (fields concatenated without
- * separators, amounts in cents, SHA-256 + RSA sign with the device key).
+ * separators, amounts in cents, SHA-256 + ECDSA sign with the device key).
  * The hash chains to the previous receipt's device hash.
  */
 
@@ -100,15 +100,81 @@ Deno.serve(async (req) => {
         status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
+    // A fiscal day must be open to accept receipts. If it isn't, reconcile
+    // with FDMS first (a day may already be open server-side), then open one
+    // automatically — a sale must never dead-end on day status. Mirrors
+    // zimra-open-day: local state goes open either way, an FDMS failure is a
+    // warning, not a blocker (offline-tolerant, day close reconciles later).
+    let autoDayNo: number | null = null
+    let dayWarning: string | null = null
+    let dayOpenedAt: Date | null = null
     if (cfg.fiscal_day_status !== 'open') {
-      return new Response(JSON.stringify({ error: 'Fiscal day is not open. Open a fiscal day before processing sales.' }), {
-        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
+      const mtls = { certificate: cfg.device_certificate, privateKey: cfg.device_private_key }
+      let serverDayNo: number | null = null
+      let serverDayOpen = false
+      try {
+        const st = await fdmsFetch(
+          `${fdmsBaseUrl()}/Device/v1/${cfg.device_id}/GetStatus`,
+          { method: 'GET', headers: fdmsHeaders(cfg) }, mtls)
+        if (st.ok) {
+          const stData = await st.json().catch(() => ({}))
+          serverDayOpen = stData.fiscalDayStatus === 'FiscalDayOpened'
+          if (typeof stData.lastFiscalDayNo === 'number') serverDayNo = stData.lastFiscalDayNo
+        }
+      } catch { /* unreachable — the open attempt below carries the warning */ }
+
+      if (!serverDayOpen) {
+        const wantNo = (serverDayNo ?? cfg.fiscal_day_no ?? 0) + 1
+        try {
+          const op = await fdmsFetch(
+            `${fdmsBaseUrl()}/Device/v1/${cfg.device_id}/OpenDay`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', ...fdmsHeaders(cfg) },
+              body: JSON.stringify({ fiscalDayNo: wantNo, fiscalDayOpened: fdmsDate(new Date()) }),
+            }, mtls)
+          if (op.ok) {
+            const data = await op.json().catch(() => null)
+            serverDayNo = typeof data?.fiscalDayNo === 'number' ? data.fiscalDayNo : wantNo
+            // Receipts can't predate the day open (RCPT014). FDMS stamps the
+            // open on ITS clock — take the server Date header as the day's
+            // start so local clock skew can't put a receipt "before" it.
+            const serverTs = op.headers.get('date')
+            dayOpenedAt = serverTs ? new Date(serverTs) : new Date()
+          } else {
+            dayWarning = await fdmsErrorMessage(op)
+          }
+        } catch (e: unknown) {
+          dayWarning = `Network error reaching ZIMRA FDMS: ${(e as Error).message}`
+        }
+      }
+
+      autoDayNo = serverDayNo ?? (cfg.fiscal_day_no || 0) + 1
+      // When ADOPTING a day FDMS already had open, keep the local per-day
+      // counter — receipts may already exist under it. Only a day we opened
+      // ourselves starts the counter fresh.
+      const { error: dayErr } = await supabase
+        .from('tenant_fiscal_configs')
+        .update({
+          fiscal_day_status:    'open',
+          fiscal_day_no:        autoDayNo,
+          fiscal_day_opened_at: new Date().toISOString(),
+          ...(serverDayOpen ? {} : { fiscal_day_receipt_counter: 0 }),
+          updated_at:           new Date().toISOString(),
+        })
+        .eq('tenant_id', tenant_id)
+      if (dayErr) throw dayErr
+      if (!serverDayOpen) cfg.fiscal_day_receipt_counter = 0
     }
 
     const newGlobalNo    = (cfg.last_receipt_global_no || 0) + 1
     const newCounterNo   = (cfg.fiscal_day_receipt_counter || 0) + 1
-    const receiptDate    = fdmsDate(new Date(receiptInput.date || Date.now()))
+    // If this call just opened the day, the receipt must sit AFTER the
+    // server-side open timestamp, +1s margin.
+    const receiptInstant = dayOpenedAt
+      ? new Date(Math.max(new Date(receiptInput.date || Date.now()).getTime(), dayOpenedAt.getTime() + 1000))
+      : new Date(receiptInput.date || Date.now())
+    const receiptDate    = fdmsDate(receiptInstant)
     const moneyType      = MONEY_TYPE_MAP[receiptInput.paymentMethod] || 'Cash'
     const currency       = receiptInput.currency || 'USD'
     const deviceId       = String(cfg.device_id)
@@ -116,19 +182,24 @@ Deno.serve(async (req) => {
     // ── Tax summary ──────────────────────────────────────────────────────────
     // Shelf prices in POS are VAT-INCLUSIVE (the customer-facing price already
     // contains VAT, never added on top), so receiptLinesTaxInclusive must be
-    // true and taxPercent must match the tenant's actual current rate (VAT
-    // rose to 15.5% from 1 Jan 2026, was previously hardcoded to the old 15%).
-    // Only taxID 2 / code D (standard-rated) is verified against this
-    // project's working FDMS integration. Zero-rated/exempt codes are NOT
-    // guessed here, if a tenant disables VAT, we still report under the
-    // same verified code at 0%, rather than fabricate an unverified one.
+    // true. The taxID must come from the device's OWN applicable tax table
+    // (synced by getConfig into applicable_taxes) — FDMS rejects taxIDs the
+    // device isn't registered for. Standard-rated VAT is taxID 2/code D;
+    // non-VAT devices carry their own 0% tax (e.g. taxID 513, no code).
     const vatRate = receiptInput.vatRate ?? 15.5
+    const applicableTaxes: { taxID?: number; taxPercent?: number }[] =
+      Array.isArray(cfg.applicable_taxes) ? cfg.applicable_taxes : []
+    const matchedTax = applicableTaxes.find(t => t.taxPercent === vatRate) ?? null
+    const taxID = matchedTax?.taxID ?? 2
+    // taxCode is optional in the spec — only claim 'D' for the standard
+    // VAT id we know; other ids get no guessed code.
+    const taxCode = taxID === 2 ? 'D' : undefined
 
     const receiptTaxes = [
       {
-        taxCode:            'D',
+        ...(taxCode ? { taxCode } : {}),
         taxPercent:         vatRate,
-        taxID:              2,
+        taxID,
         taxAmount:          Math.round((receiptInput.tax || 0) * 100) / 100,
         salesAmountWithTax: Math.round((receiptInput.subtotal || 0) * 100) / 100,
       },
@@ -137,7 +208,7 @@ Deno.serve(async (req) => {
     // ── Device signature (spec §13.2.1) ─────────────────────────────────────
     // Field order: deviceID, receiptType, currency, globalNo, date,
     // totalCents, taxLines (sorted by taxID), previousReceiptHash, joined
-    // with no separators, SHA-256 hashed, RSA-signed with the device key.
+    // with no separators, SHA-256 hashed, ECDSA-signed with the device key.
     const firstOfDay = newCounterNo === 1
     const signatureData = buildReceiptSignatureData({
       deviceID:             deviceId,
@@ -172,7 +243,7 @@ Deno.serve(async (req) => {
           receiptLineQuantity:  item.quantity,
           receiptLinePrice:     Math.round(item.price * 100) / 100,
           taxPercent:           vatRate,
-          taxID:                2,   // FDMS v7.2 taxID 2 = standard-rated VAT (code D)
+          taxID,                // from the device's applicable tax table
           receiptLineTotal:     Math.round(item.price * item.quantity * 100) / 100,
         })),
         receiptTaxes,
@@ -244,13 +315,16 @@ Deno.serve(async (req) => {
       fdmsError = `FDMS validation: ${JSON.stringify(validationErrors)}`
     }
 
+    const warning = [dayWarning, fdmsError].filter(Boolean).join('; ') || null
+
     return new Response(JSON.stringify({
       success:         fdmsSuccess && !validationErrors?.length,
       receiptGlobalNo: newGlobalNo,
       receiptCounter:  newCounterNo,
       receiptQrUrl,
       fdmsHash:        hash,
-      ...(fdmsError ? { warning: fdmsError } : {}),
+      ...(autoDayNo != null ? { fiscalDayOpened: true, fiscalDayNo: autoDayNo } : {}),
+      ...(warning ? { warning } : {}),
     }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
 
   } catch (err: unknown) {
