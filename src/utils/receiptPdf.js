@@ -15,7 +15,7 @@ const LINE_H = 4.6
 export function generateReceiptPdfBlob(receipt, meta) {
   const {
     storeName, storeAddress, storeContacts, tin, vatNo, logoUrl,
-    dateStr, timeStr, showFiscalSection, deviceID, receiptGlobalNo, qrDataUrl,
+    dateStr, timeStr, showFiscalSection, qrDataUrl,
     shopFooterLines, systemFooterLines, headerMessage, customLines,
   } = meta
   const vatEnabled = receipt.vatEnabled !== false
@@ -115,17 +115,12 @@ export function generateReceiptPdfBlob(receipt, meta) {
 
   if (showFiscalSection) {
     dash()
-    center('ZIMRA FISCAL RECEIPT', 8, true)
-    center(`Device ID: ${deviceID}`, 7)
-    center(`Receipt Global No: ${receiptGlobalNo}`, 7)
     if (qrDataUrl) {
       try {
         doc.addImage(qrDataUrl, 'PNG', WIDTH_MM / 2 - 12, y, 24, 24)
         y += 25
-        center('SCAN TO VERIFY', 7, true)
       } catch { /* QR is best-effort on the PDF */ }
     }
-    center('Verify: fdms.zimra.co.zw', 7)
   }
 
   if (receipt.isReprint) {

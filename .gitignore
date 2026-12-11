@@ -35,6 +35,7 @@ DESKTOP-LICENSE-KEY-LOCAL.txt
 # ZIMRA device credentials — never commit private keys or configs embedding them
 *.pem
 valdo-fiscal-config.sql
+update-device-cert.sql
 
 # build artifacts / shell junk
 *.apk

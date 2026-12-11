@@ -75,8 +75,7 @@ export default function ZimraReceipt({ receipt, onClose }) {
   // VAT registration only ever appears for tenants who actually run VAT -
   // a tenant that disabled VAT gets no VAT mention anywhere on the receipt.
   const vatNo = vatEnabled ? (receiptConfig.vatNumber || fiscal.vatNumber || '') : ''
-  const deviceID = fiscal.deviceID ? fiscal.deviceID.padStart(10, '0') : '0000000000'
-  const receiptGlobalNo = String(fiscal.lastReceiptGlobalNo).padStart(10, '0')
+
   const paperWidthChars = paperWidthToChars(receiptConfig.paperWidthMm || 80)
   const showPosPrintButton = receiptConfig.showPosPrint !== false
   const headerMessage = receiptConfig.headerMessage || ''
@@ -134,13 +133,9 @@ export default function ZimraReceipt({ receipt, onClose }) {
     // "not yet fiscalised" to every customer.
     const fiscalHtml = showFiscalSection ? `
       <div class="center">
-        <div class="fiscal-badge">ZIMRA FISCAL RECEIPT</div>
-        <div class="tiny">Device ID: ${esc(deviceID)}</div>
-        <div class="tiny">Receipt Global No: ${esc(receiptGlobalNo)}</div>
         ${qrDataUrl
-          ? `<div class="tiny bold">SCAN TO VERIFY</div><img src="${qrDataUrl}" alt="QR" style="width:32mm;height:32mm;display:block;margin:2mm auto;image-rendering:pixelated;" />`
+          ? `<img src="${qrDataUrl}" alt="QR" style="width:32mm;height:32mm;display:block;margin:2mm auto;image-rendering:pixelated;" />`
           : `<div class="qr-placeholder">QR pending<br/>FDMS sync</div>`}
-        <div class="tiny">Verify: fdms.zimra.co.zw</div>
       </div>
     ` : ''
 
@@ -314,14 +309,7 @@ export default function ZimraReceipt({ receipt, onClose }) {
       }
       if (showFiscalSection) {
         dash()
-        lines.push({ text: 'ZIMRA FISCAL RECEIPT', bold: true, center: true })
-        lines.push({ text: `Device ID: ${deviceID}`, center: true })
-        lines.push({ text: `Receipt Global No: ${receiptGlobalNo}`, center: true })
-        if (fdmsQrUrl) {
-          lines.push({ text: 'SCAN TO VERIFY', bold: true, center: true })
-          lines.push({ qr: fdmsQrUrl })
-        }
-        lines.push({ text: 'Verify: fdms.zimra.co.zw', center: true })
+        if (fdmsQrUrl) lines.push({ qr: fdmsQrUrl })
       }
       dash()
       for (const l of shopFooterLines) lines.push({ text: l, center: true })
@@ -350,7 +338,7 @@ export default function ZimraReceipt({ receipt, onClose }) {
     try {
       const pdfBlob = generateReceiptPdfBlob(receipt, {
         storeName, storeAddress, storeContacts, tin, vatNo, logoUrl: receiptConfig.logoUrl,
-        dateStr, timeStr, showFiscalSection, deviceID, receiptGlobalNo, qrDataUrl,
+        dateStr, timeStr, showFiscalSection, qrDataUrl,
         shopFooterLines, systemFooterLines, headerMessage, customLines,
       })
       await sendReceiptViaWhatsApp(tenant.id, whatsappPhone.trim(), pdfBlob, receipt.receiptNumber)
@@ -554,22 +542,13 @@ export default function ZimraReceipt({ receipt, onClose }) {
               <>
                 <div className="my-2 border-t border-dashed border-black" />
                 <div className="text-center">
-                  <div className="border-2 border-black p-1 font-bold uppercase">
-                    ZIMRA Fiscal Receipt
-                  </div>
-                  <div className="mt-1 text-[9px]">Device ID: {deviceID}</div>
-                  <div className="text-[9px]">Receipt Global No: {receiptGlobalNo}</div>
                   {qrDataUrl ? (
-                    <>
-                      <div className="mt-1 text-[8px] font-bold">SCAN TO VERIFY</div>
-                      <img src={qrDataUrl} alt="Receipt verification QR" className="mx-auto my-1 h-24 w-24" style={{ imageRendering: 'pixelated' }} />
-                    </>
+                    <img src={qrDataUrl} alt="Receipt verification QR" className="mx-auto my-1 h-24 w-24" style={{ imageRendering: 'pixelated' }} />
                   ) : (
                     <div className="mx-auto my-2 flex h-20 w-20 items-center justify-center border-2 border-dashed border-black text-[8px] leading-tight text-slate-400">
                       QR pending<br />FDMS sync
                     </div>
                   )}
-                  <div className="text-[9px]">Verify: fdms.zimra.co.zw</div>
                 </div>
               </>
             )}
