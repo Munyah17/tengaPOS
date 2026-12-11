@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react'
 import {
   Cpu, CheckCircle, Loader, Power, PowerOff,
-  Calendar, Hash, Wifi, Sun, Moon,
+  Calendar, Hash, Wifi, Sun, Moon, AlertTriangle,
 } from 'lucide-react'
 import { useFiscalStore } from '@/stores/fiscalStore'
 import { useAuthStore } from '@/stores/authStore'
-import { pingDevice, registerDevice, getDeviceConfig, openFiscalDay, closeFiscalDay } from '@/lib/fiscalApi'
+import { pingDevice, registerDevice, getDeviceConfig, getDeviceStatus, openFiscalDay, closeFiscalDay } from '@/lib/fiscalApi'
 import { supabase } from '@/lib/supabase'
 import { loadWithOfflineCache } from '@/lib/offlineCache'
 import toast from 'react-hot-toast'
@@ -59,6 +59,31 @@ export default function Fiscalisation() {
             branchAddress:        data.branch_address        || '',
             branchContacts:       data.branch_contacts       || '',
           })
+
+          // FDMS is the source of truth for day status + counters — local
+          // values drift whenever ops ran during an outage (offline
+          // fallbacks still increment them). Resync on every load.
+          if (data.is_enabled && data.is_registered) {
+            getDeviceStatus({ tenantId: tenant.id, deviceID: data.device_id })
+              .then(async (s) => {
+                if (!s || s.error) return
+                const open = s.fiscalDayStatus === 'FiscalDayOpened'
+                const dayNo = typeof s.lastFiscalDayNo === 'number' ? s.lastFiscalDayNo : null
+                const globalNo = typeof s.lastReceiptGlobalNo === 'number' ? s.lastReceiptGlobalNo : null
+                fiscal.setFiscalDayStatus(open ? 'open' : 'closed', dayNo ?? undefined)
+                if (globalNo != null) fiscal.setConfig({ lastReceiptGlobalNo: globalNo })
+                await supabase
+                  .from('tenant_fiscal_configs')
+                  .update({
+                    fiscal_day_status: open ? 'open' : 'closed',
+                    ...(dayNo != null ? { fiscal_day_no: dayNo } : {}),
+                    ...(globalNo != null ? { last_receipt_global_no: globalNo } : {}),
+                    updated_at: new Date().toISOString(),
+                  })
+                  .eq('tenant_id', tenant.id)
+              })
+              .catch(() => { /* offline, keep whatever the DB said */ })
+          }
         },
       },
     )
@@ -141,6 +166,13 @@ export default function Fiscalisation() {
   }
 
   const fiscalUnlocked = tenant?.features?.fiscalisation === true
+
+  // Certificate expiry: once the device cert lapses the device goes dead
+  // with ZIMRA (every call fails until re-registered) — warn ahead of time.
+  const certDaysLeft = fiscal.certificateValidTill
+    // eslint-disable-next-line react-hooks/purity -- day-granularity countdown; a render-time clock read is fine here
+    ? Math.ceil((new Date(fiscal.certificateValidTill).getTime() - Date.now()) / 86.4e6)
+    : null
 
   const handleEnable = async () => {
     const next = !fiscal.isEnabled
@@ -267,6 +299,30 @@ export default function Fiscalisation() {
         </div>
       )}
 
+      {fiscal.isRegistered && certDaysLeft !== null && certDaysLeft <= 30 && (
+        <div className={`mb-6 rounded-2xl border-2 p-5 ${
+          certDaysLeft <= 0
+            ? 'border-red-300 bg-red-50 dark:border-red-700/50 dark:bg-red-900/20'
+            : 'border-amber-300 bg-amber-50 dark:border-amber-700/50 dark:bg-amber-900/20'
+        }`}>
+          <div className="flex items-start gap-3">
+            <AlertTriangle className={`mt-0.5 h-5 w-5 ${certDaysLeft <= 0 ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400'}`} />
+            <div>
+              <h4 className={`font-bold ${certDaysLeft <= 0 ? 'text-red-900 dark:text-red-200' : 'text-amber-900 dark:text-amber-200'}`}>
+                {certDaysLeft <= 0
+                  ? 'Fiscal device certificate has EXPIRED'
+                  : `Fiscal device certificate expires in ${certDaysLeft} day${certDaysLeft === 1 ? '' : 's'}`}
+              </h4>
+              <p className={`mt-1 text-sm ${certDaysLeft <= 0 ? 'text-red-800 dark:text-red-300' : 'text-amber-800 dark:text-amber-300'}`}>
+                {certDaysLeft <= 0
+                  ? 'All ZIMRA submissions will fail until the device is re-registered. Contact ZIMRA for a new activation key, then re-register below.'
+                  : `Valid until ${new Date(fiscal.certificateValidTill).toLocaleDateString('en-GB')}. Arrange a new activation key with ZIMRA before it lapses — once it expires, fiscal submissions stop working.`}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── Fiscal Day Toggle ─────────────────────────────────── */}
       <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -277,7 +333,9 @@ export default function Fiscalisation() {
           <div className="flex items-center gap-3">
             <div className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-semibold ${fiscal.fiscalDayStatus === 'open' ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'}`}>
               {fiscal.fiscalDayStatus === 'open' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              {fiscal.fiscalDayStatus === 'open' ? `Day #${fiscal.fiscalDayNo || '-'} Open` : 'Day Closed'}
+              {fiscal.fiscalDayStatus === 'open'
+                ? `Day #${fiscal.fiscalDayNo || '-'} Open`
+                : fiscal.fiscalDayStatus === 'closing' ? 'Day Closing…' : 'Day Closed'}
             </div>
             {fiscal.fiscalDayStatus !== 'open' ? (
               <button

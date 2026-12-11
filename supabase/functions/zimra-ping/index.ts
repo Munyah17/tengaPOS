@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { fdmsBaseUrl, fdmsHeaders, fdmsFetch, fdmsErrorMessage, pemToDer } from '../_shared/fdms.ts'
+import { fdmsBaseUrl, fdmsHeaders, fdmsFetch, fdmsErrorMessage } from '../_shared/fdms.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -64,63 +64,6 @@ Deno.serve(async (req) => {
       )
     }
 
-    // TEMP DIAGNOSTIC: 401s give no clue whether the mTLS client was even
-    // built. Probe createHttpClient directly so the response can say
-    // whether the stored PEM loads and which FDMS host was called.
-    let mtls: string
-    if (cfg?.device_certificate && cfg?.device_private_key) {
-      try {
-        const probe = Deno.createHttpClient({
-          cert: cfg.device_certificate as string,
-          key: cfg.device_private_key as string,
-        })
-        try { probe.close() } catch { /* best effort */ }
-        mtls = 'ok'
-      } catch (e) {
-        mtls = `createHttpClient failed: ${(e as Error).message}`
-      }
-    } else {
-      mtls = `no cert material (cert=${!!cfg?.device_certificate} key=${!!cfg?.device_private_key})`
-    }
-
-    // TEMP DIAGNOSTIC 2: raw mTLS via Deno.connectTls (note: takes
-    // certChain/privateKey, unlike createHttpClient's cert/key). If this
-    // probe returns 200 while fetch() 401s, the runtime's fetch(client)
-    // never presents the cert and fdmsFetch can be rebuilt on connectTls.
-    let rawTls = 'skipped'
-    let certFp = 'none'
-    if (cfg?.device_certificate && cfg?.device_private_key) {
-      try {
-        const der = pemToDer(cfg.device_certificate as string)
-        const dg = await crypto.subtle.digest('SHA-256', der.buffer as ArrayBuffer)
-        certFp = btoa(String.fromCharCode(...new Uint8Array(dg))).slice(0, 16)
-      } catch { certFp = 'hash failed' }
-      try {
-        const host = new URL(fdmsBaseUrl()).hostname
-        const conn = await Deno.connectTls({
-          hostname: host,
-          port: 443,
-          certChain: cfg.device_certificate as string,
-          privateKey: cfg.device_private_key as string,
-        })
-        const reqText =
-          `POST /Device/v1/${device_id}/Ping HTTP/1.1\r\n` +
-          `Host: ${host}\r\n` +
-          `DeviceModelName: ${(cfg.device_model_name as string) || 'tengaPOS-v2'}\r\n` +
-          `DeviceModelVersion: ${(cfg.device_model_version_no as string) || '2.0.0'}\r\n` +
-          `Content-Length: 0\r\nConnection: close\r\n\r\n`
-        await conn.write(new TextEncoder().encode(reqText))
-        const buf = new Uint8Array(4096)
-        const n = await conn.read(buf)
-        rawTls = n
-          ? new TextDecoder().decode(buf.subarray(0, n)).split('\r\n')[0]
-          : 'empty response'
-        conn.close()
-      } catch (e) {
-        rawTls = `connectTls failed: ${(e as Error).message}`
-      }
-    }
-
     // Spec: POST /Device/v1/{deviceID}/Ping, no body.
     const res = await fdmsFetch(
       `${fdmsBaseUrl()}/Device/v1/${device_id}/Ping`,
@@ -137,9 +80,7 @@ Deno.serve(async (req) => {
     }
 
     return new Response(
-      JSON.stringify({
-        error: `${await fdmsErrorMessage(res)} [diag: base=${fdmsBaseUrl()} device=${device_id} mtls=${mtls} rawTls=${rawTls} certFp=${certFp}]`,
-      }),
+      JSON.stringify({ error: await fdmsErrorMessage(res) }),
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     )
   } catch (err) {

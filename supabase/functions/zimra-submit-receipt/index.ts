@@ -14,6 +14,10 @@
  * receiptDeviceSignature follows spec §13.2.1 (fields concatenated without
  * separators, amounts in cents, SHA-256 + ECDSA sign with the device key).
  * The hash chains to the previous receipt's device hash.
+ *
+ * Supports receiptType FiscalInvoice (default), CreditNote and DebitNote.
+ * Credit/debit notes require receiptNotes + creditDebitNote (RCPT015/034)
+ * and carry negative amounts (RCPT028/040); positive inputs are negated.
  */
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
@@ -108,21 +112,42 @@ Deno.serve(async (req) => {
     let autoDayNo: number | null = null
     let dayWarning: string | null = null
     let dayOpenedAt: Date | null = null
-    if (cfg.fiscal_day_status !== 'open') {
-      const mtls = { certificate: cfg.device_certificate, privateKey: cfg.device_private_key }
-      let serverDayNo: number | null = null
-      let serverDayOpen = false
-      try {
-        const st = await fdmsFetch(
-          `${fdmsBaseUrl()}/Device/v1/${cfg.device_id}/GetStatus`,
-          { method: 'GET', headers: fdmsHeaders(cfg) }, mtls)
-        if (st.ok) {
-          const stData = await st.json().catch(() => ({}))
-          serverDayOpen = stData.fiscalDayStatus === 'FiscalDayOpened'
-          if (typeof stData.lastFiscalDayNo === 'number') serverDayNo = stData.lastFiscalDayNo
-        }
-      } catch { /* unreachable — the open attempt below carries the warning */ }
 
+    // ZIMRA sequences (day number AND receipt globalNo) are the source of
+    // truth — local counters drift whenever a call ran during an outage.
+    // Always ask GetStatus when reachable; fall back to local counters
+    // only when it isn't. Costs one cheap GET per receipt.
+    const mtls = { certificate: cfg.device_certificate, privateKey: cfg.device_private_key }
+    let serverDayNo: number | null = null
+    let serverDayOpen = false
+    let serverGlobalNo: number | null = null
+    let serverDayStatus: string | null = null
+    let statusReachable = false
+    try {
+      const st = await fdmsFetch(
+        `${fdmsBaseUrl()}/Device/v1/${cfg.device_id}/GetStatus`,
+        { method: 'GET', headers: fdmsHeaders(cfg) }, mtls)
+      if (st.ok) {
+        statusReachable = true
+        const stData = await st.json().catch(() => ({}))
+        serverDayStatus = typeof stData.fiscalDayStatus === 'string' ? stData.fiscalDayStatus : null
+        // FDMS still accepts receipts while a close is being retried
+        // (FiscalDayCloseFailed); a close IN PROGRESS rejects them.
+        serverDayOpen = serverDayStatus === 'FiscalDayOpened' || serverDayStatus === 'FiscalDayCloseFailed'
+        if (typeof stData.lastFiscalDayNo === 'number') serverDayNo = stData.lastFiscalDayNo
+        if (typeof stData.lastReceiptGlobalNo === 'number') serverGlobalNo = stData.lastReceiptGlobalNo
+      }
+    } catch { /* unreachable — local counters carry the sequence below */ }
+
+    if (serverDayStatus === 'FiscalDayCloseInitiated') {
+      return new Response(JSON.stringify({ error: 'Fiscal day close is being processed at ZIMRA — retry this sale in a moment.' }), {
+        status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
+    // Open a day when the LOCAL state says none is open (existing path), or
+    // when local claims open but FDMS proves the day was closed elsewhere.
+    if (cfg.fiscal_day_status !== 'open' || (statusReachable && !serverDayOpen)) {
       if (!serverDayOpen) {
         const wantNo = (serverDayNo ?? cfg.fiscal_day_no ?? 0) + 1
         try {
@@ -167,43 +192,116 @@ Deno.serve(async (req) => {
       if (!serverDayOpen) cfg.fiscal_day_receipt_counter = 0
     }
 
-    const newGlobalNo    = (cfg.last_receipt_global_no || 0) + 1
+    // ── Receipt type (FiscalInvoice | CreditNote | DebitNote) ───────────────
+    const receiptType = ['FiscalInvoice', 'CreditNote', 'DebitNote'].includes(receiptInput.receiptType)
+      ? receiptInput.receiptType : 'FiscalInvoice'
+    const isCreditDebit = receiptType !== 'FiscalInvoice'
+    if (isCreditDebit && !receiptInput.notes) {
+      return new Response(JSON.stringify({ error: `receiptNotes are mandatory for ${receiptType} (RCPT034)` }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+    if (isCreditDebit && !receiptInput.creditDebitNote) {
+      return new Response(JSON.stringify({ error: `creditDebitNote is mandatory for ${receiptType} (RCPT015)` }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+    // CreditNotes carry negative amounts (RCPT028/040). Callers may send
+    // magnitudes — normalize so the sign is always correct.
+    const sign = receiptType === 'CreditNote' ? -1 : 1
+
+    // Prefer the server's lastReceiptGlobalNo: the local counter can sit
+    // ahead after locally-fallbacked submissions (FISC seq errors).
+    const newGlobalNo    = (serverGlobalNo ?? cfg.last_receipt_global_no ?? 0) + 1
     const newCounterNo   = (cfg.fiscal_day_receipt_counter || 0) + 1
-    // If this call just opened the day, the receipt must sit AFTER the
-    // server-side open timestamp, +1s margin.
-    const receiptInstant = dayOpenedAt
-      ? new Date(Math.max(new Date(receiptInput.date || Date.now()).getTime(), dayOpenedAt.getTime() + 1000))
-      : new Date(receiptInput.date || Date.now())
+    // receiptDate ordering rules: must sit AFTER the fiscal day open
+    // (RCPT014) and strictly after the previous receipt's date (RCPT030),
+    // and not in the future (RCPT031). Queued offline sales replay with
+    // stale client clocks — clamp rather than let FDMS flag the receipt.
+    const nowMs = Date.now()
+    let receiptMs = Math.min(new Date(receiptInput.date || nowMs).getTime(), nowMs)
+    if (dayOpenedAt) receiptMs = Math.max(receiptMs, dayOpenedAt.getTime() + 1000)
+    if (cfg.last_receipt_date) {
+      receiptMs = Math.max(receiptMs, new Date(cfg.last_receipt_date).getTime() + 1000)
+    }
+    const receiptInstant = new Date(receiptMs)
     const receiptDate    = fdmsDate(receiptInstant)
     const moneyType      = MONEY_TYPE_MAP[receiptInput.paymentMethod] || 'Cash'
     const currency       = receiptInput.currency || 'USD'
     const deviceId       = String(cfg.device_id)
+
+    // RCPT041: receipts issued beyond the configured max day length get
+    // flagged — warn loudly, the cashier should close and reopen the day.
+    let dayAgeWarning: string | null = null
+    if (cfg.taxpayer_day_max_hrs && cfg.fiscal_day_opened_at) {
+      const dayAgeHrs = (receiptMs - new Date(cfg.fiscal_day_opened_at).getTime()) / 3.6e6
+      if (dayAgeHrs > cfg.taxpayer_day_max_hrs) {
+        dayAgeWarning = `Fiscal day is ${Math.floor(dayAgeHrs)}h old, over the ${cfg.taxpayer_day_max_hrs}h limit, this receipt may be flagged (RCPT041). Close and reopen the fiscal day.`
+      }
+    }
 
     // ── Tax summary ──────────────────────────────────────────────────────────
     // Shelf prices in POS are VAT-INCLUSIVE (the customer-facing price already
     // contains VAT, never added on top), so receiptLinesTaxInclusive must be
     // true. The taxID must come from the device's OWN applicable tax table
     // (synced by getConfig into applicable_taxes) — FDMS rejects taxIDs the
-    // device isn't registered for. Standard-rated VAT is taxID 2/code D;
-    // non-VAT devices carry their own 0% tax (e.g. taxID 513, no code).
+    // device isn't registered for, and requires receiptDate inside each tax's
+    // validFrom..validTill window (RCPT025). Standard-rated VAT is taxID
+    // 2/code D; exempt lines OMIT taxPercent entirely per spec.
     const vatRate = receiptInput.vatRate ?? 15.5
-    const applicableTaxes: { taxID?: number; taxPercent?: number }[] =
+    const applicableTaxes: { taxID?: number; taxPercent?: number | null; taxCode?: string; taxValidFrom?: string; taxValidTill?: string }[] =
       Array.isArray(cfg.applicable_taxes) ? cfg.applicable_taxes : []
-    const matchedTax = applicableTaxes.find(t => t.taxPercent === vatRate) ?? null
-    const taxID = matchedTax?.taxID ?? 2
-    // taxCode is optional in the spec — only claim 'D' for the standard
-    // VAT id we know; other ids get no guessed code.
-    const taxCode = taxID === 2 ? 'D' : undefined
+    const inWindow = (t: { taxValidFrom?: string; taxValidTill?: string }) => {
+      const ts = receiptInstant.getTime()
+      return (!t.taxValidFrom || new Date(t.taxValidFrom).getTime() <= ts)
+          && (!t.taxValidTill || ts <= new Date(t.taxValidTill).getTime())
+    }
+    const pickTax = (treatment?: string) => {
+      if (treatment === 'exempt') {
+        const t = applicableTaxes.find((x) => x.taxPercent == null && inWindow(x))
+        return { taxID: t?.taxID ?? 2, taxPercent: null as number | null }
+      }
+      const pct = treatment === 'zero_rated' ? 0 : vatRate
+      const t = applicableTaxes.find((x) => x.taxPercent === pct && inWindow(x))
+        ?? applicableTaxes.find((x) => x.taxPercent === pct)
+      return { taxID: t?.taxID ?? 2, taxPercent: pct }
+    }
 
-    const receiptTaxes = [
-      {
-        ...(taxCode ? { taxCode } : {}),
-        taxPercent:         vatRate,
-        taxID,
-        taxAmount:          Math.round((receiptInput.tax || 0) * 100) / 100,
-        salesAmountWithTax: Math.round((receiptInput.subtotal || 0) * 100) / 100,
-      },
-    ]
+    interface InputItem { name: string; price: number; quantity: number; hsCode?: string; vatTreatment?: string }
+    const inputItems: InputItem[] = Array.isArray(receiptInput.items) ? receiptInput.items : []
+
+    // Group lines by their resolved tax — receiptTaxes and the signature are
+    // built from the SAME grouped lines, so RCPT026/027 (taxAmount and
+    // salesAmountWithTax must equal the sum of receiptLineTotals) hold by
+    // construction instead of trusting the client's subtotal/tax figures.
+    const round2 = (v: number) => Math.round(v * 100) / 100
+    const lineTaxes = inputItems.map((item) => pickTax(item.vatTreatment))
+    const taxGroups = new Map<string, { taxID: number; taxPercent: number | null; sales: number; tax: number }>()
+    inputItems.forEach((item, i) => {
+      const lt = lineTaxes[i]
+      const key = `${lt.taxID}|${lt.taxPercent ?? 'exempt'}`
+      const g = taxGroups.get(key) || { taxID: lt.taxID, taxPercent: lt.taxPercent, sales: 0, tax: 0 }
+      const lineTotal = item.price * item.quantity
+      g.sales += lineTotal
+      g.tax += lt.taxPercent ? lineTotal * lt.taxPercent / (100 + lt.taxPercent) : 0
+      taxGroups.set(key, g)
+    })
+    if (taxGroups.size === 0) {
+      const lt = pickTax('standard')
+      taxGroups.set(`${lt.taxID}|${lt.taxPercent ?? 'exempt'}`, {
+        taxID: lt.taxID, taxPercent: lt.taxPercent,
+        sales: receiptInput.subtotal || 0, tax: receiptInput.tax || 0,
+      })
+    }
+    const receiptTaxes = [...taxGroups.values()].map((g) => ({
+      ...(g.taxID === 2 && g.taxPercent != null ? { taxCode: 'D' } : {}),
+      ...(g.taxPercent != null ? { taxPercent: g.taxPercent } : {}),
+      taxID:              g.taxID,
+      taxAmount:          round2(g.tax * sign),
+      salesAmountWithTax: round2(g.sales * sign),
+    }))
+
+    const receiptTotal = round2((receiptInput.total || 0) * sign)
 
     // ── Device signature (spec §13.2.1) ─────────────────────────────────────
     // Field order: deviceID, receiptType, currency, globalNo, date,
@@ -212,11 +310,11 @@ Deno.serve(async (req) => {
     const firstOfDay = newCounterNo === 1
     const signatureData = buildReceiptSignatureData({
       deviceID:             deviceId,
-      receiptType:          'FiscalInvoice',
+      receiptType,
       receiptCurrency:      currency,
       receiptGlobalNo:      newGlobalNo,
       receiptDate,
-      receiptTotal:         receiptInput.total || 0,
+      receiptTotal,
       receiptTaxes,
       previousReceiptHash:  firstOfDay ? null : cfg.last_receipt_hash,
     })
@@ -225,7 +323,7 @@ Deno.serve(async (req) => {
     // ── Full FDMS v7.2 ReceiptDto ────────────────────────────────────────────
     const fdmsPayload = {
       receipt: {
-        receiptType:            'FiscalInvoice',
+        receiptType,
         receiptCurrency:        currency,
         receiptCounter:         newCounterNo,
         receiptGlobalNo:        newGlobalNo,
@@ -233,27 +331,36 @@ Deno.serve(async (req) => {
         receiptDate,
         receiptLinesTaxInclusive: true,
         receiptNotes:           receiptInput.notes || undefined,
-        receiptLines: (receiptInput.items || []).map((item: {
-          name: string; price: number; quantity: number; hsCode?: string
-        }, i: number) => ({
-          receiptLineType:      'Sale',
-          receiptLineNo:        i + 1,
-          receiptLineName:      item.name,
-          receiptLineHSCode:    (item.hsCode || '00000000').slice(0, 8),
-          receiptLineQuantity:  item.quantity,
-          receiptLinePrice:     Math.round(item.price * 100) / 100,
-          taxPercent:           vatRate,
-          taxID,                // from the device's applicable tax table
-          receiptLineTotal:     Math.round(item.price * item.quantity * 100) / 100,
-        })),
+        ...(isCreditDebit ? { creditDebitNote: receiptInput.creditDebitNote } : {}),
+        ...(receiptInput.buyerData ? { buyerData: receiptInput.buyerData } : {}),
+        ...(receiptInput.receiptPrintForm ? { receiptPrintForm: receiptInput.receiptPrintForm } : {}),
+        ...(receiptInput.username ? { username: receiptInput.username } : {}),
+        ...(receiptInput.userNameSurname ? { userNameSurname: receiptInput.userNameSurname } : {}),
+        receiptLines: inputItems.map((item, i) => {
+          const lt = lineTaxes[i]
+          return {
+            receiptLineType:      'Sale',
+            receiptLineNo:        i + 1,
+            receiptLineName:      item.name,
+            // ZIMRA requires the real National Harmonized System code on
+            // every line for VAT payers (RCPT047/048) — products carry
+            // hs_code; '00000000' is only the no-code fallback.
+            receiptLineHSCode:    (item.hsCode || '00000000').slice(0, 8),
+            receiptLineQuantity:  item.quantity,
+            receiptLinePrice:     round2(item.price * sign),
+            ...(lt.taxPercent != null ? { taxPercent: lt.taxPercent } : {}),
+            taxID:                lt.taxID,
+            receiptLineTotal:     round2(item.price * item.quantity * sign),
+          }
+        }),
         receiptTaxes,
         receiptPayments: [
           {
             moneyTypeCode:  moneyType,
-            paymentAmount:  Math.round((receiptInput.total || 0) * 100) / 100,
+            paymentAmount:  receiptTotal,
           },
         ],
-        receiptTotal:           Math.round((receiptInput.total || 0) * 100) / 100,
+        receiptTotal,
         receiptDeviceSignature: { hash, signature },
       },
     }
@@ -294,9 +401,40 @@ Deno.serve(async (req) => {
         last_receipt_global_no:      newGlobalNo,
         fiscal_day_receipt_counter:  newCounterNo,
         last_receipt_hash:           hash,
+        last_receipt_date:           receiptInstant.toISOString(),
         updated_at:                  new Date().toISOString(),
       })
       .eq('tenant_id', tenant_id)
+
+    // ── FDMS validation errors (Grey/Red flagged receipts) ─────────────────
+    const validationErrors = fdmsResponse?.validationErrors
+    if (Array.isArray(validationErrors) && validationErrors.length) {
+      fdmsError = `FDMS validation: ${JSON.stringify(validationErrors)}`
+    }
+
+    // ── Receipt ledger — the source closeDay counters are built from ────────
+    // FDMS validates closeDay counters against the receipts IT received, so
+    // the ledger records submission outcome: accepted receipts (including
+    // flagged ones) count, never-reached ones are excluded and reported.
+    const { error: ledgerErr } = await supabase
+      .from('fiscal_receipts')
+      .insert({
+        tenant_id:          tenant_id,
+        fiscal_day_no:      autoDayNo ?? cfg.fiscal_day_no,
+        receipt_type:       receiptType,
+        receipt_global_no:  newGlobalNo,
+        receipt_counter:    newCounterNo,
+        receipt_date:       receiptInstant.toISOString(),
+        receipt_currency:   currency,
+        invoice_no:         receiptInput.receiptNumber || `RCP-${newGlobalNo}`,
+        receipt_total:      receiptTotal,
+        receipt_taxes:      receiptTaxes,
+        receipt_payments:   fdmsPayload.receipt.receiptPayments,
+        fdms_submitted:     fdmsSuccess,
+        fdms_receipt_id:    typeof fdmsResponse?.receiptID === 'number' ? fdmsResponse.receiptID : null,
+        fdms_validation_errors: validationErrors?.length ? validationErrors : null,
+      })
+    if (ledgerErr) console.error('fiscal_receipts insert failed:', ledgerErr.message)
 
     // ── Receipt QR verification deep link (spec §11) ────────────────────────
     const receiptQrUrl = buildReceiptQrUrl({
@@ -308,14 +446,7 @@ Deno.serve(async (req) => {
       signatureB64:   signature,
     })
 
-    // FDMS can accept the call but still flag receipt-level validation
-    // problems ("Grey"/"Red" receipts), surface those.
-    const validationErrors = fdmsResponse?.validationErrors
-    if (Array.isArray(validationErrors) && validationErrors.length) {
-      fdmsError = `FDMS validation: ${JSON.stringify(validationErrors)}`
-    }
-
-    const warning = [dayWarning, fdmsError].filter(Boolean).join('; ') || null
+    const warning = [dayWarning, dayAgeWarning, fdmsError].filter(Boolean).join('; ') || null
 
     return new Response(JSON.stringify({
       success:         fdmsSuccess && !validationErrors?.length,

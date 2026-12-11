@@ -572,7 +572,11 @@ export default function POS() {
                 tenant_id: tenant.id,
                 receipt: {
                   receiptNumber,
-                  items: cart.items.map((i) => ({ name: i.name, price: i.price, quantity: i.quantity })),
+                  items: cart.items.map((i) => ({
+                    name: i.name, price: i.price, quantity: i.quantity,
+                    hsCode: i.hs_code || null,
+                    vatTreatment: i.vat_treatment || 'standard',
+                  })),
                   subtotal,
                   tax,
                   total,
@@ -580,6 +584,9 @@ export default function POS() {
                   date: new Date().toISOString(),
                   vatRate: cart.vatEnabled ? cart.vatRate : 0,
                   currency: tenant?.currency || 'USD',
+                  // Cashier identity goes on the fiscal receipt (FDMS
+                  // userName field) — required for audit trail.
+                  username: useAuthStore.getState().profile?.username || useAuthStore.getState().profile?.name || null,
                 },
               },
             },

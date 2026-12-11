@@ -56,13 +56,58 @@ Deno.serve(async (req) => {
         status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
-    if (cfg.fiscal_day_status === 'open') {
+    // ZIMRA is the source of truth for the fiscal-day sequence. The local
+    // counter drifts ahead whenever OpenDay/CloseDay ran during an outage
+    // (the local fallback below still increments fiscal_day_no), which is
+    // exactly how FISC01 "out of sequence order" happens on the next real
+    // call. Ask GetStatus first; only trust the local counter when ZIMRA
+    // is unreachable.
+    let serverLastDayNo: number | null = null
+    let serverLastGlobalNo: number | null = null
+    let serverDayOpened = false
+    try {
+      const sres = await fdmsFetch(
+        `${fdmsBaseUrl()}/Device/v1/${cfg.device_id}/GetStatus`,
+        { method: 'GET', headers: fdmsHeaders(cfg) },
+        { certificate: cfg.device_certificate, privateKey: cfg.device_private_key },
+      )
+      if (sres.ok) {
+        const s = await sres.json() as Record<string, unknown>
+        if (typeof s?.lastFiscalDayNo === 'number') serverLastDayNo = s.lastFiscalDayNo
+        if (typeof s?.lastReceiptGlobalNo === 'number') serverLastGlobalNo = s.lastReceiptGlobalNo
+        serverDayOpened = s?.fiscalDayStatus === 'FiscalDayOpened'
+      }
+    } catch { /* ZIMRA unreachable — fall back to local counters below */ }
+
+    // A day is already open on ZIMRA (opened via the portal or another
+    // device while local thought it was closed): sync local state and
+    // report success instead of double-opening.
+    if (serverDayOpened) {
+      const { error: syncErr } = await supabase
+        .from('tenant_fiscal_configs')
+        .update({
+          fiscal_day_status: 'open',
+          fiscal_day_no: serverLastDayNo,
+          ...(serverLastGlobalNo !== null ? { last_receipt_global_no: serverLastGlobalNo } : {}),
+          updated_at: new Date().toISOString(),
+        })
+        .eq('tenant_id', tenant_id)
+      if (syncErr) throw syncErr
+      return new Response(JSON.stringify({
+        success: true, alreadyOpen: true, fiscalDayNo: serverLastDayNo,
+      }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
+    }
+
+    // Local says open but ZIMRA says closed = local drift, not a real open
+    // day — fall through and open properly. The "already open" guard only
+    // applies when the server state couldn't be confirmed.
+    if (serverLastDayNo === null && cfg.fiscal_day_status === 'open') {
       return new Response(JSON.stringify({ error: 'A fiscal day is already open. Close today\'s day before opening a new one.' }), {
         status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
 
-    const fiscalDayNo      = (cfg.fiscal_day_no || 0) + 1
+    const fiscalDayNo      = serverLastDayNo !== null ? serverLastDayNo + 1 : (cfg.fiscal_day_no || 0) + 1
     const openedAt         = new Date()
     const fiscalDayOpened  = fdmsDate(openedAt)
 
@@ -106,6 +151,9 @@ Deno.serve(async (req) => {
         fiscal_day_no:       effectiveDayNo,
         fiscal_day_opened_at: openedAt.toISOString(),
         fiscal_day_receipt_counter: 0,
+        // Receipt global numbering is also a ZIMRA sequence — resync it
+        // whenever GetStatus told us the server's last number.
+        ...(serverLastGlobalNo !== null ? { last_receipt_global_no: serverLastGlobalNo } : {}),
         updated_at:          new Date().toISOString(),
       })
       .eq('tenant_id', tenant_id)

@@ -77,6 +77,8 @@ export async function insertProduct(tenantId, product) {
       brand: product.brand || null,
       sku: product.sku || null,
       barcode: product.barcode || null,
+      // ZIMRA HS code (RCPT047/048) — real Harmonized System code, not '00000000'
+      hs_code: (product.hsCode || '').replace(/\D/g, '').slice(0, 8) || null,
       price: parseOptionalMoney(product.price),
       // landing price (what it cost you), powers margins & AI insights
       cost_price: parseOptionalMoney(product.landingPrice !== undefined && product.landingPrice !== '' ? product.landingPrice : product.costPrice),
@@ -134,6 +136,7 @@ export async function bulkInsertProducts(tenantId, rows, onProgress) {
       brand: product.brand || null,
       sku: product.sku || null,
       barcode: product.barcode || null,
+      hs_code: (product.hsCode || '').replace(/\D/g, '').slice(0, 8) || null,
       price: parseOptionalMoney(product.price),
       cost_price: parseOptionalMoney(product.landingPrice),
       stock_qty: product.isService ? 0 : parseOptionalNumber(product.stock),
@@ -178,6 +181,7 @@ export async function updateProduct(id, updates) {
       brand: updates.brand || null,
       sku: updates.sku || null,
       barcode: updates.barcode || null,
+      hs_code: (updates.hsCode || '').replace(/\D/g, '').slice(0, 8) || null,
       price: parseOptionalMoney(updates.price),
       cost_price: parseOptionalMoney(updates.landingPrice),
       ...(updates.isService === true ? { stock_qty: 0 } : {}),

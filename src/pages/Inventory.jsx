@@ -28,7 +28,7 @@ import { resizeImageFile } from '@/utils/imageResize'
 import toast from 'react-hot-toast'
 
 const BLANK = {
-  name: '', brand: '', sku: '', barcode: '', price: '', landingPrice: '',
+  name: '', brand: '', sku: '', barcode: '', hsCode: '', price: '', landingPrice: '',
   stock: '', lowStockThreshold: '10', imageUrl: '', imageUnavailable: false,
   vatTreatment: 'standard', attributePairs: [], branchIds: [], categoryId: '',
   priceTiers: [], dispensingClass: 'otc', controlledSchedule: '', isService: false,
@@ -390,6 +390,7 @@ export default function Inventory() {
       brand: p.brand || '',
       sku: p.sku || '',
       barcode: p.barcode || '',
+      hsCode: p.hs_code || '',
       price: p.price ?? '',
       landingPrice: p.cost_price ?? '',
       // stock_qty (the raw column, preserved through fetchProducts' spread)
@@ -594,6 +595,7 @@ export default function Inventory() {
           brand: row.brand,
           sku: row.sku,
           barcode: row.barcode,
+          hsCode: row.hs_code,
           price: row.price,
           landingPrice: row.landing_price,
           stock: row.stock,
@@ -637,6 +639,7 @@ export default function Inventory() {
     { header: 'name', key: 'name' },
     { header: 'sku', key: 'sku' },
     { header: 'barcode', key: 'barcode' },
+    { header: 'hs_code', key: 'hs_code' },
     { header: 'price', key: 'price' },
     { header: 'landing_price', key: 'cost_price' },
     { header: 'stock', key: 'stock_qty' },
@@ -1279,6 +1282,7 @@ export default function Inventory() {
             { label: 'Brand', field: 'brand', type: 'text', required: false },
             { label: 'SKU', field: 'sku', type: 'text', required: false },
             { label: 'Barcode', field: 'barcode', type: 'text', required: false },
+            { label: 'ZIMRA HS Code (4 or 8 digits, for fiscal receipts)', field: 'hsCode', type: 'text', required: false },
             { label: 'Selling Price (VAT-inclusive, leave blank to price later)', field: 'price', type: 'number', required: false, money: true },
             { label: 'Landing Price (what it cost you)', field: 'landingPrice', type: 'number', required: false, money: true },
             ...(form.isService ? [] : [

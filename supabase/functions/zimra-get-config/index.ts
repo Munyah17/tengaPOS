@@ -108,6 +108,9 @@ Deno.serve(async (req) => {
         qr_url:                 (data.qrUrl as string) || cfg.qr_url,
         certificate_valid_till: (data.certificateValidTill as string) || cfg.certificate_valid_till,
         applicable_taxes:       data.applicableTaxes ?? cfg.applicable_taxes ?? null,
+        device_operating_mode:  (data.deviceOperatingMode as string) || cfg.device_operating_mode,
+        taxpayer_day_max_hrs:            (data.taxPayerDayMaxHrs as number) ?? cfg.taxpayer_day_max_hrs,
+        taxpayer_day_end_notification_hrs: (data.taxpayerDayEndNotificationHrs as number) ?? cfg.taxpayer_day_end_notification_hrs,
         updated_at:             new Date().toISOString(),
       })
       .eq('tenant_id', tenant_id)
