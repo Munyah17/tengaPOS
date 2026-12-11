@@ -66,7 +66,7 @@ Deno.serve(async (req) => {
 
     // Spec: POST /Device/v1/{deviceID}/Ping, no body.
     const res = await fdmsFetch(
-      `${fdmsBaseUrl()}/Device/v1/${device_id}/Ping`,
+      `${fdmsBaseUrl(cfg?.fdms_environment)}/Device/v1/${device_id}/Ping`,
       { method: 'POST', headers: fdmsHeaders(cfg || {}) },
       cfg ? { certificate: cfg.device_certificate, privateKey: cfg.device_private_key } as { certificate?: string | null; privateKey?: string | null } : undefined,
     )

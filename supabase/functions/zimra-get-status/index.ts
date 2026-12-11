@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
     }
 
     const res = await fdmsFetch(
-      `${fdmsBaseUrl()}/Device/v1/${cfg.device_id}/GetStatus`,
+      `${fdmsBaseUrl(cfg?.fdms_environment)}/Device/v1/${cfg.device_id}/GetStatus`,
       { method: 'GET', headers: fdmsHeaders(cfg) },
       { certificate: cfg.device_certificate, privateKey: cfg.device_private_key },
     )

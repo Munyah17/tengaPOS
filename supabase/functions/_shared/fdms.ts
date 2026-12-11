@@ -21,11 +21,21 @@
 
 import { md5 } from 'https://esm.sh/js-md5@0.8.3'
 
-/** Production FDMS gateway. Override with ZIMRA_BASE_URL for the test env. */
-export const FDMS_BASE_URL = 'https://fdmsapi.zimra.co.zw'
+/** FDMS gateways. Each issued device certificate is bound to ONE of them —
+ *  a test-issued cert 401s on production and vice versa, so the gateway a
+ *  tenant uses must come from THEIR config (fdms_environment), not a global. */
+export const FDMS_PROD_URL = 'https://fdmsapi.zimra.co.zw'
+export const FDMS_TEST_URL = 'https://fdmsapitest.zimra.co.zw'
+/** @deprecated kept for back-compat, use FDMS_PROD_URL */
+export const FDMS_BASE_URL = FDMS_PROD_URL
 
-export function fdmsBaseUrl(): string {
-  try { return Deno.env.get('ZIMRA_BASE_URL') || FDMS_BASE_URL } catch { return FDMS_BASE_URL }
+export function fdmsBaseUrl(env?: string | null): string {
+  // Per-tenant fdms_environment is authoritative (the device cert is
+  // environment-bound). ZIMRA_BASE_URL only fills in for configs that
+  // predate the column — it must never override an explicit tenant choice.
+  if (env === 'test') return FDMS_TEST_URL
+  if (env === 'production') return FDMS_PROD_URL
+  try { return Deno.env.get('ZIMRA_BASE_URL') || FDMS_PROD_URL } catch { return FDMS_PROD_URL }
 }
 
 /** FDMS wants local datetime without a timezone suffix (YYYY-MM-DDTHH:mm:ss).

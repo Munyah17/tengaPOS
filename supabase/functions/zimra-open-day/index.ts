@@ -67,7 +67,7 @@ Deno.serve(async (req) => {
     let serverDayOpened = false
     try {
       const sres = await fdmsFetch(
-        `${fdmsBaseUrl()}/Device/v1/${cfg.device_id}/GetStatus`,
+        `${fdmsBaseUrl(cfg?.fdms_environment)}/Device/v1/${cfg.device_id}/GetStatus`,
         { method: 'GET', headers: fdmsHeaders(cfg) },
         { certificate: cfg.device_certificate, privateKey: cfg.device_private_key },
       )
@@ -112,7 +112,7 @@ Deno.serve(async (req) => {
     const fiscalDayOpened  = fdmsDate(openedAt)
 
     // FDMS v7.2 OpenDay body: fiscalDayNo (optional) + fiscalDayOpened timestamp
-    const zimraUrl = `${fdmsBaseUrl()}/Device/v1/${cfg.device_id}/OpenDay`
+    const zimraUrl = `${fdmsBaseUrl(cfg?.fdms_environment)}/Device/v1/${cfg.device_id}/OpenDay`
 
     let zimraSuccess = false
     let zimraError: string | null = null

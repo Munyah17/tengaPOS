@@ -79,7 +79,7 @@ Deno.serve(async (req) => {
     }
 
     const res = await fetch(
-      `${fdmsBaseUrl()}/Public/v1/${cfg.device_id}/VerifyTaxpayerInformation`,
+      `${fdmsBaseUrl(cfg?.fdms_environment)}/Public/v1/${cfg.device_id}/VerifyTaxpayerInformation`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...fdmsHeaders(cfg) },

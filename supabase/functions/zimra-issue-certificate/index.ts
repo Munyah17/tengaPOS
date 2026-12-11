@@ -69,7 +69,7 @@ Deno.serve(async (req) => {
 
     try {
       const res = await fdmsFetch(
-        `${fdmsBaseUrl()}/Device/v1/${deviceId}/IssueCertificate`,
+        `${fdmsBaseUrl(cfg?.fdms_environment)}/Device/v1/${deviceId}/IssueCertificate`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...fdmsHeaders(cfg) },

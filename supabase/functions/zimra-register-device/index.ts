@@ -120,7 +120,7 @@ Deno.serve(async (req) => {
     }
 
     // 3. Register with ZIMRA
-    const zimraUrl = `${fdmsBaseUrl()}/Public/v1/${deviceId}/RegisterDevice`
+    const zimraUrl = `${fdmsBaseUrl(cfg?.fdms_environment)}/Public/v1/${deviceId}/RegisterDevice`
 
     let zimraSuccess = false
     let zimraError: string | null = null
