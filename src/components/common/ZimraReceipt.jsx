@@ -133,6 +133,7 @@ export default function ZimraReceipt({ receipt, onClose }) {
     // "not yet fiscalised" to every customer.
     const fiscalHtml = showFiscalSection ? `
       <div class="center">
+        <div class="fiscal-badge">ZIMRA FISCAL RECEIPT</div>
         ${qrDataUrl
           ? `<img src="${qrDataUrl}" alt="QR" style="width:32mm;height:32mm;display:block;margin:2mm auto;image-rendering:pixelated;" />`
           : `<div class="qr-placeholder">QR pending<br/>FDMS sync</div>`}
@@ -309,6 +310,7 @@ export default function ZimraReceipt({ receipt, onClose }) {
       }
       if (showFiscalSection) {
         dash()
+        lines.push({ text: 'ZIMRA FISCAL RECEIPT', bold: true, center: true })
         if (fdmsQrUrl) lines.push({ qr: fdmsQrUrl })
       }
       dash()
@@ -542,6 +544,7 @@ export default function ZimraReceipt({ receipt, onClose }) {
               <>
                 <div className="my-2 border-t border-dashed border-black" />
                 <div className="text-center">
+                  <div className="font-bold uppercase">ZIMRA Fiscal Receipt</div>
                   {qrDataUrl ? (
                     <img src={qrDataUrl} alt="Receipt verification QR" className="mx-auto my-1 h-24 w-24" style={{ imageRendering: 'pixelated' }} />
                   ) : (

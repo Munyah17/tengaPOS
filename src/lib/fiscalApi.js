@@ -71,3 +71,56 @@ export async function registerDevice({ tenantId, activationKey }) {
     activation_key: activationKey,
   })
 }
+
+/**
+ * Fiscalise a formal invoice document — a real ZIMRA receipt issued at the
+ * invoice's tax point (when it leaves 'draft'), exactly like a POS sale.
+ * Sends document_id so the fiscal_receipts ledger links back to the doc,
+ * then stamps fiscalised_at/global no/QR on the document row itself.
+ *
+ * Called fire-and-forget from the invoice lifecycle: it must never block or
+ * fail a status change — a sale is not a ZIMRA error's hostage. When FDMS
+ * is unreachable the receipt is still issued locally (counters consumed),
+ * so the stamp is written on any non-error response.
+ */
+export async function fiscaliseDocument(doc, { tenantId, currency = 'USD', vatRate = 15.5, paymentMethod = null, username = null } = {}) {
+  const items = (doc.items || []).map((it) => ({
+    name: it.description || 'Item',
+    // FDMS has no per-line discount field — the discounted unit price is
+    // what the customer pays, so that is the fiscal line price.
+    price: Math.round((Number(it.unit_price) || 0) * (1 - (Number(it.discount_pct) || 0) / 100) * 100) / 100,
+    quantity: Number(it.qty) || 1,
+    vatTreatment: doc.vat_enabled === false ? 'zero_rated' : 'standard',
+  }))
+  const data = await callEdgeFunction('zimra-submit-receipt', {
+    tenant_id: tenantId,
+    document_id: doc.id,
+    receipt: {
+      receiptNumber: doc.doc_number,
+      items,
+      subtotal: doc.subtotal,
+      tax: doc.vat_amount,
+      total: doc.total,
+      // An unpaid invoice is a credit sale; paymentMethod overrides (e.g.
+      // from invoice_payments) cover docs already settled.
+      paymentMethod: paymentMethod || (doc.status === 'paid' ? 'cash' : 'credit'),
+      date: new Date().toISOString(),
+      vatRate: doc.vat_enabled === false ? 0 : vatRate,
+      currency,
+      notes: doc.notes || undefined,
+      username: username || undefined,
+    },
+  })
+  const { error: stampErr } = await supabase
+    .from('documents')
+    .update({
+      fiscalised_at: new Date().toISOString(),
+      fdms_receipt_global_no: data?.receiptGlobalNo ?? null,
+      fiscal_qr_url: data?.receiptQrUrl || null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', doc.id)
+    .is('fiscalised_at', null) // first-writer-wins: a racing double submit can't re-stamp
+  if (stampErr) console.error('fiscal stamp update failed:', stampErr.message)
+  return data
+}

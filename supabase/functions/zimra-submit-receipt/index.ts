@@ -43,6 +43,8 @@ const MONEY_TYPE_MAP: Record<string, string> = {
   mastercard:  'Card',
   pos_terminal:'Card',
   paynow:      'MobileWallet',
+  // Unpaid invoices are issued on credit — a real FDMS MoneyType.
+  credit:      'Credit',
 }
 
 Deno.serve(async (req) => {
@@ -50,7 +52,7 @@ Deno.serve(async (req) => {
 
   try {
     const body = await req.json()
-    const { tenant_id, receipt: receiptInput } = body
+    const { tenant_id, receipt: receiptInput, document_id } = body
 
     if (!tenant_id || !receiptInput) {
       return new Response(JSON.stringify({ error: 'tenant_id and receipt are required' }), {
@@ -406,6 +408,16 @@ Deno.serve(async (req) => {
       })
       .eq('tenant_id', tenant_id)
 
+    // document_id must belong to THIS tenant — the caller is authenticated
+    // but the FK alone can't stop them linking receipts to another tenant's
+    // document. Unmatched ids are dropped, not rejected (non-critical field).
+    let validDocumentId: string | null = null
+    if (document_id) {
+      const { data: docRow } = await supabase
+        .from('documents').select('id').eq('id', document_id).eq('tenant_id', tenant_id).maybeSingle()
+      validDocumentId = docRow?.id ?? null
+    }
+
     // ── FDMS validation errors (Grey/Red flagged receipts) ─────────────────
     const validationErrors = fdmsResponse?.validationErrors
     if (Array.isArray(validationErrors) && validationErrors.length) {
@@ -433,6 +445,7 @@ Deno.serve(async (req) => {
         fdms_submitted:     fdmsSuccess,
         fdms_receipt_id:    typeof fdmsResponse?.receiptID === 'number' ? fdmsResponse.receiptID : null,
         fdms_validation_errors: validationErrors?.length ? validationErrors : null,
+        ...(document_id ? { document_id: validDocumentId } : {}),
       })
     if (ledgerErr) console.error('fiscal_receipts insert failed:', ledgerErr.message)
 

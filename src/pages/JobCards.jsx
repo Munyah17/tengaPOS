@@ -7,6 +7,8 @@ import ExportMenu from '@/components/common/ExportMenu'
 import { formatCurrency, stripLeadingZero } from '@/utils/formatters'
 import { useAuthStore } from '@/stores/authStore'
 import { useCartStore } from '@/stores/cartStore'
+import { useFiscalStore } from '@/stores/fiscalStore'
+import { fiscaliseDocument } from '@/lib/fiscalApi'
 import {
   fetchJobCards, fetchCustomers, createCustomer, createVehicle, createJobCard, updateJobCard, deleteJobCard,
   fetchTechnicians, fetchProducts, findDuplicateCustomer, findDuplicateVehicle, createQuotationFromJobCard, createInvoiceFromJobCard,
@@ -473,6 +475,21 @@ export default function JobCards() {
         vatEnabled: tenant?.features?.vat === true && tenant?.vat_enabled !== false, vatRate: tenant?.vat_rate ?? 15.5,
       })
       toast.success(`Invoice ${doc.doc_number} created, find it under Quotations & Invoices`)
+      // The invoice lands as 'sent' — issued — so it must be fiscalised now
+      // (same rule as the Invoicing page's draft -> sent transition).
+      if (useFiscalStore.getState().isEnabled && useFiscalStore.getState().isRegistered) {
+        fiscaliseDocument(doc, {
+          tenantId: tenant.id,
+          currency: tenant?.currency || 'USD',
+          vatRate: tenant?.vat_rate ?? 15.5,
+          username: user?.username || user?.name || null,
+        }).then((data) => {
+          if (data?.warning) toast(`Invoice fiscalised locally, ZIMRA unreachable: ${data.warning}`, { duration: 6000 })
+          else toast.success(`Invoice ${doc.doc_number} fiscalised with ZIMRA`)
+        }).catch((err) => {
+          toast.error(`Fiscal submission failed for ${doc.doc_number}: ${err.message}`, { duration: 6000 })
+        })
+      }
     } catch (err) {
       toast.error(err.message || 'Failed to create invoice')
     } finally {

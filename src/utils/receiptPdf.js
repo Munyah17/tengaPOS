@@ -115,6 +115,7 @@ export function generateReceiptPdfBlob(receipt, meta) {
 
   if (showFiscalSection) {
     dash()
+    center('ZIMRA FISCAL RECEIPT', 8, true)
     if (qrDataUrl) {
       try {
         doc.addImage(qrDataUrl, 'PNG', WIDTH_MM / 2 - 12, y, 24, 24)

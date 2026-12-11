@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Plus, FileText, Receipt, Download, ArrowRightLeft, Trash2, X, RefreshCw, Wrench, DollarSign, Loader2 } from 'lucide-react'
+import { Plus, FileText, Receipt, Download, ArrowRightLeft, Trash2, X, RefreshCw, Wrench, DollarSign, Loader2, Landmark } from 'lucide-react'
 import Button from '@/components/common/Button'
 import Modal from '@/components/common/Modal'
 import DateInput from '@/components/common/DateInput'
 import { useAuthStore } from '@/stores/authStore'
 import { useReceiptConfigStore } from '@/stores/receiptConfigStore'
+import { useFiscalStore } from '@/stores/fiscalStore'
+import { fiscaliseDocument } from '@/lib/fiscalApi'
 import {
   fetchDocuments, insertDocument, updateDocument, deleteDocument, convertQuotationToInvoice,
   fetchProducts, fetchCustomers, findOrCreateCustomer, uploadDocumentLogo, submitReceiptConfig,
@@ -160,6 +162,7 @@ export default function Invoicing({ standalone = false } = {}) {
   const { tenant, branch, user, role } = useAuthStore()
   const navigate = useNavigate()
   const receiptConfig = useReceiptConfigStore()
+  const fiscal = useFiscalStore()
   const [uploadingLogo, setUploadingLogo] = useState(false)
 
   // Quick logo upload right where quotes/invoices are made, instead of
@@ -382,6 +385,38 @@ export default function Invoicing({ standalone = false } = {}) {
     }
   }
 
+  // An invoice is fiscalised the first time it leaves 'draft' — that's the
+  // tax point (issuance), same moment a POS sale fiscalises at checkout.
+  // Once stamped, re-fiscalising is impossible (FDMS can't update a receipt;
+  // corrections need a CreditNote), so the stamp doubles as the dedupe key.
+  const canFiscalise = (doc) =>
+    fiscal.isEnabled && fiscal.isRegistered &&
+    doc.doc_type === 'invoice' && !doc.fiscalised_at &&
+    doc.status !== 'draft' && doc.status !== 'cancelled'
+
+  const handleFiscalise = async (doc, { quiet = false } = {}) => {
+    try {
+      const data = await fiscaliseDocument(doc, {
+        tenantId: tenant.id,
+        currency: tenant?.currency || 'USD',
+        vatRate,
+        username: user?.username || user?.name || null,
+      })
+      setDocuments((prev) => prev.map((d) => d.id === doc.id
+        ? { ...d, fiscalised_at: new Date().toISOString(), fdms_receipt_global_no: data?.receiptGlobalNo ?? d.fdms_receipt_global_no, fiscal_qr_url: data?.receiptQrUrl || d.fiscal_qr_url }
+        : d))
+      if (data?.warning) {
+        toast(`Invoice fiscalised locally, ZIMRA unreachable: ${data.warning}`, { duration: 6000 })
+      } else if (!quiet) {
+        toast.success(`Invoice ${doc.doc_number} fiscalised with ZIMRA`)
+      }
+    } catch (err) {
+      // Non-blocking like the POS path — but loud, an unfiscalised invoice
+      // is a compliance gap the user needs to see.
+      toast.error(`Fiscal submission failed for ${doc.doc_number}: ${err.message}`, { duration: 6000 })
+    }
+  }
+
   const handleStatusChange = async (doc, status) => {
     try {
       const updated = await updateDocument(doc.id, {
@@ -391,6 +426,9 @@ export default function Invoicing({ standalone = false } = {}) {
         subtotal: doc.subtotal, vatAmount: doc.vat_amount, vatEnabled: doc.vat_enabled, total: doc.total,
       })
       setDocuments((prev) => prev.map((d) => d.id === doc.id ? updated : d))
+      // Leaving draft on an invoice = issued = fiscalised (fire-and-forget,
+      // the status change itself must not wait on ZIMRA).
+      if (canFiscalise({ ...doc, status })) handleFiscalise({ ...doc, status }, { quiet: true })
     } catch (err) {
       toast.error(err.message || 'Failed to update status')
     }
@@ -495,6 +533,11 @@ export default function Invoicing({ standalone = false } = {}) {
                     <td className="px-4 py-3 text-sm font-medium text-slate-900 dark:text-white">
                       {doc.doc_number}
                       {doc.converted_to_id && <span className="ml-1.5 text-xs text-slate-400">→ invoiced</span>}
+                      {doc.fiscalised_at && (
+                        <span className="ml-1.5 rounded-full bg-green-100 px-1.5 py-0.5 text-[10px] font-bold text-green-700 dark:bg-green-900/40 dark:text-green-400" title={`ZIMRA receipt #${doc.fdms_receipt_global_no ?? '—'}`}>
+                          fiscal
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{doc.customer_name}</td>
                     <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{formatDate(doc.created_at)}</td>
@@ -522,6 +565,11 @@ export default function Invoicing({ standalone = false } = {}) {
                         {accountingErpActive && doc.doc_type === 'invoice' && doc.status !== 'cancelled' && (
                           <button onClick={() => setPayingDoc(doc)} className="rounded-lg p-1.5 text-green-600 hover:bg-green-50 dark:text-green-400 dark:hover:bg-green-950/40" title="Record / view payments">
                             <DollarSign className="h-4 w-4" />
+                          </button>
+                        )}
+                        {canFiscalise(doc) && (
+                          <button onClick={() => handleFiscalise(doc)} className="rounded-lg p-1.5 text-amber-600 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950/40" title="Fiscalise with ZIMRA">
+                            <Landmark className="h-4 w-4" />
                           </button>
                         )}
                         <button onClick={() => openEdit(doc)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800" title="Edit">
