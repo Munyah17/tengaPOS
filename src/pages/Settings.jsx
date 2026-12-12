@@ -21,7 +21,7 @@ import {
 } from '@/lib/db'
 import { loadWithOfflineCache } from '@/lib/offlineCache'
 import { INDUSTRIES } from '@/lib/whitelabelTheme'
-import { PAPER_SIZES, PRINTER_CONNECTIONS, fetchAgentPrinters } from '@/lib/posPrinter'
+import { PAPER_SIZES, PRINTER_CONNECTIONS, fetchAgentPrinters, printToPosPrinter } from '@/lib/posPrinter'
 import { Download, Clock, Printer, BriefcaseBusiness, Sparkles, Receipt, Loader2, MessageCircle } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { formatCurrency, formatDate } from '@/utils/formatters'
@@ -184,6 +184,7 @@ export default function Settings() {
   // datalist. null when the agent isn't running here (e.g. Android webapp).
   const [agentStatus, setAgentStatus] = useState(null)
   const [agentProbed, setAgentProbed] = useState(false)
+  const [testPrinting, setTestPrinting] = useState(false)
   const [uploadingLogo, setUploadingLogo] = useState(false)
   const [savingReceiptConfig, setSavingReceiptConfig] = useState(false)
 
@@ -238,6 +239,25 @@ export default function Settings() {
     })
   }, [scopeBranchId, receiptConfigs, role])
   /* eslint-enable react-hooks/set-state-in-effect */
+
+  const handleTestPrint = async () => {
+    setTestPrinting(true)
+    try {
+      const now = new Date()
+      await printToPosPrinter([
+        { text: 'TENGAPOS TEST RECEIPT', bold: true, center: true },
+        { text: `${now.toLocaleDateString()} ${now.toLocaleTimeString()}`, center: true },
+        '--------------------------------',
+        { text: 'Printer output is working.', center: true },
+        { text: `Connection: ${receiptForm.printerConnection}${receiptForm.comPort ? ' ' + receiptForm.comPort : ''}${receiptForm.printerName ? ' ' + receiptForm.printerName : ''}`, center: true },
+      ], receiptForm.printerConnection, receiptForm.comPort, receiptForm.printerName)
+      toast.success('Test receipt sent to the printer')
+    } catch (err) {
+      toast.error(err.message || 'Test print failed')
+    } finally {
+      setTestPrinting(false)
+    }
+  }
 
   const handleSaveReceiptConfig = async () => {
     setSavingReceiptConfig(true)
@@ -2533,6 +2553,21 @@ export default function Settings() {
                     </p>
                   </div>
                 )}
+
+                {/* Verify the configured path end-to-end before saving --
+                    sends a small test receipt through the CURRENT form values
+                    (not the last-saved config) exactly as the POS Printer
+                    button would. */}
+                <div className="flex items-center justify-between rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+                  <div>
+                    <span className="text-sm font-semibold text-slate-900 dark:text-white">Test Print</span>
+                    <p className="text-xs text-slate-500">Send a test receipt through the settings above to verify the printer works.</p>
+                  </div>
+                  <Button variant="secondary" onClick={handleTestPrint} disabled={testPrinting}>
+                    <Printer className="h-4 w-4" />
+                    {testPrinting ? 'Printing…' : 'Test Print'}
+                  </Button>
+                </div>
 
                 {/* Optional POS Printer button on the receipt modal */}
                 <div className="flex items-center justify-between rounded-xl border border-slate-200 p-4 dark:border-slate-700">
