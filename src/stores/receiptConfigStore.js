@@ -29,6 +29,7 @@ export const useReceiptConfigStore = create((set) => ({
   logoUrl: '',
   bankDetails: '',
   comPort: '',
+  printerName: '',
 
   loadFromDB: (row, scopeKey = null) => set((s) => {
     // A null row for the scope we already have real values for means the
@@ -54,6 +55,7 @@ export const useReceiptConfigStore = create((set) => ({
       logoUrl: row?.logo_url || '',
       bankDetails: row?.bank_details || '',
       comPort: row?.com_port || '',
+      printerName: row?.printer_name || '',
     }
   }),
 
@@ -61,6 +63,6 @@ export const useReceiptConfigStore = create((set) => ({
     loaded: false, scopeKey: null, templateMode: 'zimra_default', storeName: '',
     storeAddress: '', storeContacts: '', tin: '', vatNumber: '', footerMessage: '',
     paperWidthMm: 80, printerConnection: 'usb', showPosPrint: true,
-    headerMessage: '', customLines: [], logoUrl: '', bankDetails: '', comPort: '',
+    headerMessage: '', customLines: [], logoUrl: '', bankDetails: '', comPort: '', printerName: '',
   }),
 }))

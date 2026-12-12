@@ -180,7 +180,10 @@ async function fetchWithTimeout(url, options, ms) {
   }
 }
 
-async function printViaAgent(bytes, comPort) {
+async function printViaAgent(bytes, comPort, printerName) {
+  const payload = { data: bytesToBase64(bytes) }
+  if (comPort) payload.comPort = comPort
+  if (printerName) payload.printerName = printerName
   const res = await fetchWithTimeout(`${PRINT_AGENT_URL}/print`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -189,7 +192,7 @@ async function printViaAgent(bytes, comPort) {
     // since that bypasses the Windows print spooler/driver entirely (there's
     // no "printer object" for a bare serial port). Omitted, the agent falls
     // back to the default/named Windows printer via the spooler as before.
-    body: JSON.stringify(comPort ? { data: bytesToBase64(bytes), comPort } : { data: bytesToBase64(bytes) }),
+    body: JSON.stringify(payload),
   }, 8000)
   const result = await res.json().catch(() => null)
   if (!res.ok || !result?.ok) {
@@ -345,7 +348,7 @@ function printViaRawBT(bytes) {
 // raw bytes, over whichever transport is configured," so the transport
 // selection/fallback chain (Print Agent -> WebUSB, or straight to
 // Bluetooth/RawBT) only needs to exist once.
-async function sendRawBytes(bytes, connectionHint, comPort) {
+async function sendRawBytes(bytes, connectionHint, comPort, printerName) {
   if (connectionHint === 'bluetooth') {
     await printViaBluetooth(bytes)
     return
@@ -357,7 +360,7 @@ async function sendRawBytes(bytes, connectionHint, comPort) {
   }
 
   try {
-    await printViaAgent(bytes, comPort)
+    await printViaAgent(bytes, comPort, printerName)
     return
   } catch (agentErr) {
     if (!isWebUsbSupported()) {
@@ -377,14 +380,28 @@ async function sendRawBytes(bytes, connectionHint, comPort) {
   }
 }
 
-export async function printToPosPrinter(lines, connectionHint, comPort) {
-  await sendRawBytes(buildEscPosBytes(lines), connectionHint, comPort)
+export async function printToPosPrinter(lines, connectionHint, comPort, printerName) {
+  await sendRawBytes(buildEscPosBytes(lines), connectionHint, comPort, printerName)
+}
+
+/** Asks the local Print Agent which printers + COM ports this machine has --
+ *  Receipts Config's printer picker is populated from this. Returns null
+ *  when the agent isn't installed/running on this device. */
+export async function fetchAgentPrinters() {
+  try {
+    const res = await fetchWithTimeout(`${PRINT_AGENT_URL}/status`, {}, 3000)
+    const data = await res.json().catch(() => null)
+    if (!data?.ok) return null
+    return { printers: data.printers || [], defaultPrinter: data.defaultPrinter || null, comPorts: data.comPorts || [] }
+  } catch {
+    return null
+  }
 }
 
 /** Fires the connected printer's cash-drawer-kick pin -- same transport
  *  as printToPosPrinter, just a 5-byte pulse instead of a full receipt.
  *  Callers should treat this as best-effort: not every till has a drawer
  *  wired up, and that's a completely normal setup, not an error. */
-export async function kickCashDrawer(connectionHint, comPort) {
-  await sendRawBytes(new Uint8Array(escPosDrawerKick()), connectionHint, comPort)
+export async function kickCashDrawer(connectionHint, comPort, printerName) {
+  await sendRawBytes(new Uint8Array(escPosDrawerKick()), connectionHint, comPort, printerName)
 }

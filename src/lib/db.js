@@ -2379,6 +2379,7 @@ export async function submitReceiptConfig(config) {
     p_logo_url: config.logoUrl || null,
     p_bank_details: config.bankDetails || null,
     p_com_port: config.comPort || null,
+    p_printer_name: config.printerName || null,
   })
   if (error) throw error
   return data

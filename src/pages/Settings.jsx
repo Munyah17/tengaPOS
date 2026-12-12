@@ -21,7 +21,7 @@ import {
 } from '@/lib/db'
 import { loadWithOfflineCache } from '@/lib/offlineCache'
 import { INDUSTRIES } from '@/lib/whitelabelTheme'
-import { PAPER_SIZES, PRINTER_CONNECTIONS } from '@/lib/posPrinter'
+import { PAPER_SIZES, PRINTER_CONNECTIONS, fetchAgentPrinters } from '@/lib/posPrinter'
 import { Download, Clock, Printer, BriefcaseBusiness, Sparkles, Receipt, Loader2, MessageCircle } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { formatCurrency, formatDate } from '@/utils/formatters'
@@ -177,8 +177,13 @@ export default function Settings() {
   const [receiptForm, setReceiptForm] = useState({
     templateMode: 'zimra_default', storeName: '', storeAddress: '', storeContacts: '',
     tin: '', vatNumber: '', footerMessage: '', paperWidthMm: 80, printerConnection: 'usb',
-    showPosPrint: true, headerMessage: '', customLines: [], logoUrl: '', bankDetails: '', comPort: '',
+    showPosPrint: true, headerMessage: '', customLines: [], logoUrl: '', bankDetails: '', comPort: '', printerName: '',
   })
+  // What the local Print Agent can see on THIS device (installed printers,
+  // Windows default, COM ports) -- feeds the printer-name picker + COM
+  // datalist. null when the agent isn't running here (e.g. Android webapp).
+  const [agentStatus, setAgentStatus] = useState(null)
+  const [agentProbed, setAgentProbed] = useState(false)
   const [uploadingLogo, setUploadingLogo] = useState(false)
   const [savingReceiptConfig, setSavingReceiptConfig] = useState(false)
 
@@ -193,6 +198,14 @@ export default function Settings() {
     if (!tenant?.id) return
     fetchBranches(tenant.id).then(setBranches).catch(() => toast.error("Couldn't load branches"))
   }, [tenant?.id])
+
+  // Probe the local Print Agent when the printer config tab opens so the
+  // printer picker shows what's actually installed on this till. Cheap and
+  // silent when the agent isn't running (Android webapp, agent not installed).
+  useEffect(() => {
+    if (activeSection !== 'store') return
+    fetchAgentPrinters().then((s) => { setAgentStatus(s); setAgentProbed(true) })
+  }, [activeSection])
 
   // Populate the form from whatever config already exists for the selected
   // scope (tenant default, or a specific branch), blank/defaults otherwise.
@@ -221,6 +234,7 @@ export default function Settings() {
       logoUrl: existing?.logo_url || '',
       bankDetails: existing?.bank_details || '',
       comPort: existing?.com_port || '',
+      printerName: existing?.printer_name || '',
     })
   }, [scopeBranchId, receiptConfigs, role])
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -247,6 +261,7 @@ export default function Settings() {
           logo_url: receiptForm.logoUrl,
           bank_details: receiptForm.bankDetails,
           com_port: receiptForm.comPort,
+          printer_name: receiptForm.printerName,
         })
         toast.success("Receipt config updated, awaiting the owner's approval (reverts automatically in 48h if not approved)")
         loadPendingChanges()
@@ -2447,16 +2462,54 @@ export default function Settings() {
                   </div>
                 </div>
 
+                {receiptForm.printerConnection !== 'bluetooth' && receiptForm.printerConnection !== 'rawbt' && (
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Windows Printer</label>
+                    {agentStatus?.printers?.length ? (
+                      <select
+                        value={receiptForm.printerName}
+                        onChange={(e) => setReceiptForm((f) => ({ ...f, printerName: e.target.value }))}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      >
+                        <option value="">Default printer{agentStatus.defaultPrinter ? ` (${agentStatus.defaultPrinter})` : ''}</option>
+                        {agentStatus.printers.map((p) => <option key={p} value={p}>{p}</option>)}
+                        {receiptForm.printerName && !agentStatus.printers.includes(receiptForm.printerName) && (
+                          <option value={receiptForm.printerName}>{receiptForm.printerName} (saved)</option>
+                        )}
+                      </select>
+                    ) : (
+                      <input
+                        type="text"
+                        value={receiptForm.printerName}
+                        onChange={(e) => setReceiptForm((f) => ({ ...f, printerName: e.target.value }))}
+                        placeholder="e.g. Xprinter XP-58 (blank = Windows default)"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      />
+                    )}
+                    <p className="mt-1 text-xs text-slate-500">
+                      {agentStatus?.printers?.length
+                        ? 'Printers installed on this device, reported by the TengaPOS Print Agent. Pick the thermal printer the receipt driver was installed as.'
+                        : agentProbed
+                          ? 'No printers detected — the Print Agent is not running on this device (install it on each Windows till), or none are installed. You can still type a printer name.'
+                          : 'Detecting printers on this device…'}
+                    </p>
+                  </div>
+                )}
+
                 {(receiptForm.printerConnection === 'serial' || receiptForm.printerConnection === 'bridge') && (
                   <div>
                     <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">COM Port (Windows only)</label>
                     <input
                       type="text"
+                      list="agent-com-ports"
                       value={receiptForm.comPort}
                       onChange={(e) => setReceiptForm((f) => ({ ...f, comPort: e.target.value }))}
                       placeholder="e.g. COM5"
                       className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
+                    <datalist id="agent-com-ports">
+                      {(agentStatus?.comPorts || []).map((p) => <option key={p} value={p} />)}
+                    </datalist>
                     <p className="mt-1 text-xs text-slate-500">
                       For a Bluetooth thermal printer that only supports classic Bluetooth (most cheap/generic printers,
                       e.g. MPT-11), Web Bluetooth can't reach these at all. Pair it in Windows' own Bluetooth settings

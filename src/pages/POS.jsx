@@ -429,7 +429,7 @@ export default function POS() {
       // Best-effort -- not every till has a drawer wired up, and that's a
       // completely normal setup, not an error. The log entry above is
       // what actually matters for accountability either way.
-      kickCashDrawer(receiptConfig.printerConnection, receiptConfig.comPort).catch(() => {})
+      kickCashDrawer(receiptConfig.printerConnection, receiptConfig.comPort, receiptConfig.printerName).catch(() => {})
       toast.success('Drawer opened, logged for review')
       setShowNoSaleModal(false)
       setNoSaleNote('')
@@ -534,7 +534,7 @@ export default function POS() {
         // all, and that's completely normal, not something to surface as
         // an error on an otherwise-successful sale.
         if (cart.paymentMethod === 'cash') {
-          kickCashDrawer(receiptConfig.printerConnection, receiptConfig.comPort).catch(() => {})
+          kickCashDrawer(receiptConfig.printerConnection, receiptConfig.comPort, receiptConfig.printerName).catch(() => {})
         }
       } catch (err) {
         const msg = err.message || 'unknown'

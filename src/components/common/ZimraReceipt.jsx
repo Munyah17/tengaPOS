@@ -322,7 +322,7 @@ export default function ZimraReceipt({ receipt, onClose }) {
       lines.push({ text: '', center: true })
       for (const l of systemFooterLines) lines.push({ text: l, center: true })
 
-      await printToPosPrinter(lines, receiptConfig.printerConnection, receiptConfig.comPort)
+      await printToPosPrinter(lines, receiptConfig.printerConnection, receiptConfig.comPort, receiptConfig.printerName)
       // RawBT is a fire-and-forget hand-off to another app -- there's no
       // signal here for whether it actually printed, unlike the other
       // transports which only resolve after a real success/failure response.
