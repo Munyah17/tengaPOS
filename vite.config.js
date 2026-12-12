@@ -62,6 +62,13 @@ export default defineConfig(({ mode }) => ({
     react(),
     buildVersionPlugin(),
     ...(mode === 'capacitor' ? [] : [VitePWA({
+      // injectManifest over generateSW: we own src/sw.js and Vite bundles it
+      // normally, so workbox module imports resolve through node resolution --
+      // generateSW's default template instead writes absolute-path imports it
+      // can't escape, and dies on the apostrophe in this checkout's path.
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.js',
       registerType: 'autoUpdate',
       includeAssets: ['favicon.png', 'robots.txt'],
       manifest: {
@@ -77,31 +84,9 @@ export default defineConfig(({ mode }) => ({
           { src: '/favicon.png', sizes: '512x512', type: 'image/png' },
         ],
       },
-      workbox: {
-        skipWaiting: true,
-        clientsClaim: true,
+      injectManifest: {
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-        navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/^\/api\//],
-        runtimeCaching: [
-          {
-            // GET only, the Cache Storage API can't store a POST/PATCH/DELETE
-            // response at all. Without this, Workbox tried to cache.put() the
-            // response to every auth token exchange and mutation (which are
-            // POST), threw, and the rejected promise surfaced to the app as a
-            // bare "Failed to fetch" on login and on every write.
-            urlPattern: /^https:\/\/.*supabase\.co\/.*/i,
-            method: 'GET',
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'supabase-api',
-              expiration: { maxEntries: 100, maxAgeSeconds: 60 * 60 },
-              networkTimeoutSeconds: 10,
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-        ],
       },
     })]),
     // Real 2014-era device support (the oldest tablets this actually ships
