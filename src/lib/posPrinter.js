@@ -343,7 +343,16 @@ async function printViaBluetooth(bytes, { allowPairing = true } = {}) {
     }
   }
 
-  const server = device.gatt.connected ? device.gatt : await device.gatt.connect()
+  // Cheap BLE printers drop their GATT link between jobs -- one reconnect
+  // attempt rescues the common "worked once then fails" flakiness. Anything
+  // beyond one retry is a genuinely dead link, not a blip.
+  let server
+  try {
+    server = device.gatt.connected ? device.gatt : await device.gatt.connect()
+  } catch {
+    await new Promise((r) => setTimeout(r, 600))
+    server = await device.gatt.connect()
+  }
   try {
     const service = await server.getPrimaryService(BLE_PRINTER_SERVICE_UUID)
     const characteristic = await service.getCharacteristic(BLE_PRINTER_WRITE_CHAR_UUID)
