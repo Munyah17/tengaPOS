@@ -2490,9 +2490,24 @@ export default function Settings() {
                       {agentStatus?.printers?.length
                         ? 'Printers installed on this device, reported by the TengaPOS Print Agent. Pick the thermal printer the receipt driver was installed as.'
                         : agentProbed
-                          ? 'No printers detected — the Print Agent is not running on this device (install it on each Windows till), or none are installed. You can still type a printer name.'
+                          ? 'No printers detected — the Print Agent is not running on this device, or none are installed. You can still type a printer name.'
                           : 'Detecting printers on this device…'}
                     </p>
+                    {agentProbed && !agentStatus && (
+                      <a
+                        href="/downloads/tengapos-print-agent.zip"
+                        download
+                        className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-brand-300 bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-100 dark:border-brand-700 dark:bg-brand-900/30 dark:text-brand-300"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Download Print Agent for this Windows till
+                      </a>
+                    )}
+                    {agentProbed && !agentStatus && (
+                      <p className="mt-1 text-xs text-slate-400">
+                        Required on each Windows PC that prints receipts — extract the zip and run the .bat once (no admin needed). It starts the agent automatically at sign-in.
+                      </p>
+                    )}
                   </div>
                 )}
 

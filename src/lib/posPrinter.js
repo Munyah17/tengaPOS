@@ -213,10 +213,22 @@ async function getPairedPosPrinter() {
 }
 
 /** Opens the browser's USB device picker so the cashier can select the
- *  built-in printer once -- the browser remembers the grant after that. */
+ *  built-in printer once -- the browser remembers the grant after that.
+ *  requestDevice requires an active user gesture AND must only run when
+ *  pairing is allowed (background jobs like the cash-drawer kick can't
+ *  legally pop the picker, and trying throws a DOMException anyway). */
+function hasActiveUserGesture() {
+  // userActivation.isActive is the standard transient-activation check;
+  // absent (older browsers) we optimistically allow the attempt.
+  return navigator.userActivation?.isActive !== false
+}
+
 async function pairPosPrinter() {
   if (!isWebUsbSupported()) {
     throw new Error('This browser can\'t talk to USB devices directly -- use Chrome or Edge.')
+  }
+  if (!hasActiveUserGesture()) {
+    throw new Error('No USB printer paired yet -- click the "POS Printer" button on a receipt once, pick the printer, and every later print goes straight through.')
   }
   return navigator.usb.requestDevice({ filters: [] })
 }
@@ -239,12 +251,28 @@ async function findBulkOutEndpoint(device) {
   return null
 }
 
-async function printViaWebUsb(bytes) {
+async function printViaWebUsb(bytes, { allowPairing = true } = {}) {
   let device = await getPairedPosPrinter()
-  if (!device) device = await pairPosPrinter()
+  if (!device) {
+    if (!allowPairing) {
+      throw new Error('No USB printer has been granted to this browser yet -- click "POS Printer" once to pair it first.')
+    }
+    device = await pairPosPrinter()
+  }
   if (!device) throw new Error('No printer selected')
 
-  const endpoint = await findBulkOutEndpoint(device)
+  let endpoint
+  try {
+    endpoint = await findBulkOutEndpoint(device)
+  } catch (openErr) {
+    if (openErr.name === 'SecurityError' || /access denied/i.test(openErr.message || '')) {
+      // A Windows printer driver (e.g. the XPrinter package) exclusively
+      // owns the USB interface -- browsers can never open it, no matter the
+      // code. The Print Agent's spooler path is the way through.
+      throw new Error('Windows has claimed this printer with a driver, so the browser can\'t send raw USB bytes. Install the TengaPOS Print Agent on this till and pick the printer in Receipts Config instead.', { cause: openErr })
+    }
+    throw openErr
+  }
   if (!endpoint) {
     throw new Error('Connected, but couldn\'t find a usable printer interface -- it\'s likely claimed by a Windows driver. Install the TengaPOS Print Agent for reliable printing on this till instead.')
   }
@@ -269,35 +297,53 @@ function isWebBluetoothSupported() {
   return typeof navigator !== 'undefined' && 'bluetooth' in navigator
 }
 
-async function printViaBluetooth(bytes) {
+/** Chrome remembers BLE devices the origin was granted via requestDevice,
+ *  so getDevices() hands back the previously-paired printer without ever
+ *  opening the picker again -- this is what makes repeat receipts a stable
+ *  connection instead of a pairing popup per sale. */
+async function getRememberedBlePrinter() {
+  if (!isWebBluetoothSupported() || !navigator.bluetooth.getDevices) return null
+  const devices = await navigator.bluetooth.getDevices()
+  return devices[0] || null
+}
+
+async function printViaBluetooth(bytes, { allowPairing = true } = {}) {
   if (!isWebBluetoothSupported()) {
     throw new Error('This browser can\'t talk to Bluetooth devices directly -- use Chrome or Edge.')
   }
 
-  let device
-  try {
-    // Fast path: filter directly on the common ESC/POS BLE service most
-    // generic/white-label thermal printers expose.
-    device = await navigator.bluetooth.requestDevice({
-      filters: [{ services: [BLE_PRINTER_SERVICE_UUID] }],
-    })
-  } catch (filterErr) {
-    // No nearby device advertises that exact service -- doesn't mean there's
-    // no printer, just that this specific model's GATT profile differs (very
-    // common; there's no single BLE printer standard). Fall back to letting
-    // the user pick from every nearby BLE device, and probe it for our
-    // characteristic once connected instead of filtering up front.
-    if (filterErr.name === 'NotFoundError') {
+  let device = await getRememberedBlePrinter()
+  if (!device) {
+    if (!allowPairing || !hasActiveUserGesture()) {
+      // Background prints (e.g. the automatic cash-drawer kick after a
+      // sale) can never legally open the pairing picker -- and must not
+      // try, since Chrome throws a confusing gesture error otherwise.
+      throw new Error('No Bluetooth printer paired yet -- click the "POS Printer" button on a receipt once and pick it; after that every print reuses the pairing automatically.')
+    }
+    try {
+      // Fast path: filter directly on the common ESC/POS BLE service most
+      // generic/white-label thermal printers expose.
       device = await navigator.bluetooth.requestDevice({
-        acceptAllDevices: true,
-        optionalServices: [BLE_PRINTER_SERVICE_UUID],
+        filters: [{ services: [BLE_PRINTER_SERVICE_UUID] }],
       })
-    } else {
-      throw filterErr
+    } catch (filterErr) {
+      // No nearby device advertises that exact service -- doesn't mean there's
+      // no printer, just that this specific model's GATT profile differs (very
+      // common; there's no single BLE printer standard). Fall back to letting
+      // the user pick from every nearby BLE device, and probe it for our
+      // characteristic once connected instead of filtering up front.
+      if (filterErr.name === 'NotFoundError') {
+        device = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: [BLE_PRINTER_SERVICE_UUID],
+        })
+      } else {
+        throw filterErr
+      }
     }
   }
 
-  const server = await device.gatt.connect()
+  const server = device.gatt.connected ? device.gatt : await device.gatt.connect()
   try {
     const service = await server.getPrimaryService(BLE_PRINTER_SERVICE_UUID)
     const characteristic = await service.getCharacteristic(BLE_PRINTER_WRITE_CHAR_UUID)
@@ -348,9 +394,9 @@ function printViaRawBT(bytes) {
 // raw bytes, over whichever transport is configured," so the transport
 // selection/fallback chain (Print Agent -> WebUSB, or straight to
 // Bluetooth/RawBT) only needs to exist once.
-async function sendRawBytes(bytes, connectionHint, comPort, printerName) {
+async function sendRawBytes(bytes, connectionHint, comPort, printerName, { allowPairing = true } = {}) {
   if (connectionHint === 'bluetooth') {
-    await printViaBluetooth(bytes)
+    await printViaBluetooth(bytes, { allowPairing })
     return
   }
 
@@ -374,7 +420,7 @@ async function sendRawBytes(bytes, connectionHint, comPort, printerName) {
   }
 
   try {
-    await printViaWebUsb(bytes)
+    await printViaWebUsb(bytes, { allowPairing })
   } catch (usbErr) {
     throw new Error(`Print Agent not running, and direct USB printing failed: ${usbErr.message}`, { cause: usbErr })
   }
@@ -403,5 +449,8 @@ export async function fetchAgentPrinters() {
  *  Callers should treat this as best-effort: not every till has a drawer
  *  wired up, and that's a completely normal setup, not an error. */
 export async function kickCashDrawer(connectionHint, comPort, printerName) {
-  await sendRawBytes(new Uint8Array(escPosDrawerKick()), connectionHint, comPort, printerName)
+  // Fired automatically after a sale -- NOT a user gesture, so pairing
+  // pickers are forbidden here (Chrome throws if we even try). The drawer
+  // reuses an already-granted device or silently does nothing.
+  await sendRawBytes(new Uint8Array(escPosDrawerKick()), connectionHint, comPort, printerName, { allowPairing: false })
 }
