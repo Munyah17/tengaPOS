@@ -2508,7 +2508,7 @@ export default function Settings() {
                     )}
                     <p className="mt-1 text-xs text-slate-500">
                       {agentStatus?.printers?.length
-                        ? 'Printers installed on this device, reported by the TengaPOS Print Agent. Pick the thermal printer the receipt driver was installed as.'
+                        ? 'Every printer installed on this device works — any vendor driver (XPrinter, Epson, Star, Rongta, all-in-one terminal printers), or Windows\' built-in "Generic / Text Only" driver for printers with no vendor driver. Jobs go out as RAW ESC/POS, so the driver brand doesn\'t matter — only that it\'s bound to the printer\'s port.'
                         : agentProbed
                           ? 'No printers detected — the Print Agent is not running on this device, or none are installed. You can still type a printer name.'
                           : 'Detecting printers on this device…'}
