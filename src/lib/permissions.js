@@ -145,6 +145,7 @@ export const PERMISSION_GROUPS = [
       { key: 'settings.billing',    label: 'Billing & subscription' },
       { key: 'settings.security',   label: 'Security settings' },
       { key: 'settings.whitelabel', label: 'White-label branding' },
+      { key: 'configurations.view', label: 'Open Configurations',        nav: 'configurations' },
     ],
   },
 ]

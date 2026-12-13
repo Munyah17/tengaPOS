@@ -43,10 +43,10 @@ export const NAV_PERMISSIONS = {
   super_admin: ['dashboard', 'pos', 'inventory', 'orders', 'kitchen', 'job_cards', 'vehicle_registry', 'mechanics', 'quotations', 'production', 'equipment_rental', 'prescriptions', 'doctors', 'insurers', 'controlled_substances', 'appointments', 'eye_prescriptions', 'age_verifications', 'transactions', 'security', 'discount_reviews', 'reports', 'insights', 'staff', 'tasks', 'branches', 'fiscalisation', 'payments', 'settings'],
   admin: ['dashboard', 'pos', 'inventory', 'orders', 'job_cards', 'vehicle_registry', 'mechanics', 'quotations', 'production', 'equipment_rental', 'prescriptions', 'doctors', 'insurers', 'controlled_substances', 'appointments', 'eye_prescriptions', 'age_verifications', 'transactions', 'security', 'discount_reviews', 'reports', 'insights', 'staff', 'tasks', 'branches', 'fiscalisation', 'payments', 'settings'],
   associate: ['dashboard', 'reports', 'branches'],
-  vendor: ['dashboard', 'requests', 'pos', 'inventory', 'stock_take', 'reorder', 'orders', 'kitchen', 'job_cards', 'vehicle_registry', 'mechanics', 'quotations', 'production', 'equipment_rental', 'prescriptions', 'doctors', 'insurers', 'controlled_substances', 'appointments', 'eye_prescriptions', 'age_verifications', 'transactions', 'refund_audit', 'cash_up', 'security', 'discount_reviews', 'reports', 'insights', 'staff', 'tasks', 'branches', 'fiscalisation', 'payments', 'hr', 'invoicing', 'customers', 'statements', 'accounting', 'desktop', 'settings'],
+  vendor: ['dashboard', 'requests', 'pos', 'inventory', 'stock_take', 'reorder', 'orders', 'kitchen', 'job_cards', 'vehicle_registry', 'mechanics', 'quotations', 'production', 'equipment_rental', 'prescriptions', 'doctors', 'insurers', 'controlled_substances', 'appointments', 'eye_prescriptions', 'age_verifications', 'transactions', 'refund_audit', 'cash_up', 'security', 'discount_reviews', 'reports', 'insights', 'staff', 'tasks', 'branches', 'fiscalisation', 'payments', 'hr', 'invoicing', 'customers', 'statements', 'accounting', 'desktop', 'settings', 'configurations'],
   // Shop managers run day-to-day operations for their own branch, payment
   // gateway management and ZIMRA fiscal device registration stay Vendor-only.
-  shop_manager: ['dashboard', 'pos', 'inventory', 'stock_take', 'reorder', 'orders', 'kitchen', 'job_cards', 'vehicle_registry', 'mechanics', 'quotations', 'production', 'equipment_rental', 'prescriptions', 'doctors', 'insurers', 'controlled_substances', 'appointments', 'eye_prescriptions', 'age_verifications', 'transactions', 'refund_audit', 'cash_up', 'security', 'discount_reviews', 'reports', 'insights', 'staff', 'tasks', 'branches', 'hr', 'invoicing', 'customers', 'statements', 'accounting', 'settings'],
+  shop_manager: ['dashboard', 'pos', 'inventory', 'stock_take', 'reorder', 'orders', 'kitchen', 'job_cards', 'vehicle_registry', 'mechanics', 'quotations', 'production', 'equipment_rental', 'prescriptions', 'doctors', 'insurers', 'controlled_substances', 'appointments', 'eye_prescriptions', 'age_verifications', 'transactions', 'refund_audit', 'cash_up', 'security', 'discount_reviews', 'reports', 'insights', 'staff', 'tasks', 'branches', 'hr', 'invoicing', 'customers', 'statements', 'accounting', 'settings', 'configurations'],
   supervisor: ['dashboard', 'pos', 'inventory', 'stock_take', 'reorder', 'orders', 'job_cards', 'vehicle_registry', 'mechanics', 'quotations', 'production', 'equipment_rental', 'prescriptions', 'doctors', 'insurers', 'controlled_substances', 'appointments', 'eye_prescriptions', 'age_verifications', 'transactions', 'refund_audit', 'cash_up', 'security', 'discount_reviews', 'reports', 'tasks', 'invoicing', 'customers', 'statements', 'accounting'],
   // Dispensing happens at the till, so cashier/shop_assistant need the log
   // too, same reasoning as prescription_dispenses' RLS policy. Stock Take
@@ -108,6 +108,7 @@ export const NAV_KEY_TO_PATH = {
   accounting: '/app/accounting',
   desktop: '/app/desktop',
   settings: '/app/settings',
+  configurations: '/app/configurations',
 }
 
 export function firstAllowedPath(role, permissions) {

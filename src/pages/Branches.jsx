@@ -12,6 +12,7 @@ import { fetchBranches, insertBranch, updateBranch, deleteBranch, fetchStaff, fe
 import { loadWithOfflineCache } from '@/lib/offlineCache'
 import { supabase } from '@/lib/supabase'
 import { useBranchPricing } from '@/lib/platformSettings'
+import { BRANCH_CONFIG_FIELDS } from '@/lib/branchConfig'
 import toast from 'react-hot-toast'
 
 const CAN_MANAGE = ['vendor']
@@ -33,19 +34,6 @@ const HOSTING_MONTH_OPTIONS = [
 // Config-driven branch management: the vendor sets these once on the
 // template, pushes to all branches, and only overrides per-branch when
 // one site genuinely differs. Effective = template + branch.settings.
-const BRANCH_CONFIG_FIELDS = [
-  { key: 'tax_rate', label: 'Tax rate %', type: 'number', placeholder: 'inherit tenant rate' },
-  { key: 'currency', label: 'Currency', type: 'text', placeholder: 'e.g. USD' },
-  { key: 'receipt_footer', label: 'Receipt footer line', type: 'text', placeholder: 'Thank you, shop again' },
-  { key: 'low_stock_threshold', label: 'Low-stock alert at', type: 'number', placeholder: 'units' },
-  { key: 'opens_at', label: 'Opens', type: 'time' },
-  { key: 'closes_at', label: 'Closes', type: 'time' },
-  { key: 'manager_phone', label: 'Branch manager phone', type: 'text', placeholder: '+263…' },
-  { key: 'accepts_cash', label: 'Accepts cash', type: 'toggle' },
-  { key: 'accepts_ecocash', label: 'Accepts EcoCash', type: 'toggle' },
-  { key: 'accepts_card', label: 'Accepts card', type: 'toggle' },
-]
-
 function ConfigField({ field, value, inherited, onChange, onReset }) {
   const overridden = value !== undefined && value !== null && value !== ''
   const shown = overridden ? value : inherited

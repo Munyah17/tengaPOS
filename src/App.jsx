@@ -50,6 +50,7 @@ const Tasks = lazy(() => import('@/pages/Tasks'))
 const Branches = lazy(() => import('@/pages/Branches'))
 const Fiscalisation = lazy(() => import('@/pages/Fiscalisation'))
 const Settings = lazy(() => import('@/pages/Settings'))
+const Configurations = lazy(() => import('@/pages/Configurations'))
 const Insights = lazy(() => import('@/pages/Insights'))
 const PaymentReturn = lazy(() => import('@/pages/PaymentReturn'))
 const Payments = lazy(() => import('@/pages/Payments'))
@@ -298,6 +299,7 @@ export default function App() {
             <Route path="requests" element={<RequireNav navKey="requests"><Requests /></RequireNav>} />
             <Route path="desktop" element={<RequireNav navKey="desktop"><DesktopApp /></RequireNav>} />
             <Route path="settings" element={<RequireNav navKey="settings"><Settings /></RequireNav>} />
+            <Route path="configurations" element={<RequireNav navKey="configurations"><Configurations /></RequireNav>} />
             {/* Unknown /app/* paths used to fall through to the global
                 catch-all and eject signed-in users to the public landing
                 page, send them back to their own dashboard instead. */}

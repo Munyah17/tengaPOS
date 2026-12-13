@@ -6,7 +6,7 @@ import {
   Store, Receipt, Cpu, X, Sparkles, CreditCard, BriefcaseBusiness, FileText, Inbox, Calculator,
   Wrench, Car, HardHat, FileSignature, Factory, Pill, ShieldCheck, FileBarChart, Landmark, Hammer,
   ClipboardCheck, Wallet, ShieldAlert, PackagePlus, Stethoscope, Building2, CalendarClock, Glasses,
-  DoorOpen, Percent, Monitor,
+  DoorOpen, Percent, Monitor, SlidersHorizontal,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useThemeStore } from '@/stores/themeStore'
@@ -64,6 +64,7 @@ const ALL_NAV_ITEMS = [
   },
   { key: 'desktop', icon: Monitor, label: 'Desktop App', path: '/app/desktop' },
   { key: 'settings', icon: Settings, label: 'Settings', path: '/app/settings' },
+  { key: 'configurations', icon: SlidersHorizontal, label: 'Configurations', path: '/app/configurations' },
 ]
 
 export default function Sidebar({ open = false, onClose }) {
