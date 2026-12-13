@@ -17,6 +17,7 @@ export default function SuperAdminDashboard() {
     pendingTenants: 0,
     activeTenants: 0,
     monthlyRecurring: 0,
+    hostingCollected: 0,
     openTickets: 0,
   })
   const [loading, setLoading] = useState(true)
@@ -31,11 +32,21 @@ export default function SuperAdminDashboard() {
 
   const loadMetrics = async () => {
     try {
-      const [{ data: tenants, error: tenantsError }, { data: techs }, { count: openTickets }, pricing] = await Promise.all([
+      const [{ data: tenants, error: tenantsError }, { data: techs }, { count: openTickets }, pricing, { data: hostingCheckouts }, { data: hostingCash }] = await Promise.all([
         supabase.from('tenants').select('*').order('created_at', { ascending: false }),
         supabase.from('app_users').select('id, name, email').eq('role', 'tech_support').eq('is_active', true),
         supabase.from('support_tickets').select('id', { count: 'exact', head: true }).in('status', ['open', 'in_progress']),
         getSetting('plan_pricing', DEFAULT_PLAN_PRICING),
+        // Hosting revenue has two rails: online checkout rows and the
+        // cash/transfer path that lands on branch_requests.
+        supabase.from('signup_checkouts')
+          .select('amount')
+          .eq('status', 'paid')
+          .in('plan_type', ['hosting_monthly', 'hosting_yearly', 'branch_setup', 'branch_renewal']),
+        supabase.from('branch_requests')
+          .select('amount')
+          .in('status', ['paid', 'approved'])
+          .eq('method', 'cash'),
       ])
       if (tenantsError) throw tenantsError
 
@@ -54,11 +65,16 @@ export default function SuperAdminDashboard() {
         return plan?.recurring && price ? sum + price : sum
       }, 0)
 
+      const hostingTotal =
+        (hostingCheckouts || []).reduce((s, r) => s + Number(r.amount || 0), 0) +
+        (hostingCash || []).reduce((s, r) => s + Number(r.amount || 0), 0)
+
       setMetrics({
         totalTenants: live.length,
         pendingTenants: pendingList.length,
         activeTenants: active.length,
         monthlyRecurring: monthly.toFixed(2),
+        hostingCollected: hostingTotal.toFixed(2),
         openTickets: openTickets || 0,
       })
       setPending(pendingList)
@@ -72,6 +88,15 @@ export default function SuperAdminDashboard() {
     }
   }
 
+  // Tailwind can't emit `bg-${color}-*` — keep the palette static.
+  const CARD_COLORS = {
+    blue: 'bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400',
+    amber: 'bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400',
+    green: 'bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400',
+    purple: 'bg-purple-100 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400',
+    red: 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400',
+    indigo: 'bg-indigo-100 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400',
+  }
   const StatCard = ({ icon: Icon, label, value, sub, color = 'indigo', onClick }) => (
     <button
       onClick={onClick}
@@ -86,8 +111,8 @@ export default function SuperAdminDashboard() {
           <p className="text-2xl font-bold text-slate-900 dark:text-white mt-2">{value}</p>
           {sub && <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{sub}</p>}
         </div>
-        <div className={`p-3 rounded-lg bg-${color}-100 dark:bg-${color}-900/30`}>
-          <Icon className={`h-6 w-6 text-${color}-600 dark:text-${color}-400`} />
+        <div className={`p-3 rounded-lg ${CARD_COLORS[color] || CARD_COLORS.indigo}`}>
+          <Icon className="h-6 w-6" />
         </div>
       </div>
     </button>
@@ -143,7 +168,7 @@ export default function SuperAdminDashboard() {
       )}
 
       {/* Key metrics, real data only */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
         <StatCard
           icon={Building2}
           label="Total Tenants"
@@ -166,6 +191,14 @@ export default function SuperAdminDashboard() {
           value={`$${metrics.monthlyRecurring}`}
           sub="From active plan pricing"
           color="green"
+          onClick={() => navigate('/admin/super/billing')}
+        />
+        <StatCard
+          icon={DollarSign}
+          label="Hosting Collected"
+          value={`$${metrics.hostingCollected}`}
+          sub="Branch hosting fees, online + cash"
+          color="purple"
           onClick={() => navigate('/admin/super/billing')}
         />
         <StatCard
