@@ -10,8 +10,8 @@ import Footer from '@/components/landing/Footer'
 const HOW_IT_WORKS = [
   {
     icon: ClipboardCheck,
-    title: 'Register your fiscal device',
-    text: 'In Settings → ZIMRA Fiscal you enter the device credentials ZIMRA issued for your business. One device per branch, takes minutes.',
+    title: 'Register once',
+    text: 'ZIMRA issues your business its device credentials — we plug them in for you. One device per branch, minutes not days.',
   },
   {
     icon: Cpu,
@@ -57,8 +57,8 @@ const FAQS = [
     a: 'No. tengaPOS fiscalises through a virtual fiscal device registered under your business — the same PC, till, or phone you already run the till on.',
   },
   {
-    q: 'What does it cost?',
-    a: 'It\'s a paid add-on from $20/month (monthly, quarterly, half-year and yearly options). Activate it inside your account under Settings → ZIMRA Fiscal.',
+    q: 'How do I get started?',
+    a: 'Sign up for tengaPOS and tell us you need fiscalisation — our team walks you through registration and you\'re issuing compliant receipts the same day.',
   },
 ]
 
@@ -200,10 +200,10 @@ export default function FiscalisationInfo() {
           </div>
           <div className="rounded-2xl border border-brand-200 bg-brand-50 p-7 dark:border-brand-800/60 dark:bg-brand-950/30">
             <ReceiptText className="h-8 w-8 text-brand-600 dark:text-brand-400" />
-            <h3 className="mt-3 font-bold text-slate-900 dark:text-white">From $20/month, add-on</h3>
+            <h3 className="mt-3 font-bold text-slate-900 dark:text-white">Ready when you are</h3>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-              Activate ZIMRA Fiscalisation inside your account at Settings → ZIMRA Fiscal.
-              Monthly, quarterly, half-year and yearly options — online payment activates it instantly.
+              Fiscalisation comes built into tengaPOS — sign up, and your first compliant
+              receipt can print the same day.
             </p>
             <Link
               to="/register"
