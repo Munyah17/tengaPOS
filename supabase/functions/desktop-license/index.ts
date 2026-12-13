@@ -540,7 +540,10 @@ serve(async (req) => {
 
       // ── crack-detection signals (contract §2.9) ──
       // Cloned install: fingerprint changed since activation → license
-      // files were copied onto another machine.
+      // files were copied onto another machine. A confirmed clone keeps
+      // checking in fine (signatures are copied too) but never gets
+      // another lease, the flag is enforced below, not just recorded.
+      let clonedNow = false
       if (body.device_fingerprint && device.device_fingerprint
           && body.device_fingerprint !== device.device_fingerprint
           && !device.flags?.cloned) {
@@ -555,6 +558,7 @@ serve(async (req) => {
             .update({ device_fingerprint: body.device_fingerprint })
             .eq('id', device.id)
         } else {
+          clonedNow = true
           await admin.rpc('flag_device', { p_device_id: device.id, p_flag: 'cloned' })
           await logEvent(admin, {
             type: 'device_cloned', device_id: device.id, tenant_id: device.tenant_id,
@@ -585,6 +589,7 @@ serve(async (req) => {
         const tokOk = body.session_token === device.session_token
                    || body.session_token === device.prev_session_token
         if (!tokOk && !device.flags?.cloned) {
+          clonedNow = true
           await admin.rpc('flag_device', { p_device_id: device.id, p_flag: 'cloned' })
           await logEvent(admin, {
             type: 'device_cloned', device_id: device.id, tenant_id: device.tenant_id,
@@ -611,18 +616,24 @@ serve(async (req) => {
       // Dealer terminals: the distributor pre-paid the seats, so a
       // lapsed/absent tenant plan must not starve renewals.
       const licensed = device.distributor_id ? true : await hasDesktopLicense(admin, tenant)
+      // Confirmed clone (fingerprint mismatch or token divergence, this
+      // request or previously): the copy can still sign in, so it hears
+      // the verdict, but lease renewal is permanently denied. The
+      // original dies at its own grace_until; neither machine can launder
+      // the licence back into a working state.
+      const isCloned = !!device.flags?.cloned || clonedNow
       const resp: Record<string, unknown> = {
         server_time: now,
-        device_status: isSuspended ? 'suspended' : 'active',
+        device_status: isCloned ? 'cloned' : isSuspended ? 'suspended' : 'active',
         session_token: newSessionToken,
-        flags: { revoked: false, suspended: isSuspended, plan_inactive: !licensed, messages: [] },
+        flags: { revoked: false, suspended: isSuspended, cloned: isCloned, plan_inactive: !licensed, messages: [] },
       }
       // Renew when ≥50% of the lease has elapsed, but never for a
-      // suspended device or a lapsed plan
+      // suspended device, a lapsed plan, or a confirmed clone
       const leaseEnd = device.lease_expires_at ? Date.parse(device.lease_expires_at) : 0
       const leaseStart = leaseEnd - LEASE_DAYS * 86400e3
       const elapsed = Date.now() - leaseStart
-      if (licensed && !isSuspended
+      if (licensed && !isSuspended && !isCloned
           && (!device.lease_expires_at || elapsed >= (LEASE_DAYS * 86400e3) / 2)) {
         resp.lease = await issueLease(admin, device, tenant, 'renewal')
       }

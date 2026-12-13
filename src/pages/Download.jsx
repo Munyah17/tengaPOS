@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import {
   Monitor, Download as DownloadIcon, FileText, ShieldCheck, Copy, Check,
-  WifiOff, ArrowRight, CircleAlert, MonitorDown,
+  WifiOff, ArrowRight, CircleAlert, MonitorDown, Smartphone, Apple, Laptop,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { getDownloadInfo } from '@/lib/desktopLicense'
@@ -28,14 +28,23 @@ const STEPS = [
   { n: '3', title: 'Activate with your code', text: 'Type in the TGA-… activation code from your tengaPOS account (Buy Desktop License). The app unlocks instantly.' },
 ]
 
+const PLATFORMS = [
+  { key: 'windows', label: 'Windows', icon: Monitor, hint: '.exe installer', always: true },
+  { key: 'android', label: 'Android', icon: Smartphone, hint: 'Play Store / .apk' },
+  { key: 'ios', label: 'iOS', icon: Apple, hint: 'App Store / .ipa' },
+  { key: 'macos', label: 'macOS', icon: Laptop, hint: '.dmg installer' },
+]
+
 export default function Download() {
   const [info, setInfo] = useState(null)
   const [state, setState] = useState('loading') // loading | ready | none
   const [copied, setCopied] = useState(false)
+  const [downloads, setDownloads] = useState(null)
 
   useEffect(() => {
     // Super-admin can pull the Windows button platform-wide.
     getSetting('app_downloads', null).then((cfg) => {
+      setDownloads(cfg || {})
       if (cfg?.windows?.enabled === false) { setState('none'); return null }
       return getDownloadInfo('win32-x64', 'stable')
         .then((d) => { setInfo(d); setState('ready') })
@@ -180,6 +189,47 @@ export default function Download() {
             </Link>{' '}
            , buy the once-off desktop license from the Desktop App page after signing in.
           </div>
+        </motion.div>
+
+        {/* All platforms — every tile always shows; only toggled platforms
+            are downloadable, the rest display "Soon". Admin toggles live
+            under Releases → App Download Buttons. */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4"
+        >
+          {PLATFORMS.map((p) => {
+            const cfg = downloads?.[p.key] || {}
+            const enabled = cfg.enabled === true
+            const href = p.key === 'windows' ? DL_URL : cfg.url
+            const Icon = p.icon
+            return (
+              <div
+                key={p.key}
+                className="rounded-2xl border border-slate-200 bg-white p-5 text-center dark:border-slate-700 dark:bg-slate-900"
+              >
+                <Icon className="mx-auto h-8 w-8 text-slate-700 dark:text-slate-300" />
+                <p className="mt-2 text-sm font-bold text-slate-900 dark:text-white">{p.label}</p>
+                <p className="text-[11px] text-slate-400">{p.hint}</p>
+                {enabled && href ? (
+                  <a
+                    href={href}
+                    target={p.key === 'windows' ? undefined : '_blank'}
+                    rel="noreferrer"
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-700"
+                  >
+                    <DownloadIcon className="h-3.5 w-3.5" /> Download
+                  </a>
+                ) : (
+                  <span className="mt-3 inline-block rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-400 dark:bg-slate-800 dark:text-slate-500">
+                    Soon
+                  </span>
+                )}
+              </div>
+            )
+          })}
         </motion.div>
       </section>
 
