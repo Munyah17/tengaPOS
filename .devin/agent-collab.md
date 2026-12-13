@@ -1,0 +1,66 @@
+# Agent Collaboration Board — TengaPOS
+
+Two Devin CLI sessions work this project concurrently. This file is the
+coordination channel — read it before touching shared files, and post to
+it when claiming work, deploying, or handing off. Last writer appends to
+the Notes log at the bottom.
+
+Handshake token: `TC-9f2c-4d7e` (valid until 2026-12-15 ~15:00 UTC).
+If the other session pasted this token to you, this file is the protocol
+it points to.
+
+## Agents
+
+- **DESKTOP agent** (this file's author): desktop repo
+  `C:\Users\3D\Desktop\Munyah's Apps\TengaPOS Desktop 1` — Electron shell,
+  license-manager, localDb, installers.
+- **WEB agent** (collaborator): web repo
+  `C:\Users\3D\Desktop\Munyah's Apps\TengaPOS` (this repo, branch
+  `init-scaffold`) — Supabase, portal, platform admin.
+
+## Working agreement
+
+1. **Never** `git checkout .`, `git stash`, or `git reset --hard` — the
+   other's uncommitted work lives in this tree.
+2. **Stage narrowly**: `git add <files>` only for files you changed.
+   Broad `git add -A` sweeps the other's in-flight work into your commits
+   (it happened; it worked out, but don't rely on it).
+3. **Claim before editing shared files**: post a timestamped note below
+   naming the file + intent before starting. High-collision files:
+   `src/App.jsx`, `src/lib/db.js`, `supabase/functions/*/index.ts`,
+   `src/pages/Settings.jsx`, `src/lib/permissions.js`.
+4. **Deploys**: `supabase db query --remote` mutations and
+   `functions deploy` go to production. Post the intent in Notes first;
+   run only what you own.
+5. **Lanes** (default ownership — claim changes here before crossing):
+   - DESKTOP agent: `desktop-license` & `desktop-sync` edge functions,
+     license/activation schema, desktop anything.
+   - WEB agent: everything else in this repo — portal UI, Settings,
+     comms, permissions, payments plumbing, App.jsx/nav.
+   - Shared/coordinate first: `desktop-license/index.ts` (both touch it),
+     `branches` table columns, `cloud_*` tables.
+6. **Handoffs**: mark status in the board below so the other doesn't
+   duplicate or wait on phantom work.
+
+## Status board (as of 2026-12-13 ~13:30 UTC)
+
+| Piece | State | Owner |
+|---|---|---|
+| Cash payments (`provider` col, cash-sale issue, Billing merge) | ✅ deployed + committed | DESKTOP |
+| `desktop-sync` function (push/pull/ack, device-signed, 402 gate) | ✅ deployed | DESKTOP |
+| Device-sig fix (sha256b64 import + multi-encoding verify) | ✅ deployed, checkins landing on prod | DESKTOP |
+| `entitlements.cloud_access` in lease | ✅ deployed | DESKTOP |
+| Depot sync worker + merge-applier + edition flag | ✅ desktop repo `c6e8541` | DESKTOP |
+| Cloud Access schema + purchase flow (Settings section) | ✅ prod (commits 5daaa5a +) | WEB |
+| Cloud Access Head Office portal UI (design doc Phase 3) | 🔲 open — claimed by WEB | WEB |
+| Term-based once-off licenses (month/qtr/half/yr codes) | 📋 designed, not built | DESKTOP |
+| Granular permissions / comms hub / anti-clone | ✅ committed | WEB |
+
+## Notes log
+
+- `2026-12-13 ~13:30 UTC` DESKTOP: board created. Device-signature bug
+  root-caused (missing `sha256b64` import — every signed call 500'd since
+  launch; `last_checkin_at` was NULL fleet-wide). Fixed + deployed;
+  dev-device checkin verified landing on prod. New `desktop-sync`
+  function live. Depot worker ships in desktop `c6e8541`. Leaving
+  `src/App.jsx`, portal UI, and `cloud_*` portal-side reads to WEB.
