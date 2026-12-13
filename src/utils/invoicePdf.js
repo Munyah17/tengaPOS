@@ -1,7 +1,8 @@
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
-import { formatCurrency, formatDate } from './formatters'
+import { formatCurrency, formatDate, formatDateTime } from './formatters'
 import { hexToRgb } from './exportUtils'
+import { qrToDataUrl } from './qrCode'
 
 const MARGIN = 14
 const PAGE_W = 210
@@ -261,6 +262,37 @@ export async function generateDocumentPDF(doc, store, currency = 'USD', brandCol
     finalY += 5
     pdf.text(lines, MARGIN, finalY)
     finalY += lines.length * 5 + 10
+  }
+
+  // ── Fiscalisation block (invoices only): a ZIMRA-fiscalised invoice is
+  // the tax document for industries that don't issue till receipts, so
+  // the verification QR + FDMS identifiers print on it the same way they
+  // do on a receipt. Only renders after fiscalisation stamped the doc. ──
+  if (isInvoice && doc.fiscalised_at && doc.fiscal_qr_url) {
+    const fiscalBlockH = 44
+    if (finalY + fiscalBlockH > 297 - FOOTER_H) { pdf.addPage(); finalY = MARGIN }
+    const qrDataUrl = qrToDataUrl(doc.fiscal_qr_url)
+    pdf.addImage(qrDataUrl, 'PNG', MARGIN, finalY, 34, 34)
+    let fy = finalY + 7
+    pdf.setFontSize(9.5)
+    pdf.setFont(undefined, 'bold')
+    pdf.setTextColor(110, 110, 110)
+    pdf.text('FISCALISED INVOICE', MARGIN + 40, fy)
+    fy += 6
+    pdf.setFontSize(9)
+    pdf.setTextColor(20, 20, 20)
+    pdf.text(`ZIMRA FDMS Receipt No: ${doc.fdms_receipt_global_no ?? '-'}`, MARGIN + 40, fy)
+    fy += 5
+    pdf.setFont(undefined, 'normal')
+    pdf.setTextColor(90, 90, 90)
+    pdf.text(`Fiscalised: ${formatDateTime(doc.fiscalised_at)}`, MARGIN + 40, fy)
+    fy += 5
+    pdf.text('Scan the QR code to verify this document with ZIMRA FDMS.', MARGIN + 40, fy)
+    fy += 6
+    pdf.setFontSize(7)
+    pdf.text(doc.fiscal_qr_url, MARGIN + 40, fy)
+    pdf.setFont(undefined, 'normal')
+    finalY += fiscalBlockH
   }
 
   // ── Prepared By / Approved By, a physical sign-off line, common
