@@ -752,6 +752,18 @@ export async function updateStaffName(userId, name) {
   if (error) throw error
 }
 
+// Custom permission set (1788500000): null restores the role defaults,
+// an array replaces them. Only reachable by vendor/shop_manager via
+// users_update_by_manager — the guard trigger pins this column for
+// everyone else, including the member editing their own row.
+export async function updateStaffPermissions(userId, permissions) {
+  const { error } = await supabase
+    .from('users')
+    .update({ permissions, updated_at: new Date().toISOString() })
+    .eq('id', userId)
+  if (error) throw error
+}
+
 // ─── Tasks ────────────────────────────────────────────────────────────────────
 
 export async function fetchTasks(tenantId) {

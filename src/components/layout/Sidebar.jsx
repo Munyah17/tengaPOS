@@ -10,7 +10,8 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { useThemeStore } from '@/stores/themeStore'
-import { useAuthStore, ROLE_COLORS, ROLE_LABELS, NAV_PERMISSIONS } from '@/stores/authStore'
+import { useAuthStore, ROLE_COLORS, ROLE_LABELS } from '@/stores/authStore'
+import { navKeysForUser } from '@/lib/permissions'
 import posIcon from '@/assets/pos-icon.png'
 
 const ALL_NAV_ITEMS = [
@@ -79,7 +80,7 @@ export default function Sidebar({ open = false, onClose }) {
   const isBar = posMode === 'bar'
   const isHardware = posMode === 'hardware'
 
-  const allowedKeys = NAV_PERMISSIONS[role] || NAV_PERMISSIONS.vendor
+  const allowedKeys = navKeysForUser(role, profile?.permissions)
   const visibleItems = ALL_NAV_ITEMS.map((item) => {
     if (!item.children) return item
     const children = item.children.filter((c) => allowedKeys.includes(c.key))

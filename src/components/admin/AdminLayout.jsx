@@ -1,10 +1,11 @@
 import { useState, useRef, useEffect } from 'react'
-import { Outlet, useNavigate } from 'react-router-dom'
+import { Outlet, useNavigate, useLocation, Navigate } from 'react-router-dom'
 import { Bell, Menu, User, Settings, LogOut, ChevronDown } from 'lucide-react'
 import AdminSidebar from './AdminSidebar'
 import ThemeToggle from '@/components/common/ThemeToggle'
 import RefreshOnlineButton from '@/components/common/RefreshOnlineButton'
 import { useAuthStore } from '@/stores/authStore'
+import { adminPathsForUser } from '@/lib/permissions'
 
 const ROLE_LABEL = { super_admin: 'Super Admin', admin: 'Admin', tech_support: 'Tech Support' }
 const ROLE_COLOR = {
@@ -18,6 +19,7 @@ export default function AdminLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef(null)
   const navigate = useNavigate()
+  const location = useLocation()
   const { profile, role, clearAuth } = useAuthStore()
   const displayName = profile?.name || 'Admin'
   const initial = displayName[0]?.toUpperCase() || 'A'
@@ -119,7 +121,16 @@ export default function AdminLayout() {
         </header>
 
         <main className="flex-1 overflow-y-auto overflow-x-hidden bg-slate-50 dark:bg-slate-900">
-          <Outlet />
+          {/* Custom permissions on app_users: sidebar filtering alone is
+              cosmetic, this enforces the same set on direct URL access. */}
+          {(() => {
+            const allowed = adminPathsForUser(role, profile?.permissions)
+            if (allowed && !allowed.has(location.pathname)) {
+              const first = [...allowed][0]
+              return <Navigate to={first || '/admin/dashboard'} replace />
+            }
+            return <Outlet />
+          })()}
         </main>
       </div>
     </div>

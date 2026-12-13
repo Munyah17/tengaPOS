@@ -3,7 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Toaster } from 'react-hot-toast'
 import { useEffect, lazy, Suspense } from 'react'
 import { useThemeStore } from '@/stores/themeStore'
-import { useAuthStore, NAV_PERMISSIONS, firstAllowedPath } from '@/stores/authStore'
+import { useAuthStore, firstAllowedPath } from '@/stores/authStore'
+import { navKeysForUser } from '@/lib/permissions'
 import AppLayout from '@/components/layout/AppLayout'
 import AdminLayout from '@/components/admin/AdminLayout'
 
@@ -147,8 +148,8 @@ function ProtectedRoute({ children }) {
 }
 
 function AppIndexRedirect() {
-  const { role } = useAuthStore()
-  return <Navigate to={firstAllowedPath(role)} replace />
+  const { role, profile } = useAuthStore()
+  return <Navigate to={firstAllowedPath(role, profile?.permissions)} replace />
 }
 
 // Cashiers/shop assistants get the account-scoped MyDashboard instead of
@@ -167,10 +168,10 @@ function DashboardGate() {
 // this is the actual access control: a cashier typing /app/settings in the
 // URL bar must not reach it just because ProtectedRoute passed.
 function RequireNav({ navKey, children }) {
-  const { role } = useAuthStore()
-  const allowed = NAV_PERMISSIONS[role] || NAV_PERMISSIONS.vendor
+  const { role, profile } = useAuthStore()
+  const allowed = navKeysForUser(role, profile?.permissions)
   if (!allowed.includes(navKey)) {
-    return <Navigate to={firstAllowedPath(role)} replace />
+    return <Navigate to={firstAllowedPath(role, profile?.permissions)} replace />
   }
   return children
 }

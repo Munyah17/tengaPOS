@@ -4,7 +4,8 @@ import { useNavigate, Link } from 'react-router-dom'
 import ThemeToggle from '@/components/common/ThemeToggle'
 import RefreshOnlineButton from '@/components/common/RefreshOnlineButton'
 import { useThemeStore } from '@/stores/themeStore'
-import { useAuthStore, ROLE_COLORS, ROLE_LABELS, NAV_PERMISSIONS } from '@/stores/authStore'
+import { useAuthStore, ROLE_COLORS, ROLE_LABELS } from '@/stores/authStore'
+import { navKeysForUser } from '@/lib/permissions'
 import { useFiscalStore } from '@/stores/fiscalStore'
 import { useTenantNotifications } from '@/hooks/useTenantNotifications'
 import { pendingSyncCount, failedSyncCount } from '@/lib/offlineSync'
@@ -49,9 +50,9 @@ export default function TopBar({ onMenuClick }) {
   const avatarRef = useRef(null)
 
   const { notifications, markAllRead } = useTenantNotifications({ tenantId: tenant?.id, posMode, role, userId: profile?.id })
-  const canSeeSettings = (NAV_PERMISSIONS[role] || NAV_PERMISSIONS.vendor).includes('settings')
+  const canSeeSettings = navKeysForUser(role, profile?.permissions).includes('settings')
 
-  const isRestaurant = posMode === 'restaurant'
+
   const enabledModes = tenant?.enabled_modes?.length ? tenant.enabled_modes : [tenant?.pos_mode || 'retail']
   const activeMeta = MODE_META[posMode] || MODE_META.retail
   const isReadOnly = role === 'tech_support'

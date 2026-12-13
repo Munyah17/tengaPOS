@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { Plus, RefreshCw, ToggleLeft, ToggleRight, Eye, EyeOff, X, Loader2, Pencil, Building2, Trash2 } from 'lucide-react'
+import { Plus, RefreshCw, ToggleLeft, ToggleRight, Eye, EyeOff, Loader2, Pencil, Building2, Trash2, ShieldCheck } from 'lucide-react'
 import Button from '@/components/common/Button'
 import Modal from '@/components/common/Modal'
 import ExportMenu from '@/components/common/ExportMenu'
@@ -8,10 +8,11 @@ import { useThemeStore } from '@/stores/themeStore'
 import { useAuthStore } from '@/stores/authStore'
 import {
   fetchStaff, updateStaffStatus, fetchBranches, updateStaffUsername, updateStaffEmployeeNo, updateStaffName,
-  updateStaffJobTitle, fetchUserBranches, assignUserBranch, unassignUserBranch,
+  updateStaffJobTitle, fetchUserBranches, assignUserBranch, unassignUserBranch, updateStaffPermissions,
 } from '@/lib/dataLayer'
+import { PERMISSION_GROUPS, roleDefaultPermissions } from '@/lib/permissions'
+import PermissionEditor from '@/components/common/PermissionEditor'
 import { loadWithOfflineCache } from '@/lib/offlineCache'
-import { supabase } from '@/lib/supabase'
 import { invokeEdgeFunction } from '@/lib/edgeFunction'
 import ShiftRoster from '@/components/staff/ShiftRoster'
 import toast from 'react-hot-toast'
@@ -60,6 +61,7 @@ export default function Staff() {
   const [branchesEdit, setBranchesEdit] = useState(null) // { id, name, homeBranchId, extraIds } while editing
   const [savingBranches, setSavingBranches] = useState(false)
   const [deletingId, setDeletingId] = useState(null)
+  const [permsEdit, setPermsEdit] = useState(null) // staff member whose permissions are being edited
 
   const loadStaff = () => {
     if (!tenant?.id) return
@@ -281,6 +283,18 @@ export default function Staff() {
                             title="Assign extra branches"
                           >
                             <Building2 className="h-4 w-4" />
+                          </button>
+                        )}
+                        {/* Granular per-account permissions (vendor only,
+                            matching the users_update_by_manager privilege
+                            guard) -- NULL column keeps the role default. */}
+                        {role === 'vendor' && member.role !== 'vendor' && (
+                          <button
+                            onClick={() => setPermsEdit(member)}
+                            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
+                            title={Array.isArray(member.permissions) ? 'Custom permissions active — edit' : 'Assign custom permissions'}
+                          >
+                            <ShieldCheck className={`h-4 w-4 ${Array.isArray(member.permissions) ? 'text-brand-500' : ''}`} />
                           </button>
                         )}
                         {member.role !== 'vendor' && (
@@ -515,6 +529,20 @@ export default function Staff() {
           </div>
         )}
       </Modal>
+
+      {permsEdit && (
+        <PermissionEditor
+          member={permsEdit}
+          groups={PERMISSION_GROUPS}
+          defaults={roleDefaultPermissions(permsEdit.role)}
+          value={permsEdit.permissions}
+          onClose={() => setPermsEdit(null)}
+          onSave={async (perms) => {
+            await updateStaffPermissions(permsEdit.id, perms)
+            setStaff((prev) => prev.map((s) => s.id === permsEdit.id ? { ...s, permissions: perms } : s))
+          }}
+        />
+      )}
     </div>
   )
 }

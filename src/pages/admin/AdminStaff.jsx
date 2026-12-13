@@ -1,7 +1,10 @@
 import { useState, useEffect } from 'react'
-import { UserPlus, Mail, ShieldCheck, Trash2, Eye, EyeOff } from 'lucide-react'
+import { UserPlus, Mail, ShieldCheck, Trash2, Eye, EyeOff, Lock } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/authStore'
+import { NAV_BY_ROLE } from '@/components/admin/adminNavConfig'
+import { ADMIN_PERMISSION_GROUPS, adminRoleDefaultPermissions } from '@/lib/permissions'
+import PermissionEditor from '@/components/common/PermissionEditor'
 import toast from 'react-hot-toast'
 
 const ROLE_BADGE = {
@@ -17,6 +20,7 @@ export default function AdminStaff() {
   const [form, setForm] = useState({ name: '', email: '', password: '', role: 'admin' })
   const [showPassword, setShowPassword] = useState(false)
   const [creating, setCreating] = useState(false)
+  const [permsEdit, setPermsEdit] = useState(null)
   const isSuperAdmin = myRole === 'super_admin'
 
   async function load() {
@@ -124,13 +128,22 @@ export default function AdminStaff() {
                       </div>
                     </div>
                     {canManage && (
-                      <button
-                        onClick={() => handleDeactivate(member)}
-                        className="flex-shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/50 dark:hover:text-red-400"
-                        title={member.is_active ? 'Deactivate account' : 'Reactivate account'}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      <div className="flex flex-shrink-0 items-center gap-1">
+                        <button
+                          onClick={() => setPermsEdit(member)}
+                          className="rounded-lg p-1.5 text-slate-500 hover:bg-indigo-50 hover:text-indigo-500 dark:hover:bg-indigo-950/50"
+                          title={Array.isArray(member.permissions) ? 'Custom permissions active — edit' : 'Assign custom permissions'}
+                        >
+                          <Lock className={`h-4 w-4 ${Array.isArray(member.permissions) ? 'text-indigo-500' : ''}`} />
+                        </button>
+                        <button
+                          onClick={() => handleDeactivate(member)}
+                          className="rounded-lg p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/50 dark:hover:text-red-400"
+                          title={member.is_active ? 'Deactivate account' : 'Reactivate account'}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     )}
                   </div>
                 )
@@ -217,6 +230,24 @@ export default function AdminStaff() {
           </div>
         )}
       </div>
+
+      {permsEdit && (
+        <PermissionEditor
+          member={permsEdit}
+          groups={ADMIN_PERMISSION_GROUPS}
+          defaults={adminRoleDefaultPermissions(permsEdit.role, (NAV_BY_ROLE[permsEdit.role] || []).map((i) => i.path))}
+          value={permsEdit.permissions}
+          onClose={() => setPermsEdit(null)}
+          onSave={async (perms) => {
+            const { error } = await supabase
+              .from('app_users')
+              .update({ permissions: perms })
+              .eq('id', permsEdit.id)
+            if (error) throw error
+            setStaff((prev) => prev.map((m) => m.id === permsEdit.id ? { ...m, permissions: perms } : m))
+          }}
+        />
+      )}
     </div>
   )
 }

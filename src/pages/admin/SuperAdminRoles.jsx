@@ -1,4 +1,5 @@
 import { ShieldCheck, Shield, Wrench, Store, UserCog, Eye, CreditCard, HandHelping } from 'lucide-react'
+import { PERMISSION_GROUPS, ADMIN_PERMISSION_GROUPS, ALL_PERMISSION_KEYS } from '@/lib/permissions'
 
 const TENANT_ROLES = [
   { icon: Store, label: 'Vendor (Owner)', color: 'text-green-500', desc: 'Full control of their business: POS, inventory, reports, staff, branches, fiscalisation, payments, HR, settings, and billing/plan decisions.' },
@@ -129,6 +130,55 @@ export default function SuperAdminRoles() {
         <p className="mt-4 text-xs text-slate-500">
           Full specification: <span className="font-mono">docs/ROLES.md</span> in the repository.
         </p>
+      </div>
+
+      {/* Granular permissions */}
+      <div className="mt-8">
+        <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+          Granular Permissions
+          <span className="ml-2 rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-bold text-indigo-600 dark:bg-indigo-900/40 dark:text-indigo-400">
+            {ALL_PERMISSION_KEYS.size} client-side
+          </span>
+        </h2>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Roles are just the starting point — any individual staff account can carry a custom permission
+          set that replaces its role defaults. Vendors assign them per staff member under
+          <b> Staff Management → shield icon</b>; platform staff get theirs under <b>Staff Management →
+          lock icon</b>. An account with no custom set keeps its role's defaults.
+        </p>
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {PERMISSION_GROUPS.map((g) => (
+            <div key={g.group} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/5">
+              <p className="font-semibold text-slate-900 dark:text-white">{g.group}</p>
+              <p className="mt-0.5 text-xs text-slate-400">{g.perms.length} permissions</p>
+              <ul className="mt-2 space-y-0.5">
+                {g.perms.map((p) => (
+                  <li key={p.key} className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
+                    <span>{p.label}</span>
+                    <span className="font-mono text-[9px] text-slate-400">{p.key}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+
+        <h3 className="mt-6 text-sm font-bold uppercase tracking-widest text-slate-500">Platform staff permissions</h3>
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {ADMIN_PERMISSION_GROUPS.map((g) => (
+            <div key={g.group} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/5">
+              <p className="font-semibold text-slate-900 dark:text-white">{g.group}</p>
+              <ul className="mt-2 space-y-0.5">
+                {g.perms.map((p) => (
+                  <li key={p.key} className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
+                    <span>{p.label}</span>
+                    <span className="font-mono text-[9px] text-slate-400">{p.key}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   )

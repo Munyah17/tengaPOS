@@ -2,7 +2,8 @@ import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard, ShoppingCart, ClipboardList, BarChart3, Package, Users, ListTodo,
 } from 'lucide-react'
-import { useAuthStore, NAV_PERMISSIONS } from '@/stores/authStore'
+import { useAuthStore } from '@/stores/authStore'
+import { navKeysForUser } from '@/lib/permissions'
 import { useThemeStore } from '@/stores/themeStore'
 
 // Same icon/label/path choices as Sidebar.jsx's ALL_NAV_ITEMS, kept as its
@@ -26,9 +27,9 @@ const ITEM_DEFS = {
 const PRIORITY = ['dashboard', 'pos', 'orders', 'reports', 'inventory', 'staff', 'tasks']
 
 export default function BottomNav() {
-  const { role } = useAuthStore()
+  const { role, profile } = useAuthStore()
   const { posMode } = useThemeStore()
-  const allowedKeys = NAV_PERMISSIONS[role] || NAV_PERMISSIONS.vendor
+  const allowedKeys = navKeysForUser(role, profile?.permissions)
   const items = PRIORITY.filter((key) => allowedKeys.includes(key)).slice(0, 4).map((key) => ITEM_DEFS[key])
 
   if (items.length === 0) return null

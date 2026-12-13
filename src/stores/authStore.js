@@ -110,8 +110,19 @@ export const NAV_KEY_TO_PATH = {
   settings: '/app/settings',
 }
 
-export function firstAllowedPath(role) {
-  const allowed = NAV_PERMISSIONS[role] || NAV_PERMISSIONS.vendor
+export function firstAllowedPath(role, permissions) {
+  // permissions: users.permissions JSONB array (1788500000). null/absent
+  // keeps the role default; a custom array replaces it -- lazily resolved
+  // here rather than importing lib/permissions (it imports this file).
+  let allowed = NAV_PERMISSIONS[role] || NAV_PERMISSIONS.vendor
+  if (Array.isArray(permissions)) {
+    const granted = new Set(permissions)
+    const keys = Object.keys(NAV_KEY_TO_PATH).filter((navKey) => {
+      const prefix = navKey === 'refund_audit' ? 'refund_audit' : navKey
+      return granted.has(`${prefix}.view`)
+    })
+    allowed = keys.length > 0 ? keys : ['dashboard']
+  }
   return NAV_KEY_TO_PATH[allowed[0]] || '/app/dashboard'
 }
 
