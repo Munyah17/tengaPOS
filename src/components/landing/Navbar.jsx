@@ -8,6 +8,7 @@ import posLogo from '@/assets/pos-logo.png'
 const navLinks = [
   { label: 'Features', href: '#features' },
   { label: 'Pricing', href: '#pricing' },
+  { label: 'Fiscalisation', to: '/fiscalisation' },
   { label: 'Get Barcodes', href: 'https://www.scancode.co.zw', external: true },
 ]
 
@@ -26,7 +27,15 @@ export default function Navbar() {
         <div className="hidden items-center gap-3 md:flex">
           <div className="mr-3 flex items-center gap-8">
             {navLinks.map((link) =>
-              link.external ? (
+              link.to ? (
+                <Link
+                  key={link.label}
+                  to={link.to}
+                  className="text-sm font-medium text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                >
+                  {link.label}
+                </Link>
+              ) : link.external ? (
                 <a
                   key={link.label}
                   href={link.href}
@@ -82,18 +91,29 @@ export default function Navbar() {
             className="border-t border-slate-200 bg-white dark:border-white/5 dark:bg-slate-950 md:hidden"
           >
             <div className="space-y-2 px-6 py-4">
-              {navLinks.map((link) => (
-                <a
-                  key={link.label}
-                  href={link.href}
-                  target={link.external ? '_blank' : undefined}
-                  rel={link.external ? 'noopener noreferrer' : undefined}
-                  className="block py-2 text-sm font-medium text-slate-600 dark:text-slate-400"
-                  onClick={() => setMobileOpen(false)}
-                >
-                  {link.label}
-                </a>
-              ))}
+              {navLinks.map((link) =>
+                link.to ? (
+                  <Link
+                    key={link.label}
+                    to={link.to}
+                    className="block py-2 text-sm font-medium text-slate-600 dark:text-slate-400"
+                    onClick={() => setMobileOpen(false)}
+                  >
+                    {link.label}
+                  </Link>
+                ) : (
+                  <a
+                    key={link.label}
+                    href={link.href}
+                    target={link.external ? '_blank' : undefined}
+                    rel={link.external ? 'noopener noreferrer' : undefined}
+                    className="block py-2 text-sm font-medium text-slate-600 dark:text-slate-400"
+                    onClick={() => setMobileOpen(false)}
+                  >
+                    {link.label}
+                  </a>
+                )
+              )}
               <div className="flex items-center gap-3 pt-4">
                 <ThemeToggle />
                 <Link
