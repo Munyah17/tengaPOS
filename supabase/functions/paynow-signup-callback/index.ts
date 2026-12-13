@@ -89,7 +89,7 @@ serve(async (req) => {
 
     const { data: checkout } = await admin
       .from('signup_checkouts')
-      .select('id, tenant_id, plan_type, amount, status, branch_request_id, cloud_access_request_id, developer_wallet_topup_id')
+      .select('id, tenant_id, plan_type, amount, status, branch_request_id, cloud_access_request_id, developer_wallet_topup_id, backup_request_id')
       .eq('reference', reference)
       .maybeSingle()
     if (!checkout) return new Response('Unknown reference', { status: 404 })
@@ -107,6 +107,7 @@ serve(async (req) => {
       const isBranchRenewal = checkout.plan_type === 'branch_renewal'
       const isCloudAccess = checkout.plan_type === 'cloud_access'
       const isApiWalletTopup = checkout.plan_type === 'api_wallet_topup'
+      const isBackup = checkout.plan_type === 'backup'
       const FISCAL_MONTHS: Record<string, number> = {
         fiscal_monthly: 1, fiscal_quarterly: 3, fiscal_halfyear: 6, fiscal_yearly: 12,
       }
@@ -257,6 +258,32 @@ serve(async (req) => {
           return new Response('Wallet top-up not found', { status: 400 })
         }
         await admin.rpc('credit_developer_wallet', { p_topup_id: checkout.developer_wallet_topup_id })
+      } else if (isBackup) {
+        // Backups & Recovery: request row carries tier_gb + months, same
+        // trust model as branch/cloud-access payments.
+        const { data: reqRow } = checkout.backup_request_id
+          ? await admin.from('backup_requests').select('*').eq('id', checkout.backup_request_id).maybeSingle()
+          : { data: null }
+        if (!reqRow || reqRow.tenant_id !== checkout.tenant_id) {
+          return new Response('Backup request not found', { status: 400 })
+        }
+        const reqMonths = (reqRow.months as number) || 1
+        const { data: tRow } = await admin
+          .from('tenants').select('backup_expires_at, features').eq('id', checkout.tenant_id).maybeSingle()
+        const base = tRow?.backup_expires_at && new Date(tRow.backup_expires_at) > now
+          ? new Date(tRow.backup_expires_at)
+          : now
+        const until = new Date(base)
+        until.setMonth(until.getMonth() + reqMonths)
+        await admin.from('tenants').update({
+          backup_tier_gb: reqRow.tier_gb,
+          backup_expires_at: until.toISOString(),
+          features: { ...(tRow?.features || {}), backups: true },
+        }).eq('id', checkout.tenant_id)
+        await admin.from('backup_requests')
+          .update({ status: 'paid', paid_until: until.toISOString() })
+          .eq('id', reqRow.id)
+          .eq('status', 'pending')
       } else {
         // Every plan now carries a separate hosting fee (BYOD included, not
         // just Standard/Pro hardware) -- same "new signups only" gating as

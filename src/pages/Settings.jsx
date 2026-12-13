@@ -12,7 +12,7 @@ import { useFiscalStore } from '@/stores/fiscalStore'
 import { pingDevice } from '@/lib/fiscalApi'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/authStore'
-import { useFiscalPricing } from '@/lib/platformSettings'
+import { useFiscalPricing, getSetting } from '@/lib/platformSettings'
 import { CURRENCIES, PAYMENT_PROVIDERS } from '@/utils/constants'
 import {
   fetchAllTenantData, fetchBranches, fetchReceiptConfigs,
@@ -22,7 +22,7 @@ import {
 import { loadWithOfflineCache } from '@/lib/offlineCache'
 import { INDUSTRIES } from '@/lib/whitelabelTheme'
 import { PAPER_SIZES, PRINTER_CONNECTIONS, fetchAgentPrinters, printToPosPrinter } from '@/lib/posPrinter'
-import { Download, Clock, Printer, BriefcaseBusiness, Sparkles, Receipt, Loader2, MessageCircle, Cloud } from 'lucide-react'
+import { Download, Clock, Printer, BriefcaseBusiness, Sparkles, Receipt, Loader2, MessageCircle, Cloud, DatabaseBackup } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { formatCurrency, formatDate } from '@/utils/formatters'
 import toast from 'react-hot-toast'
@@ -36,6 +36,7 @@ const sections = [
   { id: 'ai_insights_addon', label: 'AI Insights', icon: Sparkles },
   { id: 'whatsapp_receipts_addon', label: 'WhatsApp Receipts', icon: MessageCircle },
   { id: 'cloud_access', label: 'Cloud Access', icon: Cloud },
+  { id: 'backups_recovery', label: 'Backups & Recovery', icon: DatabaseBackup },
   { id: 'billing', label: 'Billing', icon: Receipt },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'security', label: 'Security', icon: Shield },
@@ -47,7 +48,7 @@ const sections = [
 // Shop managers run day-to-day operations but don't own the business -
 // payment gateway credentials, ZIMRA fiscal device registration, add-on
 // billing decisions, and the account-security/data-export tools stay Vendor-only.
-const SHOP_MANAGER_HIDDEN_SECTIONS = ['payments', 'fiscalisation', 'security', 'accounting_erp', 'ai_insights_addon', 'whatsapp_receipts_addon', 'cloud_access']
+const SHOP_MANAGER_HIDDEN_SECTIONS = ['payments', 'fiscalisation', 'security', 'accounting_erp', 'ai_insights_addon', 'whatsapp_receipts_addon', 'cloud_access', 'backups_recovery']
 
 export default function Settings() {
   const [activeSection, setActiveSection] = useState('general')
@@ -671,6 +672,83 @@ export default function Settings() {
       toast.error(err.message || 'Could not submit request')
       setCloudRequesting(false)
     }
+  }
+
+  // ─── Backups & Recovery (paid add-on, priced by storage tier) ───
+  const [backupPricing, setBackupPricing] = useState({ 5: 3, 20: 8, 100: 20 })
+  const [backupTier, setBackupTier] = useState(5)
+  const [backupMonths, setBackupMonths] = useState(1)
+  const [backupPayMethod, setBackupPayMethod] = useState('paynow')
+  const [backupRequesting, setBackupRequesting] = useState(false)
+  const [backupRequests, setBackupRequests] = useState([])
+  const [backupSnapshots, setBackupSnapshots] = useState([])
+  const [backupExporting, setBackupExporting] = useState(false)
+
+  const backupActive = tenant?.backup_expires_at && new Date(tenant.backup_expires_at) > new Date()
+  const backupAmount = (backupPricing[backupTier] || 0) * backupMonths
+
+  const loadBackupState = () => {
+    if (!tenant?.id) return
+    getSetting('backup_pricing', null).then((v) => { if (v) setBackupPricing({ 5: 3, 20: 8, 100: 20, ...v }) })
+    supabase.from('backup_requests').select('*').eq('tenant_id', tenant.id).order('created_at', { ascending: false }).limit(10)
+      .then(({ data }) => setBackupRequests(data || []))
+    supabase.from('backup_snapshots').select('*').eq('tenant_id', tenant.id).order('created_at', { ascending: false }).limit(20)
+      .then(({ data }) => setBackupSnapshots(data || []))
+  }
+  useEffect(loadBackupState, [tenant?.id])
+
+  const subscribeBackups = async () => {
+    setBackupRequesting(true)
+    try {
+      const { data: reqRow, error: reqErr } = await supabase
+        .from('backup_requests')
+        .insert({ tenant_id: tenant.id, tier_gb: backupTier, months: backupMonths, amount: backupAmount, method: backupPayMethod })
+        .select('id')
+        .single()
+      if (reqErr) throw reqErr
+
+      if (backupPayMethod === 'cash') {
+        toast.success('Request sent! Our team will confirm your payment and activate the add-on.')
+        loadBackupState()
+        setBackupRequesting(false)
+        return
+      }
+      const { data: { session } } = await supabase.auth.getSession()
+      const { data, error } = await supabase.functions.invoke('signup-checkout', {
+        body: { type: 'backup', backup_request_id: reqRow.id, provider: backupPayMethod, return_url: `${window.location.origin}/app/settings` },
+        headers: { Authorization: `Bearer ${session?.access_token}` },
+      })
+      if (error) {
+        let msg = error.message
+        try { const ctx = await error.context?.json(); if (ctx?.error) msg = ctx.error } catch { /* keep default */ }
+        throw new Error(msg)
+      }
+      if (data?.error) throw new Error(data.error)
+      if (!data?.url) throw new Error('No checkout URL returned')
+      window.location.href = data.url
+    } catch (err) {
+      toast.error(err.message || 'Could not submit request')
+      setBackupRequesting(false)
+    }
+  }
+
+  const exportNow = async () => {
+    setBackupExporting(true)
+    const { data, error } = await supabase.functions.invoke('backup-export', {
+      body: { action: 'export', tenant_id: tenant.id },
+    })
+    setBackupExporting(false)
+    if (error || !data?.ok) return toast.error(data?.error || error?.message || 'Export failed')
+    toast.success(`Snapshot saved, ${(data.bytes / 1048576).toFixed(1)} MB across ${data.rows} rows`)
+    loadBackupState()
+  }
+
+  const downloadSnapshot = async (snap) => {
+    const { data, error } = await supabase.functions.invoke('backup-export', {
+      body: { action: 'download_url', tenant_id: tenant.id, path: snap.storage_path },
+    })
+    if (error || !data?.url) return toast.error(data?.error || error?.message || 'Could not get download link')
+    window.open(data.url, '_blank')
   }
 
   // Paynow integration state
@@ -2281,6 +2359,144 @@ export default function Settings() {
                         </div>
                         <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold capitalize ${
                           ['paid', 'approved'].includes(r.status) ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300'
+                            : r.status === 'pending' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300'
+                            : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-500'
+                        }`}>{r.status}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeSection === 'backups_recovery' && (
+              <div className="space-y-6">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white">Backups &amp; Recovery</h3>
+                    <p className="text-sm text-slate-500">
+                      Paid add-on — a full data export of your business runs weekly and on demand, priced by
+                      the storage you reserve. Snapshots can be downloaded or used to restore.
+                    </p>
+                  </div>
+                  {backupActive && (
+                    <span className="flex items-center gap-1.5 rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700 dark:bg-green-950 dark:text-green-400">
+                      <CheckCircle className="h-3.5 w-3.5" /> Active
+                    </span>
+                  )}
+                </div>
+
+                {backupActive && (
+                  <div className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800 dark:border-green-800/50 dark:bg-green-900/20 dark:text-green-300">
+                    <CheckCircle className="h-4 w-4 flex-shrink-0" />
+                    {tenant.backup_tier_gb}GB storage tier · active until {new Date(tenant.backup_expires_at).toLocaleDateString('en-GB')}
+                  </div>
+                )}
+
+                <div className="rounded-2xl border-2 border-indigo-300 bg-indigo-50 p-5 dark:border-indigo-700/50 dark:bg-indigo-900/20">
+                  <h4 className="font-bold text-indigo-900 dark:text-indigo-200">
+                    {backupActive ? 'Extend or upgrade storage' : 'Activate Backups & Recovery'}
+                  </h4>
+                  <p className="mt-1 text-sm text-indigo-800 dark:text-indigo-300">
+                    Pick a storage size and a period. Paying extends any time you already have.
+                  </p>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-indigo-800 dark:text-indigo-300">Storage tier</label>
+                      <select
+                        value={backupTier}
+                        onChange={(e) => setBackupTier(Number(e.target.value))}
+                        className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm dark:border-indigo-800/50 dark:bg-slate-900 dark:text-white"
+                      >
+                        {Object.entries(backupPricing).map(([gb, price]) => (
+                          <option key={gb} value={gb}>{gb}GB — ${price}/month</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-indigo-800 dark:text-indigo-300">Months</label>
+                      <select
+                        value={backupMonths}
+                        onChange={(e) => setBackupMonths(Number(e.target.value))}
+                        className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm dark:border-indigo-800/50 dark:bg-slate-900 dark:text-white"
+                      >
+                        {[1, 3, 6, 12].map((m) => (
+                          <option key={m} value={m}>{m} month{m > 1 ? 's' : ''}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {[
+                      { key: 'paynow', label: 'Paynow · EcoCash' },
+                      { key: 'stripe', label: 'Card · Stripe' },
+                      { key: 'cash', label: 'Cash / transfer' },
+                    ].map((m) => (
+                      <button
+                        key={m.key}
+                        onClick={() => setBackupPayMethod(m.key)}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                          backupPayMethod === m.key
+                            ? 'bg-indigo-600 text-white'
+                            : 'bg-white text-slate-600 hover:bg-indigo-100 dark:bg-white/10 dark:text-slate-300'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    onClick={subscribeBackups}
+                    disabled={backupRequesting}
+                    className="mt-4 w-full rounded-xl bg-indigo-600 py-2.5 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-60 sm:w-auto sm:px-6"
+                  >
+                    {backupRequesting ? 'Processing…'
+                      : backupPayMethod === 'cash' ? `Submit request, pay $${backupAmount} cash`
+                      : `Subscribe, pay $${backupAmount} now`}
+                  </button>
+                </div>
+
+                {backupActive && (
+                  <div className="rounded-2xl border border-slate-200 p-5 dark:border-slate-700">
+                    <div className="mb-3 flex items-center justify-between">
+                      <h4 className="font-bold text-slate-900 dark:text-white">Snapshots</h4>
+                      <button
+                        onClick={exportNow}
+                        disabled={backupExporting}
+                        className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-60"
+                      >
+                        {backupExporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                        Export now
+                      </button>
+                    </div>
+                    {backupSnapshots.length === 0 ? (
+                      <p className="text-sm text-slate-400">No snapshots yet — the weekly job runs Sundays, or use Export now.</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {backupSnapshots.map((s) => (
+                          <div key={s.id} className="flex items-center justify-between rounded-xl border border-slate-100 px-4 py-2.5 text-sm dark:border-slate-800">
+                            <div>
+                              <span className="font-medium text-slate-900 dark:text-white capitalize">{s.kind} snapshot</span>
+                              <span className="text-slate-500"> · {(s.size_bytes / 1048576).toFixed(1)} MB · {s.rows} rows · {new Date(s.created_at).toLocaleString()}</span>
+                            </div>
+                            <button onClick={() => downloadSnapshot(s)} className="text-xs font-bold text-indigo-600 hover:underline dark:text-indigo-400">
+                              Download
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {backupRequests.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Recent requests</p>
+                    {backupRequests.map((r) => (
+                      <div key={r.id} className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-2.5 text-sm dark:border-slate-700">
+                        <span className="text-slate-700 dark:text-slate-300">{r.tier_gb}GB · {r.months} mo · {formatCurrency(r.amount, 'USD')} · {r.method}</span>
+                        <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold capitalize ${
+                          r.status === 'paid' ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300'
                             : r.status === 'pending' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300'
                             : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-500'
                         }`}>{r.status}</span>

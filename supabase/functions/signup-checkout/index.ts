@@ -89,7 +89,7 @@ serve(async (req) => {
     const { data: { user: caller }, error: authErr } = await admin.auth.getUser(jwt)
     if (authErr || !caller) return json({ error: 'Not authenticated' }, 401)
 
-    const { plan_type, provider, return_url, type, period, invoice_id, onboarding, branch_request_id, cloud_access_request_id, wallet_topup_id } = await req.json()
+    const { plan_type, provider, return_url, type, period, invoice_id, onboarding, branch_request_id, cloud_access_request_id, wallet_topup_id, backup_request_id } = await req.json()
     if (!['stripe', 'paynow', 'cash'].includes(provider)) return json({ error: 'provider must be stripe, paynow, or cash' }, 400)
 
     const isFiscal = type === 'fiscalisation'
@@ -102,6 +102,7 @@ serve(async (req) => {
     const isBranchRenewal = type === 'branch_renewal'
     const isCloudAccess = type === 'cloud_access'
     const isApiWalletTopup = type === 'api_wallet_topup'
+    const isBackup = type === 'backup'
 
     // Resolve the caller's tenant server-side, never trust a client tenant_id
     const { data: userRow } = await admin
@@ -118,6 +119,7 @@ serve(async (req) => {
     let branchRequest: { id: string; months: number } | null = null
     let cloudAccessRequest: { id: string; months: number } | null = null
     let walletTopup: { id: string } | null = null
+    let backupRequest: { id: string } | null = null
     if (isPlatformInvoice) {
       // Cash claims never come through here, they go straight to
       // request_platform_invoice_cash_confirmation from the tenant's own
@@ -211,6 +213,24 @@ serve(async (req) => {
         months: 0,
       }
       walletTopup = { id: wt.id as string }
+    } else if (isBackup) {
+      // Backups & Recovery add-on, priced by storage tier. The request
+      // row carries tier_gb + months; $/GB/month comes from
+      // platform_settings.backup_pricing only.
+      if (!backup_request_id) return json({ error: 'Missing backup_request_id' }, 400)
+      const { data: breq } = await admin.from('backup_requests').select('*').eq('id', backup_request_id).maybeSingle()
+      if (!breq || breq.tenant_id !== tenantId) return json({ error: 'Backup request not found' }, 404)
+      if (breq.status !== 'pending') return json({ error: 'This request is no longer payable' }, 400)
+      const { data: bk } = await admin.from('platform_settings').select('value').eq('key', 'backup_pricing').maybeSingle()
+      const pricePerMonth = (bk?.value as Record<string, number>)?.[String(breq.tier_gb)]
+      if (!pricePerMonth) return json({ error: 'Unknown storage tier' }, 400)
+      const months = (breq.months as number) || 1
+      plan = {
+        amount: pricePerMonth * months,
+        label: `Backups & Recovery ${breq.tier_gb}GB (${months} month${months > 1 ? 's' : ''})`,
+        months,
+      }
+      backupRequest = { id: breq.id as string }
     } else {
       const { data: pp } = await admin.from('platform_settings').select('value').eq('key', 'plan_pricing').maybeSingle()
       const table = { ...FALLBACK_PLAN_PRICES, ...((pp?.value as Record<string, { price: number; renewalMonths: number }>) || {}) }
@@ -235,9 +255,9 @@ serve(async (req) => {
       plan = { amount, label, months: p.renewalMonths }
     }
 
-    const checkoutKind = isPlatformInvoice ? 'platform_invoice' : isFiscal ? 'fiscalisation' : isAccountingErp ? 'accounting_erp' : isAiInsights ? 'ai_insights' : isWhatsappReceipts ? 'whatsapp_receipts' : isHosting ? 'hosting' : isBranch ? 'branch' : isBranchRenewal ? 'branch_renewal' : isCloudAccess ? 'cloud_access' : isApiWalletTopup ? 'api_wallet_topup' : 'plan'
-    const planKey = isPlatformInvoice ? 'platform_invoice' : isFiscal ? `fiscal_${period}` : isAccountingErp ? `erp_${period}` : isAiInsights ? `ai_${period}` : isWhatsappReceipts ? `wa_${period}` : isHosting ? `hosting_${period}` : isBranch ? 'branch_setup' : isBranchRenewal ? 'branch_renewal' : isCloudAccess ? 'cloud_access' : isApiWalletTopup ? 'api_wallet_topup' : plan_type
-    const refPrefix = isPlatformInvoice ? 'PINV' : isFiscal ? 'FIS' : isAccountingErp ? 'ERP' : isAiInsights ? 'AI' : isWhatsappReceipts ? 'WA' : isHosting ? 'HOST' : isBranch || isBranchRenewal ? 'BRN' : isCloudAccess ? 'CLD' : isApiWalletTopup ? 'WLT' : 'SUB'
+    const checkoutKind = isPlatformInvoice ? 'platform_invoice' : isFiscal ? 'fiscalisation' : isAccountingErp ? 'accounting_erp' : isAiInsights ? 'ai_insights' : isWhatsappReceipts ? 'whatsapp_receipts' : isHosting ? 'hosting' : isBranch ? 'branch' : isBranchRenewal ? 'branch_renewal' : isCloudAccess ? 'cloud_access' : isApiWalletTopup ? 'api_wallet_topup' : isBackup ? 'backup' : 'plan'
+    const planKey = isPlatformInvoice ? 'platform_invoice' : isFiscal ? `fiscal_${period}` : isAccountingErp ? `erp_${period}` : isAiInsights ? `ai_${period}` : isWhatsappReceipts ? `wa_${period}` : isHosting ? `hosting_${period}` : isBranch ? 'branch_setup' : isBranchRenewal ? 'branch_renewal' : isCloudAccess ? 'cloud_access' : isApiWalletTopup ? 'api_wallet_topup' : isBackup ? 'backup' : plan_type
+    const refPrefix = isPlatformInvoice ? 'PINV' : isFiscal ? 'FIS' : isAccountingErp ? 'ERP' : isAiInsights ? 'AI' : isWhatsappReceipts ? 'WA' : isHosting ? 'HOST' : isBranch || isBranchRenewal ? 'BRN' : isCloudAccess ? 'CLD' : isApiWalletTopup ? 'WLT' : isBackup ? 'BKUP' : 'SUB'
     const reference = `${refPrefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`
     const amountStr = plan.amount.toFixed(2)
     const returnUrl = return_url || 'https://www.tengapos.co.zw/checkout'
@@ -292,6 +312,7 @@ serve(async (req) => {
         ...(branchRequest ? { 'metadata[branch_request_id]': branchRequest.id } : {}),
         ...(cloudAccessRequest ? { 'metadata[cloud_access_request_id]': cloudAccessRequest.id } : {}),
         ...(walletTopup ? { 'metadata[wallet_topup_id]': walletTopup.id } : {}),
+        ...(backupRequest ? { 'metadata[backup_request_id]': backupRequest.id } : {}),
       })
 
       const res = await fetch('https://api.stripe.com/v1/checkout/sessions', {
@@ -379,6 +400,7 @@ serve(async (req) => {
         ...(branchRequest ? { branch_request_id: branchRequest.id } : {}),
         ...(cloudAccessRequest ? { cloud_access_request_id: cloudAccessRequest.id } : {}),
         ...(walletTopup ? { developer_wallet_topup_id: walletTopup.id } : {}),
+        ...(backupRequest ? { backup_request_id: backupRequest.id } : {}),
       })
     }
 

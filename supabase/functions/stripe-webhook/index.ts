@@ -157,7 +157,7 @@ serve(async (req) => {
     // checkout is already 'paid', this delivery is a replay, stop here.
     const { data: existingCheckout } = await admin
       .from('signup_checkouts')
-      .select('status, branch_request_id, cloud_access_request_id, developer_wallet_topup_id')
+      .select('status, branch_request_id, cloud_access_request_id, developer_wallet_topup_id, backup_request_id')
       .eq('reference', reference)
       .maybeSingle()
     if (existingCheckout?.status === 'paid') {
@@ -292,6 +292,32 @@ serve(async (req) => {
       const topupId = session.metadata?.wallet_topup_id || existingCheckout?.developer_wallet_topup_id
       if (!topupId) return new Response('Wallet top-up not found', { status: 400 })
       await admin.rpc('credit_developer_wallet', { p_topup_id: topupId })
+    } else if (kind === 'backup') {
+      // Backups & Recovery: request row carries tier_gb + months.
+      const reqId = session.metadata?.backup_request_id || existingCheckout?.backup_request_id
+      const { data: reqRow } = reqId
+        ? await admin.from('backup_requests').select('*').eq('id', reqId).maybeSingle()
+        : { data: null }
+      if (!reqRow || reqRow.tenant_id !== tenantId) {
+        return new Response('Backup request not found', { status: 400 })
+      }
+      const reqMonths = (reqRow.months as number) || 1
+      const { data: tRow } = await admin
+        .from('tenants').select('backup_expires_at, features').eq('id', tenantId).maybeSingle()
+      const base = tRow?.backup_expires_at && new Date(tRow.backup_expires_at) > now
+        ? new Date(tRow.backup_expires_at)
+        : now
+      const until = new Date(base)
+      until.setMonth(until.getMonth() + reqMonths)
+      await admin.from('tenants').update({
+        backup_tier_gb: reqRow.tier_gb,
+        backup_expires_at: until.toISOString(),
+        features: { ...(tRow?.features || {}), backups: true },
+      }).eq('id', tenantId)
+      await admin.from('backup_requests')
+        .update({ status: 'paid', paid_until: until.toISOString() })
+        .eq('id', reqRow.id)
+        .eq('status', 'pending')
     } else {
       // Activate the tenant on the paid plan (clears any trial lock).
       // Every plan now carries a separate hosting fee (BYOD included, not
