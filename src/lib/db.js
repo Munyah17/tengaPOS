@@ -1732,6 +1732,55 @@ export async function deleteBranch(id) {
   if (error) throw error
 }
 
+// ─── Branch configuration (template + per-branch overrides) ───
+// Effective config = tenants.branch_template + branches.settings. A
+// branch row only stores keys that differ; a blank override field
+// deletes the key so the branch falls back to the template again.
+
+export async function updateBranchSettings(branchId, settings) {
+  const { data, error } = await supabase
+    .from('branches')
+    .update({ settings })
+    .eq('id', branchId)
+    .select('settings')
+    .single()
+  if (error) throw error
+  return data.settings
+}
+
+export async function saveBranchTemplate(tenantId, template) {
+  const { error } = await supabase
+    .from('tenants')
+    .update({ branch_template: template })
+    .eq('id', tenantId)
+  if (error) throw error
+}
+
+// Push the template down to every branch WITHOUT wiping per-branch
+// overrides: settings stays the override layer, nothing is rewritten.
+// Push = only useful when branches should drop overrides too, so this
+// replaces each branch's settings with the keys the caller marked for
+// forcing (forceKeys). Empty forceKeys = pure merge, overrides win.
+export async function applyBranchTemplate(tenantId, template, forceKeys = []) {
+  const { data: rows, error } = await supabase
+    .from('branches')
+    .select('id, settings')
+    .eq('tenant_id', tenantId)
+    .is('deleted_at', null)
+  if (error) throw error
+
+  for (const b of rows || []) {
+    const overrides = { ...(b.settings || {}) }
+    for (const k of forceKeys) delete overrides[k]
+    const { error: upErr } = await supabase
+      .from('branches')
+      .update({ settings: overrides })
+      .eq('id', b.id)
+    if (upErr) throw upErr
+  }
+  return (rows || []).length
+}
+
 // ─── Branch assignment (extra branches beyond a user's/product's home branch) ─
 
 export async function fetchUserBranches(userId) {

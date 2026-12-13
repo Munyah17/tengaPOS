@@ -3,12 +3,12 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   Store, MapPin, Users, DollarSign, Plus, Edit3, Trash2,
   TrendingUp, BarChart3,
-  ArrowLeft, Eye, CreditCard, RefreshCw, CircleDollarSign,
+  ArrowLeft, Eye, CreditCard, RefreshCw, CircleDollarSign, Settings2, Send,
 } from 'lucide-react'
 import { formatCurrency, formatDate } from '@/utils/formatters'
 import { useAuthStore } from '@/stores/authStore'
 import Modal from '@/components/common/Modal'
-import { fetchBranches, insertBranch, updateBranch, deleteBranch, fetchStaff, fetchUserBranchGrants, assignUserBranch, unassignUserBranch, setStaffHomeBranch, fetchBranchOverview } from '@/lib/db'
+import { fetchBranches, insertBranch, updateBranch, deleteBranch, fetchStaff, fetchUserBranchGrants, assignUserBranch, unassignUserBranch, setStaffHomeBranch, fetchBranchOverview, updateBranchSettings, saveBranchTemplate, applyBranchTemplate } from '@/lib/db'
 import { loadWithOfflineCache } from '@/lib/offlineCache'
 import { supabase } from '@/lib/supabase'
 import { useBranchPricing } from '@/lib/platformSettings'
@@ -29,6 +29,62 @@ const HOSTING_MONTH_OPTIONS = [
   { value: 6, label: '6 months' },
   { value: 12, label: '12 months' },
 ]
+
+// Config-driven branch management: the vendor sets these once on the
+// template, pushes to all branches, and only overrides per-branch when
+// one site genuinely differs. Effective = template + branch.settings.
+const BRANCH_CONFIG_FIELDS = [
+  { key: 'tax_rate', label: 'Tax rate %', type: 'number', placeholder: 'inherit tenant rate' },
+  { key: 'currency', label: 'Currency', type: 'text', placeholder: 'e.g. USD' },
+  { key: 'receipt_footer', label: 'Receipt footer line', type: 'text', placeholder: 'Thank you, shop again' },
+  { key: 'low_stock_threshold', label: 'Low-stock alert at', type: 'number', placeholder: 'units' },
+  { key: 'opens_at', label: 'Opens', type: 'time' },
+  { key: 'closes_at', label: 'Closes', type: 'time' },
+  { key: 'manager_phone', label: 'Branch manager phone', type: 'text', placeholder: '+263…' },
+  { key: 'accepts_cash', label: 'Accepts cash', type: 'toggle' },
+  { key: 'accepts_ecocash', label: 'Accepts EcoCash', type: 'toggle' },
+  { key: 'accepts_card', label: 'Accepts card', type: 'toggle' },
+]
+
+function ConfigField({ field, value, inherited, onChange, onReset }) {
+  const overridden = value !== undefined && value !== null && value !== ''
+  const shown = overridden ? value : inherited
+  return (
+    <div className="flex items-center justify-between gap-3 border-b border-slate-100 py-2.5 last:border-0 dark:border-slate-800">
+      <div className="min-w-0">
+        <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">{field.label}</p>
+        {inherited !== undefined && !overridden && (
+          <p className="text-[10px] text-slate-400">from template: {String(inherited)}</p>
+        )}
+      </div>
+      <div className="flex items-center gap-1.5">
+        {field.type === 'toggle' ? (
+          <button
+            type="button"
+            onClick={() => onChange(field.key, shown !== false && shown !== 'false' ? false : true)}
+            className={`relative h-5 w-9 rounded-full transition-colors ${shown === false || shown === 'false' ? 'bg-slate-300 dark:bg-slate-700' : 'bg-brand-600'}`}
+          >
+            <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${shown === false || shown === 'false' ? 'left-0.5' : 'left-[18px]'}`} />
+          </button>
+        ) : (
+          <input
+            type={field.type}
+            value={overridden ? value : ''}
+            placeholder={inherited !== undefined ? String(inherited) : field.placeholder}
+            onChange={(e) => onChange(field.key, e.target.value)}
+            className="w-32 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+          />
+        )}
+        {overridden && onReset && (
+          <button type="button" onClick={() => onReset(field.key)} title="Reset to template"
+            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800">
+            <RefreshCw className="h-3 w-3" />
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
 
 const fmtUsd = (n) => `$${Number(n || 0).toFixed(2)}`
 
@@ -52,10 +108,11 @@ function billingBadge(branch) {
   }
 }
 
-function BranchDetail({ branch, onBack, staff = [], grants = [], allBranches = [], canManageAccess = false, onGrant, onRevoke, onSetHome, accessBusy = null }) {
+function BranchDetail({ branch, onBack, staff = [], grants = [], allBranches = [], canManageAccess = false, onGrant, onRevoke, onSetHome, accessBusy = null, template = {}, onSaveSettings }) {
   const profit = branch.revenue - branch.expenses
   const margin = branch.revenue > 0 ? ((profit / branch.revenue) * 100).toFixed(1) : '-'
   const grantSet = new Set(grants.filter((g) => g.branch_id === branch.id).map((g) => g.user_id))
+  const overrides = branch.settings || {}
 
   return (
     <div>
@@ -170,6 +227,40 @@ function BranchDetail({ branch, onBack, staff = [], grants = [], allBranches = [
           )}
         </div>
 
+        {/* Branch configuration — every field inherits the tenant
+            template unless this branch overrides it. Blank = inherit. */}
+        {onSaveSettings && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 lg:col-span-2">
+            <div className="mb-1 flex items-center justify-between">
+              <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                <Settings2 className="h-4 w-4 text-brand-500" /> Configuration
+              </h3>
+              <span className="text-xs text-slate-400">blank fields inherit the branch template</span>
+            </div>
+            <div className="mt-2 grid gap-x-8 sm:grid-cols-2">
+              {BRANCH_CONFIG_FIELDS.map((f) => (
+                <ConfigField
+                  key={f.key}
+                  field={f}
+                  value={overrides[f.key]}
+                  inherited={template[f.key]}
+                  onChange={(key, v) => {
+                    const next = { ...overrides }
+                    if (v === '' || v === undefined) delete next[key]
+                    else next[key] = v
+                    onSaveSettings(branch.id, next)
+                  }}
+                  onReset={(key) => {
+                    const next = { ...overrides }
+                    delete next[key]
+                    onSaveSettings(branch.id, next)
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Staff access, Vendor-only. Shows who can act in this branch:
             home-branch staff plus anyone granted extra access, with
             grant/revoke and home-branch reassignment controls. */}
@@ -283,6 +374,12 @@ export default function Branches() {
   const [staff, setStaff] = useState([])
   const [grants, setGrants] = useState([])
   const [accessBusy, setAccessBusy] = useState(null)
+  // Config template: set once, push to all branches; branches override
+  // individual keys in their own detail view.
+  const [template, setTemplate] = useState({})
+  const [templateDraft, setTemplateDraft] = useState({})
+  const [showTemplate, setShowTemplate] = useState(false)
+  const [templateBusy, setTemplateBusy] = useState(false)
 
   const loadBranches = () => {
     if (!tenant?.id) return
@@ -320,10 +417,19 @@ export default function Branches() {
     setRequests(data || [])
   }
 
+  const loadTemplate = async () => {
+    if (!tenant?.id) return
+    const { data } = await supabase.from('tenants').select('branch_template').eq('id', tenant.id).single()
+    const t = data?.branch_template || {}
+    setTemplate(t)
+    setTemplateDraft(t)
+  }
+
   useEffect(() => {
     loadBranches()
     // eslint-disable-next-line react-hooks/set-state-in-effect -- async load; setState runs after the await
     loadRequests()
+    loadTemplate()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- loadBranches is re-created every render; tenant?.id is the real trigger
   }, [tenant?.id])
 
@@ -380,6 +486,35 @@ export default function Branches() {
     } finally { setAccessBusy(null) }
   }
 
+  // Per-branch config override — write-on-change, row stores only keys
+  // that differ from the template.
+  const handleSaveSettings = async (branchId, settings) => {
+    try {
+      const saved = await updateBranchSettings(branchId, settings)
+      setBranches((prev) => prev.map((b) => (b.id === branchId ? { ...b, settings: saved } : b)))
+      setViewing((v) => (v && v.id === branchId ? { ...v, settings: saved } : v))
+    } catch (err) {
+      toast.error(err.message || 'Failed to save configuration')
+    }
+  }
+
+  const handleSaveTemplate = async (pushAll) => {
+    setTemplateBusy(true)
+    try {
+      await saveBranchTemplate(tenant.id, templateDraft)
+      setTemplate(templateDraft)
+      if (pushAll) {
+        const n = await applyBranchTemplate(tenant.id, templateDraft, BRANCH_CONFIG_FIELDS.map((f) => f.key))
+        toast.success(`Template applied to ${n} branch${n === 1 ? '' : 'es'}`)
+        loadBranches()
+      } else {
+        toast.success('Template saved — new keys apply to branches that don\'t override them')
+      }
+    } catch (err) {
+      toast.error(err.message || 'Failed to save template')
+    } finally { setTemplateBusy(false) }
+  }
+
   if (viewing) {
     return (
       <div className="p-4 sm:p-6">
@@ -394,6 +529,8 @@ export default function Branches() {
           onRevoke={handleRevokeAccess}
           onSetHome={handleSetHomeBranch}
           accessBusy={accessBusy}
+          template={template}
+          onSaveSettings={canManage ? handleSaveSettings : undefined}
         />
       </div>
     )
@@ -590,6 +727,63 @@ export default function Branches() {
             <div className="text-xl font-extrabold text-slate-900 dark:text-white">{visibleBranches.filter(b => b.status === 'active').length}</div>
             <div className="text-xs text-slate-500">Active Branches</div>
           </div>
+        </div>
+      )}
+
+      {/* Global branch template — configure once, push everywhere */}
+      {canManage && visibleBranches.length > 0 && (
+        <div className="mb-6 rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <button
+            onClick={() => setShowTemplate(!showTemplate)}
+            className="flex w-full items-center justify-between px-5 py-4 text-left"
+          >
+            <div className="flex items-center gap-3">
+              <div className="rounded-xl bg-brand-100 p-2 dark:bg-brand-900/40">
+                <Settings2 className="h-4 w-4 text-brand-600 dark:text-brand-400" />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-slate-900 dark:text-white">Branch template</p>
+                <p className="text-xs text-slate-400">Configure once — every branch inherits it; override per branch when one site differs</p>
+              </div>
+            </div>
+            <span className="text-xs font-semibold text-brand-600 dark:text-brand-400">{showTemplate ? 'Hide' : 'Configure'}</span>
+          </button>
+          {showTemplate && (
+            <div className="border-t border-slate-100 px-5 pb-5 pt-4 dark:border-slate-800">
+              <div className="grid gap-x-8 sm:grid-cols-2">
+                {BRANCH_CONFIG_FIELDS.map((f) => (
+                  <ConfigField
+                    key={f.key}
+                    field={f}
+                    value={templateDraft[f.key]}
+                    inherited={undefined}
+                    onChange={(key, v) => {
+                      const next = { ...templateDraft }
+                      if (v === '' || v === undefined) delete next[key]
+                      else next[key] = v
+                      setTemplateDraft(next)
+                    }}
+                  />
+                ))}
+              </div>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button
+                  onClick={() => handleSaveTemplate(false)}
+                  disabled={templateBusy}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                >
+                  Save template only
+                </button>
+                <button
+                  onClick={() => handleSaveTemplate(true)}
+                  disabled={templateBusy}
+                  className="flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-50"
+                >
+                  <Send className="h-3.5 w-3.5" /> Save &amp; push to all {visibleBranches.length} branch{visibleBranches.length === 1 ? '' : 'es'}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
