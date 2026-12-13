@@ -6,6 +6,7 @@ import ThemeToggle from '@/components/common/ThemeToggle'
 import posLogo from '@/assets/pos-logo.png'
 
 const navLinks = [
+  { label: 'Home', to: '/' },
   { label: 'Features', href: '#features' },
   { label: 'Pricing', href: '#pricing' },
   { label: 'Fiscalisation', to: '/fiscalisation' },
