@@ -78,13 +78,12 @@ export default function FiscalisationInfo() {
             <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-5xl">
               Sell like normal.{' '}
               <span className="bg-gradient-to-r from-brand-500 to-cyan-500 bg-clip-text text-transparent">
-                Report like the law requires.
+                Every receipt, quietly proving you did right.
               </span>
             </h1>
             <p className="mx-auto mt-5 max-w-2xl text-lg text-slate-500 dark:text-slate-400">
-              Zimbabwe's fiscalisation law says every sale from a registered business must be
-              signed on a fiscal device and reported to ZIMRA. tengaPOS does that invisibly,
-              on the same till you already use.
+              Each sale you ring up signs itself, seals itself, and travels quietly to ZIMRA —
+              compliance you never have to think about, on the same till you already love.
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link
@@ -105,7 +104,7 @@ export default function FiscalisationInfo() {
       </section>
 
       {/* What it is — the plain-English explainer */}
-      <section className="mx-auto max-w-4xl px-6 py-14">
+      <section className="mx-auto max-w-6xl px-6 py-10">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -136,14 +135,14 @@ export default function FiscalisationInfo() {
       </section>
 
       {/* How the system works */}
-      <section className="mx-auto max-w-5xl px-6 py-14">
+      <section className="mx-auto max-w-7xl px-6 py-10">
         <h2 className="text-center text-2xl font-extrabold text-slate-900 dark:text-white">
           How it works inside tengaPOS
         </h2>
         <p className="mx-auto mt-3 max-w-xl text-center text-sm text-slate-500 dark:text-slate-400">
           Four steps, and three of them happen without you doing anything.
         </p>
-        <div className="mt-10 grid gap-5 sm:grid-cols-2">
+        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {HOW_IT_WORKS.map((s, i) => (
             <motion.div
               key={s.title}
@@ -167,8 +166,8 @@ export default function FiscalisationInfo() {
       </section>
 
       {/* Facts row */}
-      <section className="border-y border-slate-100 bg-slate-50/60 py-16 dark:border-slate-800 dark:bg-slate-900/30">
-        <div className="mx-auto grid max-w-5xl gap-8 px-6 sm:grid-cols-3">
+      <section className="border-y border-slate-100 bg-slate-50/60 py-12 dark:border-slate-800 dark:bg-slate-900/30">
+        <div className="mx-auto grid max-w-6xl gap-8 px-6 sm:grid-cols-3">
           {FACTS.map((f, i) => (
             <motion.div
               key={f.title}
@@ -186,7 +185,7 @@ export default function FiscalisationInfo() {
       </section>
 
       {/* Who needs it */}
-      <section className="mx-auto max-w-4xl px-6 py-16">
+      <section className="mx-auto max-w-6xl px-6 py-12">
         <div className="grid items-center gap-10 md:grid-cols-2">
           <div>
             <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white">Who needs this?</h2>
