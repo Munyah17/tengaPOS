@@ -89,7 +89,7 @@ serve(async (req) => {
 
     const { data: checkout } = await admin
       .from('signup_checkouts')
-      .select('id, tenant_id, plan_type, amount, status, branch_request_id, cloud_access_request_id')
+      .select('id, tenant_id, plan_type, amount, status, branch_request_id, cloud_access_request_id, developer_wallet_topup_id')
       .eq('reference', reference)
       .maybeSingle()
     if (!checkout) return new Response('Unknown reference', { status: 404 })
@@ -106,6 +106,7 @@ serve(async (req) => {
       const isBranch = checkout.plan_type === 'branch_setup'
       const isBranchRenewal = checkout.plan_type === 'branch_renewal'
       const isCloudAccess = checkout.plan_type === 'cloud_access'
+      const isApiWalletTopup = checkout.plan_type === 'api_wallet_topup'
       const FISCAL_MONTHS: Record<string, number> = {
         fiscal_monthly: 1, fiscal_quarterly: 3, fiscal_halfyear: 6, fiscal_yearly: 12,
       }
@@ -249,6 +250,13 @@ serve(async (req) => {
           .update({ status: 'paid', paid_until: until.toISOString() })
           .eq('id', reqRow.id)
           .eq('status', 'pending')
+      } else if (isApiWalletTopup) {
+        // Developer wallet top-up: crediting is atomic + idempotent in
+        // credit_developer_wallet (only flips a 'pending' topup).
+        if (!checkout.developer_wallet_topup_id) {
+          return new Response('Wallet top-up not found', { status: 400 })
+        }
+        await admin.rpc('credit_developer_wallet', { p_topup_id: checkout.developer_wallet_topup_id })
       } else {
         // Every plan now carries a separate hosting fee (BYOD included, not
         // just Standard/Pro hardware) -- same "new signups only" gating as

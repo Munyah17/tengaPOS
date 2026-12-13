@@ -81,9 +81,14 @@ export default function ApiDocs() {
             </h1>
             <p className="mt-1 text-sm text-slate-500">v1, integrate your platform with tengaPOS tenant data</p>
           </div>
-          <Link to="/" className="flex items-center gap-1 text-sm font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
-            <ArrowLeft className="h-4 w-4" /> Home
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link to="/developer-portal" className="rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-bold text-white hover:bg-indigo-700">
+              Developer account
+            </Link>
+            <Link to="/" className="flex items-center gap-1 text-sm font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
+              <ArrowLeft className="h-4 w-4" /> Home
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -93,9 +98,10 @@ export default function ApiDocs() {
           <h2 className="mb-3 text-xl font-bold text-slate-900 dark:text-white">Getting access</h2>
           <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
             <P>
-              API keys are <b>issued by the platform Super Admin only</b>. To integrate, contact tengaPOS
-              with your organisation name, a contact email, and which merchant (tenant) you need access to.
-              You will receive one of two key types:
+              Two ways in: <Link to="/developer-portal" className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">open a Developer Account</Link>{' '}
+              — self-serve keys, a free sandbox (<code className="font-mono">tpos_dk_</code>), and a prepaid wallet for
+              live calls ($5 minimum, billed per request) — or ask the platform Super Admin to issue a
+              merchant-scoped key directly. Admin-issued keys come in two types:
             </P>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-4 dark:border-teal-800 dark:bg-teal-950/30">

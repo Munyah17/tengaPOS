@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Toaster } from 'react-hot-toast'
 import { useEffect, lazy, Suspense } from 'react'
@@ -93,6 +93,7 @@ const SuperAdminApiKeys = lazy(() => import('@/pages/admin/SuperAdminApiKeys'))
 const SuperAdminDesktopReleases = lazy(() => import('@/pages/admin/SuperAdminDesktopReleases'))
 const SuperAdminDesktopFleet = lazy(() => import('@/pages/admin/SuperAdminDesktopFleet'))
 const ApiDocs = lazy(() => import('@/pages/ApiDocs'))
+const DeveloperPortal = lazy(() => import('@/pages/DeveloperPortal'))
 const Privacy = lazy(() => import('@/pages/Privacy'))
 const Terms = lazy(() => import('@/pages/Terms'))
 const DesktopApp = lazy(() => import('@/pages/DesktopApp'))
@@ -117,8 +118,13 @@ const queryClient = new QueryClient({
 
 function ProtectedRoute({ children }) {
   const { isAuthenticated, userType, tenantStatus, tenant } = useAuthStore()
+  const { pathname } = useLocation()
   if (!isAuthenticated) return <Navigate to="/login" replace />
   if (userType === 'app_owner') return <Navigate to="/admin/dashboard" replace />
+  // The developer portal is deliberately reachable without an active
+  // plan — external devs sign up for API access only, and even tenant
+  // users with a lapsed plan must still reach their wallet to top up.
+  if (pathname.startsWith('/developer-portal')) return children
   // 7-day trial is opt-in: fresh signups (no trial, no plan) choose on /checkout;
   // an expired trial also routes to checkout to pick a paid plan
   const onTrial = tenant?.trial_ends_at && !tenant?.plan_start_date
@@ -227,6 +233,15 @@ export default function App() {
           <Route path="/checkout" element={<Checkout />} />
           {/* Public developer docs for the Public API, no auth required */}
           <Route path="/developers" element={<ApiDocs />} />
+          {/* Self-serve developer account: keys, sandbox, prepaid API wallet */}
+          <Route
+            path="/developer-portal"
+            element={
+              <ProtectedRoute>
+                <DeveloperPortal />
+              </ProtectedRoute>
+            }
+          />
           {/* Public legal pages linked from the landing footer */}
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/terms" element={<Terms />} />

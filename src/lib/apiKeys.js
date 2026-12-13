@@ -26,7 +26,7 @@ export async function sha256hex(input) {
 //   publicId, short identifier stored in clear for lookup/display
 //   keyHash , sha256 hex, the only auth material we persist
 export async function generateApiKey(keyType) {
-  const prefix = keyType === 'publishable' ? 'tpos_pk_' : 'tpos_sk_'
+  const prefix = keyType === 'publishable' ? 'tpos_pk_' : keyType === 'developer' ? 'tpos_dk_' : 'tpos_sk_'
   const publicId = `${prefix}${randomToken(8)}`
   const secret = randomToken(keyType === 'publishable' ? 24 : 32)
   const rawKey = `${publicId}${secret}`

@@ -96,8 +96,60 @@ serve(async (req) => {
   const presented =
     (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim() ||
     (req.headers.get('X-API-Key') || '').trim()
-  if (!presented || !/^tpos_(pk|sk)_/.test(presented)) {
+  if (!presented || !/^tpos_(pk|sk|dk)_/.test(presented)) {
     return apiError('unauthorized', 'Missing or malformed API key. Pass it as "Authorization: Bearer <key>".', 401)
+  }
+
+  // ── Developer-account keys (tpos_dk_*), self-serve portal keys ──
+  if (presented.startsWith('tpos_dk_')) {
+    const keyHash = await sha256hex(presented)
+    const { data: dk } = await admin
+      .from('developer_api_keys')
+      .select('id, developer_id, environment, tenant_id, scopes, status, developer_accounts!inner(status, wallet_balance_cents)')
+      .eq('key_hash', keyHash)
+      .maybeSingle()
+    if (!dk) return apiError('unauthorized', 'Invalid API key.', 401)
+    if (dk.status !== 'active') return apiError('unauthorized', 'This API key has been revoked.', 401)
+    if (dk.developer_accounts?.status !== 'active') {
+      return apiError('unauthorized', 'This developer account is suspended.', 401)
+    }
+
+    // Sandbox keys: free forever, deterministic fixture data so devs can
+    // build + demo without a real tenant or a wallet.
+    if (dk.environment === 'sandbox') {
+      const res = sandboxRoute(req, segments)
+      admin.from('api_request_logs').insert({
+        developer_key_id: dk.id, tenant_id: null,
+        method: req.method, path, status_code: res.status,
+      }).then(() => {}).catch(() => {})
+      return res
+    }
+
+    // Live keys: must be bound to a tenant and bill per call from the
+    // prepaid wallet. Below the $5 floor → 402, nothing is served.
+    if (!dk.tenant_id) {
+      return apiError('unbound_key', 'Live keys must be bound to a tenant (business) in the developer portal.', 400)
+    }
+    const { data: bal } = await admin.rpc('bill_api_call', {
+      p_developer_id: dk.developer_id,
+      p_reference: `${req.method} ${path}`,
+    })
+    if (bal === null || bal === -1) {
+      return apiError('payment_required', 'API wallet is below the $5 minimum — top up in the developer portal.', 402)
+    }
+    admin.from('developer_api_keys').update({ last_used_at: new Date().toISOString() }).eq('id', dk.id).then(() => {}).catch(() => {})
+
+    const res = await route(req, admin, {
+      id: dk.id, tenant_id: dk.tenant_id, key_type: 'integration',
+      scopes: dk.scopes, rate_limit_per_minute: 120,
+      allowed_origins: null, status: 'active', expires_at: null,
+    } as ApiKey, segments, url.searchParams, {})
+    admin.from('api_request_logs').insert({
+      developer_key_id: dk.id, tenant_id: dk.tenant_id,
+      method: req.method, path, status_code: res.status,
+    }).then(() => {}).catch(() => {})
+    res.headers.set('X-Wallet-Balance-Cents', String(bal))
+    return res
   }
 
   const keyHash = await sha256hex(presented)
@@ -368,5 +420,65 @@ async function route(
 
     default:
       return apiError('not_found', `Unknown resource: /v1/${resource}`, 404, rlHeaders)
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// Sandbox router: deterministic fixture data for tpos_dk_ sandbox
+// keys, free forever, realistic shapes so integrations can be built
+// and demoed before a wallet top-up is ever needed.
+// ─────────────────────────────────────────────────────────────
+const SANDBOX = {
+  account: { id: 'sandbox-tenant', name: 'Sandbox Shop (Demo)', slug: 'sandbox-shop', currency: 'USD', pos_mode: 'retail' },
+  branches: [
+    { id: 'sb-branch-1', name: 'Main Branch', is_main: true, address: '12 Demo Ave, Harare' },
+    { id: 'sb-branch-2', name: 'Second Site', is_main: false, address: '4 Sample Rd, Bulawayo' },
+  ],
+  categories: [
+    { id: 'sb-cat-1', name: 'Groceries' },
+    { id: 'sb-cat-2', name: 'Electronics' },
+  ],
+  products: [
+    { id: 'sb-prod-1', name: 'Demo Maize Meal 10kg', sku: 'DEMO-001', price: 9.5, category_id: 'sb-cat-1', barcode: '6001000000011' },
+    { id: 'sb-prod-2', name: 'Demo Solar Lamp', sku: 'DEMO-002', price: 24.99, category_id: 'sb-cat-2', barcode: '6001000000028' },
+    { id: 'sb-prod-3', name: 'Demo Cooking Oil 2L', sku: 'DEMO-003', price: 6.75, category_id: 'sb-cat-1', barcode: '6001000000035' },
+  ],
+  stock: [
+    { product_id: 'sb-prod-1', branch_id: 'sb-branch-1', quantity: 42 },
+    { product_id: 'sb-prod-2', branch_id: 'sb-branch-1', quantity: 8 },
+    { product_id: 'sb-prod-3', branch_id: 'sb-branch-2', quantity: 15 },
+  ],
+}
+
+function sandboxRoute(req: Request, segments: string[]): Response {
+  const resource = segments[1] || ''
+  const id = segments[2] || null
+
+  if (req.method !== 'GET') {
+    // Writes in sandbox echo back so integration code paths can be
+    // exercised, nothing is persisted by design.
+    return json({ data: { sandbox: true, accepted: true } }, 200)
+  }
+
+  switch (resource) {
+    case 'account':
+      return json({ data: SANDBOX.account })
+    case 'branches':
+      return json({ data: id ? SANDBOX.branches.find((b) => b.id === id) ?? null : SANDBOX.branches })
+    case 'categories':
+      return json({ data: id ? SANDBOX.categories.find((c) => c.id === id) ?? null : SANDBOX.categories })
+    case 'products':
+      return json({ data: id ? SANDBOX.products.find((p) => p.id === id) ?? null : SANDBOX.products })
+    case 'stock':
+      return json({ data: SANDBOX.stock })
+    case 'sales':
+    case 'orders':
+    case 'invoices':
+    case 'customers':
+      return json({ data: [] })
+    case 'scopes':
+      return json({ data: { key_type: 'developer_sandbox', scopes: [...ALL_SCOPES] } })
+    default:
+      return apiError('not_found', `Unknown sandbox resource: /v1/${resource}`, 404)
   }
 }

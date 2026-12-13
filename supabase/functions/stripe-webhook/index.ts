@@ -157,7 +157,7 @@ serve(async (req) => {
     // checkout is already 'paid', this delivery is a replay, stop here.
     const { data: existingCheckout } = await admin
       .from('signup_checkouts')
-      .select('status, branch_request_id, cloud_access_request_id')
+      .select('status, branch_request_id, cloud_access_request_id, developer_wallet_topup_id')
       .eq('reference', reference)
       .maybeSingle()
     if (existingCheckout?.status === 'paid') {
@@ -286,6 +286,12 @@ serve(async (req) => {
         .update({ status: 'paid', paid_until: until.toISOString() })
         .eq('id', reqRow.id)
         .eq('status', 'pending')
+    } else if (kind === 'api_wallet_topup') {
+      // Developer wallet top-up: crediting is atomic + idempotent in
+      // credit_developer_wallet (only flips a 'pending' topup).
+      const topupId = session.metadata?.wallet_topup_id || existingCheckout?.developer_wallet_topup_id
+      if (!topupId) return new Response('Wallet top-up not found', { status: 400 })
+      await admin.rpc('credit_developer_wallet', { p_topup_id: topupId })
     } else {
       // Activate the tenant on the paid plan (clears any trial lock).
       // Every plan now carries a separate hosting fee (BYOD included, not
