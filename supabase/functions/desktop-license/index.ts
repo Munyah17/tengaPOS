@@ -268,17 +268,29 @@ async function issueLease(
   reason: 'activation' | 'renewal' | 'reissue',
 ) {
   const now = new Date()
-  let expires = new Date(now.getTime() + LEASE_DAYS * 86400e3)
+  const isSubscription = !!tenant.plan_start_date
+  // Lease mirrors the entitlement horizon:
+  //  - subscription tenants (desktop on a web plan) → rolling 30d+14d —
+  //    they're online anyway and a lapsed plan should eventually lock.
+  //  - once-off purchases → the lease covers the whole purchased horizon
+  //    at activation. A term code (valid_until) leases to its term end; a
+  //    plain once-off code is perpetual. An offline terminal never needs
+  //    a renewal check-in — the single-use activation code is what limits
+  //    seats, not the lease clock.
+  let expires = isSubscription
+    ? new Date(now.getTime() + LEASE_DAYS * 86400e3)
+    : new Date('2100-01-01T00:00:00Z')
   let grace = new Date(expires.getTime() + GRACE_DAYS * 86400e3)
-  // Volume licenses carry a licence period (valid_until on the code) -
-  // leases and grace can never extend past it, incl. renewals.
+  // Volume/term licenses carry a licence period (valid_until on the code).
+  // Once-off: the term IS the lease. Subscription: still a hard cap.
   if (device.activation_code_id) {
     const { data: code } = await admin
       .from('desktop_activation_codes').select('valid_until')
       .eq('id', device.activation_code_id as string).maybeSingle()
     if (code?.valid_until) {
       const cap = new Date(code.valid_until)
-      if (cap < expires) { expires = cap; if (cap < grace) grace = cap }
+      if (!isSubscription) { expires = cap; grace = new Date(cap.getTime() + GRACE_DAYS * 86400e3) }
+      else if (cap < expires) { expires = cap; if (cap < grace) grace = cap }
     }
   }
   const unsigned = {

@@ -62,6 +62,11 @@ it points to.
 
 ## Notes log
 
+- `2026-12-13 ~13:50 UTC` DESKTOP: deployed `desktop-license` — `issueLease`
+  now mirrors entitlement horizon: subscription tenants keep rolling
+  30d+14d; once-off purchases lease the full horizon at activation
+  (term codes → `valid_until`, plain codes → perpetual sentinel 2100).
+  No client update needed; applies at next activation/checkin.
 - `2026-12-13 ~13:30 UTC` DESKTOP: board created. Device-signature bug
   root-caused (missing `sha256b64` import — every signed call 500'd since
   launch; `last_checkin_at` was NULL fleet-wide). Fixed + deployed;
