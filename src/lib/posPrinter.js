@@ -307,6 +307,8 @@ async function getRememberedBlePrinter() {
   return devices[0] || null
 }
 
+let bleConnection = null // { device, characteristic } -- warm GATT session
+
 async function printViaBluetooth(bytes, { allowPairing = true } = {}) {
   if (!isWebBluetoothSupported()) {
     throw new Error('This browser can\'t talk to Bluetooth devices directly -- use Chrome or Edge.')
@@ -343,26 +345,49 @@ async function printViaBluetooth(bytes, { allowPairing = true } = {}) {
     }
   }
 
-  // Cheap BLE printers drop their GATT link between jobs -- one reconnect
-  // attempt rescues the common "worked once then fails" flakiness. Anything
-  // beyond one retry is a genuinely dead link, not a blip.
-  let server
-  try {
-    server = device.gatt.connected ? device.gatt : await device.gatt.connect()
-  } catch {
-    await new Promise((r) => setTimeout(r, 600))
-    server = await device.gatt.connect()
+  // Keep the GATT session warm across receipts: the browser can't create an
+  // OS-level Bluetooth bond (Windows pairing does that), but holding the
+  // link open here is the closest equivalent -- receipts print without
+  // re-negotiating connection + service discovery every sale. If the
+  // printer's firmware drops the idle link, the disconnect listener clears
+  // the cache and the next print silently rebuilds it.
+  if (!(bleConnection?.device === device && device.gatt.connected)) {
+    bleConnection = await connectBlePrinter(device)
+    device.addEventListener('gattserverdisconnected', () => {
+      if (bleConnection?.device === device) bleConnection = null
+    })
   }
+
   try {
+    for (let i = 0; i < bytes.length; i += BLE_WRITE_CHUNK_SIZE) {
+      await bleConnection.characteristic.writeValueWithoutResponse(bytes.slice(i, i + BLE_WRITE_CHUNK_SIZE))
+    }
+  } catch (writeErr) {
+    // Dead link mid-write -- drop the cache so the NEXT print reconnects
+    // fresh, and surface the real error on this one.
+    bleConnection = null
+    throw writeErr
+  }
+}
+
+async function connectBlePrinter(device) {
+  const open = async () => {
+    const server = await device.gatt.connect()
     const service = await server.getPrimaryService(BLE_PRINTER_SERVICE_UUID)
     const characteristic = await service.getCharacteristic(BLE_PRINTER_WRITE_CHAR_UUID)
-    for (let i = 0; i < bytes.length; i += BLE_WRITE_CHUNK_SIZE) {
-      await characteristic.writeValueWithoutResponse(bytes.slice(i, i + BLE_WRITE_CHUNK_SIZE))
+    return { device, characteristic }
+  }
+  try {
+    return await open()
+  } catch {
+    // Cheap BLE printers drop their link between jobs -- one reconnect
+    // rescues the common "worked once then fails" blip.
+    await new Promise((r) => setTimeout(r, 600))
+    try {
+      return await open()
+    } catch (secondErr) {
+      throw new Error(`Connected to "${device.name || 'the printer'}", but it doesn't support the standard ESC/POS Bluetooth profile TengaPOS expects. (${secondErr.message})`, { cause: secondErr })
     }
-  } catch (serviceErr) {
-    throw new Error(`Connected to "${device.name || 'the printer'}", but it doesn't support the standard ESC/POS Bluetooth profile TengaPOS expects. (${serviceErr.message})`, { cause: serviceErr })
-  } finally {
-    server.disconnect()
   }
 }
 
