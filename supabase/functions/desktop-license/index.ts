@@ -31,7 +31,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import * as ed from 'https://esm.sh/@noble/ed25519@2.1.0'
 import {
   canonicalize, semverCmp, rolloutBucket, generateCode,
-  sha256hex, b64encode, b64decode, hexToB64,
+  sha256hex, sha256b64, b64encode, b64decode, hexToB64,
 } from '../_shared/license-utils.ts'
 
 const CORS = {
