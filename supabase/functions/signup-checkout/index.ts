@@ -50,6 +50,9 @@ const WHATSAPP_RECEIPTS_PRICES: Record<string, number> = { monthly: 5, yearly: 5
 // Additional branches: once-off setup + per-month hosting, billed per
 // branch. Live values come from platform_settings.branch_pricing.
 const FALLBACK_BRANCH_PRICES = { setup: 50, monthly: 10 }
+// Cloud Access: $5/month per branch. Live value comes from
+// platform_settings.cloud_access_pricing.
+const FALLBACK_CLOUD_ACCESS_MONTHLY = 5
 const PLAN_LABELS: Record<string, string> = {
   byod_monthly: 'tengaPOS BYOD Monthly (1 month)',
   byod_yearly: 'tengaPOS BYOD Yearly (12 months)',
@@ -86,7 +89,7 @@ serve(async (req) => {
     const { data: { user: caller }, error: authErr } = await admin.auth.getUser(jwt)
     if (authErr || !caller) return json({ error: 'Not authenticated' }, 401)
 
-    const { plan_type, provider, return_url, type, period, invoice_id, onboarding, branch_request_id } = await req.json()
+    const { plan_type, provider, return_url, type, period, invoice_id, onboarding, branch_request_id, cloud_access_request_id } = await req.json()
     if (!['stripe', 'paynow', 'cash'].includes(provider)) return json({ error: 'provider must be stripe, paynow, or cash' }, 400)
 
     const isFiscal = type === 'fiscalisation'
@@ -97,6 +100,7 @@ serve(async (req) => {
     const isPlatformInvoice = type === 'platform_invoice'
     const isBranch = type === 'branch'
     const isBranchRenewal = type === 'branch_renewal'
+    const isCloudAccess = type === 'cloud_access'
 
     // Resolve the caller's tenant server-side, never trust a client tenant_id
     const { data: userRow } = await admin
@@ -111,6 +115,7 @@ serve(async (req) => {
     let plan: { amount: number; label: string; months: number } | null = null
     let platformInvoice: { id: string } | null = null
     let branchRequest: { id: string; months: number } | null = null
+    let cloudAccessRequest: { id: string; months: number } | null = null
     if (isPlatformInvoice) {
       // Cash claims never come through here, they go straight to
       // request_platform_invoice_cash_confirmation from the tenant's own
@@ -173,6 +178,23 @@ serve(async (req) => {
         : `Branch hosting renewal ${months} month${months > 1 ? 's' : ''}`
       plan = { amount, label, months }
       branchRequest = { id: br.id as string, months }
+    } else if (isCloudAccess) {
+      // Same trust model as branches: the request row carries
+      // branch + months; price comes from platform_settings only.
+      if (!cloud_access_request_id) return json({ error: 'Missing cloud_access_request_id' }, 400)
+      const { data: cr } = await admin.from('cloud_access_requests').select('*, branches(name)').eq('id', cloud_access_request_id).maybeSingle()
+      if (!cr || cr.tenant_id !== tenantId) return json({ error: 'Cloud Access request not found' }, 404)
+      if (cr.status !== 'pending') return json({ error: 'This request is no longer payable' }, 400)
+      const { data: cp } = await admin.from('platform_settings').select('value').eq('key', 'cloud_access_pricing').maybeSingle()
+      const monthly = (cp?.value as { monthly?: number })?.monthly ?? FALLBACK_CLOUD_ACCESS_MONTHLY
+      const months = (cr.months as number) || 1
+      const branchName = (cr.branches as { name?: string } | null)?.name || 'branch'
+      plan = {
+        amount: monthly * months,
+        label: `Cloud Access — ${branchName} (${months} month${months > 1 ? 's' : ''})`,
+        months,
+      }
+      cloudAccessRequest = { id: cr.id as string, months }
     } else {
       const { data: pp } = await admin.from('platform_settings').select('value').eq('key', 'plan_pricing').maybeSingle()
       const table = { ...FALLBACK_PLAN_PRICES, ...((pp?.value as Record<string, { price: number; renewalMonths: number }>) || {}) }
@@ -197,9 +219,9 @@ serve(async (req) => {
       plan = { amount, label, months: p.renewalMonths }
     }
 
-    const checkoutKind = isPlatformInvoice ? 'platform_invoice' : isFiscal ? 'fiscalisation' : isAccountingErp ? 'accounting_erp' : isAiInsights ? 'ai_insights' : isWhatsappReceipts ? 'whatsapp_receipts' : isHosting ? 'hosting' : isBranch ? 'branch' : isBranchRenewal ? 'branch_renewal' : 'plan'
-    const planKey = isPlatformInvoice ? 'platform_invoice' : isFiscal ? `fiscal_${period}` : isAccountingErp ? `erp_${period}` : isAiInsights ? `ai_${period}` : isWhatsappReceipts ? `wa_${period}` : isHosting ? `hosting_${period}` : isBranch ? 'branch_setup' : isBranchRenewal ? 'branch_renewal' : plan_type
-    const refPrefix = isPlatformInvoice ? 'PINV' : isFiscal ? 'FIS' : isAccountingErp ? 'ERP' : isAiInsights ? 'AI' : isWhatsappReceipts ? 'WA' : isHosting ? 'HOST' : isBranch || isBranchRenewal ? 'BRN' : 'SUB'
+    const checkoutKind = isPlatformInvoice ? 'platform_invoice' : isFiscal ? 'fiscalisation' : isAccountingErp ? 'accounting_erp' : isAiInsights ? 'ai_insights' : isWhatsappReceipts ? 'whatsapp_receipts' : isHosting ? 'hosting' : isBranch ? 'branch' : isBranchRenewal ? 'branch_renewal' : isCloudAccess ? 'cloud_access' : 'plan'
+    const planKey = isPlatformInvoice ? 'platform_invoice' : isFiscal ? `fiscal_${period}` : isAccountingErp ? `erp_${period}` : isAiInsights ? `ai_${period}` : isWhatsappReceipts ? `wa_${period}` : isHosting ? `hosting_${period}` : isBranch ? 'branch_setup' : isBranchRenewal ? 'branch_renewal' : isCloudAccess ? 'cloud_access' : plan_type
+    const refPrefix = isPlatformInvoice ? 'PINV' : isFiscal ? 'FIS' : isAccountingErp ? 'ERP' : isAiInsights ? 'AI' : isWhatsappReceipts ? 'WA' : isHosting ? 'HOST' : isBranch || isBranchRenewal ? 'BRN' : isCloudAccess ? 'CLD' : 'SUB'
     const reference = `${refPrefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`
     const amountStr = plan.amount.toFixed(2)
     const returnUrl = return_url || 'https://www.tengapos.co.zw/checkout'
@@ -252,6 +274,7 @@ serve(async (req) => {
         'metadata[reference]': reference,
         ...(platformInvoice ? { 'metadata[platform_invoice_id]': platformInvoice.id } : {}),
         ...(branchRequest ? { 'metadata[branch_request_id]': branchRequest.id } : {}),
+        ...(cloudAccessRequest ? { 'metadata[cloud_access_request_id]': cloudAccessRequest.id } : {}),
       })
 
       const res = await fetch('https://api.stripe.com/v1/checkout/sessions', {
@@ -337,6 +360,7 @@ serve(async (req) => {
         status: 'redirected',
         poll_url: pollUrl,
         ...(branchRequest ? { branch_request_id: branchRequest.id } : {}),
+        ...(cloudAccessRequest ? { cloud_access_request_id: cloudAccessRequest.id } : {}),
       })
     }
 

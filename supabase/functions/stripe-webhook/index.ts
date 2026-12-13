@@ -157,7 +157,7 @@ serve(async (req) => {
     // checkout is already 'paid', this delivery is a replay, stop here.
     const { data: existingCheckout } = await admin
       .from('signup_checkouts')
-      .select('status, branch_request_id')
+      .select('status, branch_request_id, cloud_access_request_id')
       .eq('reference', reference)
       .maybeSingle()
     if (existingCheckout?.status === 'paid') {
@@ -260,6 +260,32 @@ serve(async (req) => {
           .eq('id', reqRow.id)
           .eq('status', 'pending')
       }
+    } else if (kind === 'cloud_access') {
+      // Cloud Access subscription: the request row carries branch_id +
+      // months; amount/period are never trusted from metadata.
+      const reqId = session.metadata?.cloud_access_request_id || existingCheckout?.cloud_access_request_id
+      const { data: reqRow } = reqId
+        ? await admin.from('cloud_access_requests').select('*').eq('id', reqId).maybeSingle()
+        : { data: null }
+      if (!reqRow || reqRow.tenant_id !== tenantId) {
+        return new Response('Cloud Access request not found', { status: 400 })
+      }
+      const reqMonths = (reqRow.months as number) || 1
+      const { data: brRow } = await admin
+        .from('branches').select('cloud_access_paid_until').eq('id', reqRow.branch_id).maybeSingle()
+      const base = brRow?.cloud_access_paid_until && new Date(brRow.cloud_access_paid_until) > now
+        ? new Date(brRow.cloud_access_paid_until)
+        : now
+      const until = new Date(base)
+      until.setMonth(until.getMonth() + reqMonths)
+      await admin.from('branches').update({
+        cloud_access_enabled: true,
+        cloud_access_paid_until: until.toISOString(),
+      }).eq('id', reqRow.branch_id).eq('tenant_id', tenantId)
+      await admin.from('cloud_access_requests')
+        .update({ status: 'paid', paid_until: until.toISOString() })
+        .eq('id', reqRow.id)
+        .eq('status', 'pending')
     } else {
       // Activate the tenant on the paid plan (clears any trial lock).
       // Every plan now carries a separate hosting fee (BYOD included, not

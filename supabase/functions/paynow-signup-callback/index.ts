@@ -89,7 +89,7 @@ serve(async (req) => {
 
     const { data: checkout } = await admin
       .from('signup_checkouts')
-      .select('id, tenant_id, plan_type, amount, status, branch_request_id')
+      .select('id, tenant_id, plan_type, amount, status, branch_request_id, cloud_access_request_id')
       .eq('reference', reference)
       .maybeSingle()
     if (!checkout) return new Response('Unknown reference', { status: 404 })
@@ -105,6 +105,7 @@ serve(async (req) => {
       const isHosting = String(checkout.plan_type).startsWith('hosting_')
       const isBranch = checkout.plan_type === 'branch_setup'
       const isBranchRenewal = checkout.plan_type === 'branch_renewal'
+      const isCloudAccess = checkout.plan_type === 'cloud_access'
       const FISCAL_MONTHS: Record<string, number> = {
         fiscal_monthly: 1, fiscal_quarterly: 3, fiscal_halfyear: 6, fiscal_yearly: 12,
       }
@@ -223,6 +224,31 @@ serve(async (req) => {
             .eq('id', reqRow.id)
             .eq('status', 'pending')
         }
+      } else if (isCloudAccess) {
+        // Cloud Access: request row carries branch_id + months, same
+        // trust model as branch payments in stripe-webhook.
+        const { data: reqRow } = checkout.cloud_access_request_id
+          ? await admin.from('cloud_access_requests').select('*').eq('id', checkout.cloud_access_request_id).maybeSingle()
+          : { data: null }
+        if (!reqRow || reqRow.tenant_id !== checkout.tenant_id) {
+          return new Response('Cloud Access request not found', { status: 400 })
+        }
+        const reqMonths = (reqRow.months as number) || 1
+        const { data: brRow } = await admin
+          .from('branches').select('cloud_access_paid_until').eq('id', reqRow.branch_id).maybeSingle()
+        const base = brRow?.cloud_access_paid_until && new Date(brRow.cloud_access_paid_until) > now
+          ? new Date(brRow.cloud_access_paid_until)
+          : now
+        const until = new Date(base)
+        until.setMonth(until.getMonth() + reqMonths)
+        await admin.from('branches').update({
+          cloud_access_enabled: true,
+          cloud_access_paid_until: until.toISOString(),
+        }).eq('id', reqRow.branch_id).eq('tenant_id', checkout.tenant_id)
+        await admin.from('cloud_access_requests')
+          .update({ status: 'paid', paid_until: until.toISOString() })
+          .eq('id', reqRow.id)
+          .eq('status', 'pending')
       } else {
         // Every plan now carries a separate hosting fee (BYOD included, not
         // just Standard/Pro hardware) -- same "new signups only" gating as

@@ -3,7 +3,7 @@ import { motion } from 'framer-motion'
 import {
   Settings as SettingsIcon, CreditCard,
   Bell, Shield, Palette, Globe, ExternalLink, Cpu,
-  CheckCircle, Loader, Eye, EyeOff, X,
+  CheckCircle, Loader, Eye, EyeOff, X, Info,
 } from 'lucide-react'
 import Button from '@/components/common/Button'
 import ThemeToggle from '@/components/common/ThemeToggle'
@@ -22,7 +22,7 @@ import {
 import { loadWithOfflineCache } from '@/lib/offlineCache'
 import { INDUSTRIES } from '@/lib/whitelabelTheme'
 import { PAPER_SIZES, PRINTER_CONNECTIONS, fetchAgentPrinters, printToPosPrinter } from '@/lib/posPrinter'
-import { Download, Clock, Printer, BriefcaseBusiness, Sparkles, Receipt, Loader2, MessageCircle } from 'lucide-react'
+import { Download, Clock, Printer, BriefcaseBusiness, Sparkles, Receipt, Loader2, MessageCircle, Cloud } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { formatCurrency, formatDate } from '@/utils/formatters'
 import toast from 'react-hot-toast'
@@ -35,17 +35,19 @@ const sections = [
   { id: 'accounting_erp', label: 'Accounting & ERP', icon: BriefcaseBusiness },
   { id: 'ai_insights_addon', label: 'AI Insights', icon: Sparkles },
   { id: 'whatsapp_receipts_addon', label: 'WhatsApp Receipts', icon: MessageCircle },
+  { id: 'cloud_access', label: 'Cloud Access', icon: Cloud },
   { id: 'billing', label: 'Billing', icon: Receipt },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'security', label: 'Security', icon: Shield },
   { id: 'appearance', label: 'Appearance', icon: Palette },
   { id: 'whitelabel', label: 'White Label', icon: Globe },
+  { id: 'about', label: 'About', icon: Info },
 ]
 
 // Shop managers run day-to-day operations but don't own the business -
 // payment gateway credentials, ZIMRA fiscal device registration, add-on
 // billing decisions, and the account-security/data-export tools stay Vendor-only.
-const SHOP_MANAGER_HIDDEN_SECTIONS = ['payments', 'fiscalisation', 'security', 'accounting_erp', 'ai_insights_addon', 'whatsapp_receipts_addon']
+const SHOP_MANAGER_HIDDEN_SECTIONS = ['payments', 'fiscalisation', 'security', 'accounting_erp', 'ai_insights_addon', 'whatsapp_receipts_addon', 'cloud_access']
 
 export default function Settings() {
   const [activeSection, setActiveSection] = useState('general')
@@ -588,6 +590,86 @@ export default function Settings() {
     } catch (err) {
       toast.error(err.message || 'Could not start checkout')
       setWhatsappRequesting(false)
+    }
+  }
+
+  // ─── Cloud Access ($5/month per branch, Head Office portal) ───
+  const CLOUD_ACCESS_MONTHLY = 5
+  const [cloudBranchId, setCloudBranchId] = useState('')
+  const [cloudMonths, setCloudMonths] = useState(1)
+  const [cloudPayMethod, setCloudPayMethod] = useState('paynow')
+  const [cloudRequesting, setCloudRequesting] = useState(false)
+  const [cloudRequests, setCloudRequests] = useState([])
+
+  const loadCloudAccessRequests = () => {
+    if (!tenant?.id) return
+    loadWithOfflineCache(
+      ['cloudAccessRequests', tenant.id],
+      () => supabase
+        .from('cloud_access_requests')
+        .select('*, branches(name)')
+        .eq('tenant_id', tenant.id)
+        .order('created_at', { ascending: false })
+        .limit(10)
+        .then(({ data, error }) => { if (error) throw error; return data || [] }),
+      { onData: setCloudRequests },
+    )
+  }
+  useEffect(loadCloudAccessRequests, [tenant?.id])
+
+  const cloudAccessUntil = (branch) => branch?.cloud_access_paid_until ? new Date(branch.cloud_access_paid_until) : null
+  const cloudAccessActive = (branch) => branch?.cloud_access_enabled && cloudAccessUntil(branch) > new Date()
+  const cloudAmount = CLOUD_ACCESS_MONTHLY * cloudMonths
+
+  const subscribeCloudAccess = async () => {
+    const branch = branches.find((b) => b.id === cloudBranchId)
+    if (!branch) { toast.error('Choose a branch first'); return }
+    setCloudRequesting(true)
+    try {
+      const { data: reqRow, error: reqErr } = await supabase
+        .from('cloud_access_requests')
+        .insert({
+          tenant_id: tenant.id,
+          branch_id: branch.id,
+          months: cloudMonths,
+          amount: cloudAmount,
+          method: cloudPayMethod,
+        })
+        .select('id')
+        .single()
+      if (reqErr) throw reqErr
+
+      if (cloudPayMethod === 'cash') {
+        toast.success('Request sent! Our team will confirm your payment and enable Cloud Access.')
+        loadCloudAccessRequests()
+        setCloudRequesting(false)
+        return
+      }
+
+      const { data: { session } } = await supabase.auth.getSession()
+      const { data, error } = await supabase.functions.invoke('signup-checkout', {
+        body: {
+          type: 'cloud_access',
+          cloud_access_request_id: reqRow.id,
+          provider: cloudPayMethod,
+          return_url: `${window.location.origin}/app/settings`,
+        },
+        headers: { Authorization: `Bearer ${session?.access_token}` },
+      })
+      if (error) {
+        let msg = error.message
+        try {
+          const ctx = await error.context?.json()
+          if (ctx?.error) msg = ctx.error
+        } catch { /* keep default */ }
+        throw new Error(msg)
+      }
+      if (data?.error) throw new Error(data.error)
+      if (!data?.url) throw new Error('No checkout URL returned')
+      window.location.href = data.url
+    } catch (err) {
+      toast.error(err.message || 'Could not submit request')
+      setCloudRequesting(false)
     }
   }
 
@@ -2089,6 +2171,126 @@ export default function Settings() {
               </div>
             )}
 
+            {activeSection === 'cloud_access' && (
+              <div className="space-y-6">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">Cloud Access</h3>
+                  <p className="text-sm text-slate-500">
+                    Head Office portal for your branches, monitor sales, stock and staff activity across every
+                    site, push configs and inventory, manage branches and tasks. ${CLOUD_ACCESS_MONTHLY}/month per
+                    branch. Your desktop apps keep working offline whether this is active or not.
+                  </p>
+                </div>
+
+                {branches.length > 0 && (
+                  <div className="space-y-2">
+                    {branches.map((b) => {
+                      const active = cloudAccessActive(b)
+                      const until = cloudAccessUntil(b)
+                      return (
+                        <div key={b.id} className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 dark:border-slate-700">
+                          <div>
+                            <p className="text-sm font-semibold text-slate-900 dark:text-white">{b.name}</p>
+                            <p className="text-xs text-slate-500">
+                              {active ? `Cloud Access until ${until.toLocaleDateString('en-GB')}` : 'No Cloud Access'}
+                            </p>
+                          </div>
+                          <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                            active ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-500'
+                          }`}>
+                            {active ? 'Active' : 'Off'}
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+
+                <div className="rounded-2xl border-2 border-sky-300 bg-sky-50 p-5 dark:border-sky-700/50 dark:bg-sky-900/20">
+                  <h4 className="font-bold text-sky-900 dark:text-sky-200">Enable or renew Cloud Access</h4>
+                  <p className="mt-1 text-sm text-sky-800 dark:text-sky-300">
+                    Pick a branch and a period. Paying extends any time the branch already has.
+                  </p>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-sky-800 dark:text-sky-300">Branch</label>
+                      <select
+                        value={cloudBranchId}
+                        onChange={(e) => setCloudBranchId(e.target.value)}
+                        className="w-full rounded-xl border border-sky-200 bg-white px-3 py-2 text-sm dark:border-sky-800/50 dark:bg-slate-900 dark:text-white"
+                      >
+                        <option value="">Choose a branch…</option>
+                        {branches.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name}{cloudAccessActive(b) ? ` (active until ${cloudAccessUntil(b).toLocaleDateString('en-GB')})` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-sky-800 dark:text-sky-300">Months</label>
+                      <select
+                        value={cloudMonths}
+                        onChange={(e) => setCloudMonths(Number(e.target.value))}
+                        className="w-full rounded-xl border border-sky-200 bg-white px-3 py-2 text-sm dark:border-sky-800/50 dark:bg-slate-900 dark:text-white"
+                      >
+                        {[1, 3, 6, 12].map((m) => (
+                          <option key={m} value={m}>{m} month{m > 1 ? 's' : ''} — ${CLOUD_ACCESS_MONTHLY * m}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {[
+                      { key: 'paynow', label: 'Paynow · EcoCash' },
+                      { key: 'stripe', label: 'Card · Stripe' },
+                      { key: 'cash', label: 'Cash / transfer' },
+                    ].map((m) => (
+                      <button
+                        key={m.key}
+                        onClick={() => setCloudPayMethod(m.key)}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                          cloudPayMethod === m.key
+                            ? 'bg-sky-600 text-white'
+                            : 'bg-white text-slate-600 hover:bg-sky-100 dark:bg-white/10 dark:text-slate-300'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    onClick={subscribeCloudAccess}
+                    disabled={cloudRequesting || !cloudBranchId}
+                    className="mt-4 w-full rounded-xl bg-sky-600 py-2.5 text-sm font-bold text-white hover:bg-sky-700 disabled:opacity-60 sm:w-auto sm:px-6"
+                  >
+                    {cloudRequesting ? 'Processing…'
+                      : cloudPayMethod === 'cash' ? `Submit request, pay $${cloudAmount} cash`
+                      : `Subscribe, pay $${cloudAmount} now`}
+                  </button>
+                </div>
+
+                {cloudRequests.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Recent requests</p>
+                    {cloudRequests.map((r) => (
+                      <div key={r.id} className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-2.5 text-sm dark:border-slate-700">
+                        <div>
+                          <span className="font-medium text-slate-900 dark:text-white">{r.branches?.name || 'Branch'}</span>
+                          <span className="text-slate-500"> · {r.months} mo · {formatCurrency(r.amount, 'USD')} · {r.method}</span>
+                        </div>
+                        <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold capitalize ${
+                          ['paid', 'approved'].includes(r.status) ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300'
+                            : r.status === 'pending' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300'
+                            : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-500'
+                        }`}>{r.status}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
             {activeSection === 'whitelabel' && (
               <div className="space-y-6">
                 <div>
@@ -2678,6 +2880,74 @@ export default function Settings() {
                       )}
                     </div>
                   )}
+                </div>
+              </div>
+            )}
+
+            {activeSection === 'about' && (
+              <div className="space-y-6">
+                <div className="flex items-center gap-4">
+                  <img src="/favicon.png" alt="TengaPOS" className="h-16 w-16 rounded-2xl" />
+                  <div>
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white">TengaPOS</h3>
+                    <p className="text-sm text-slate-500">Version {__BUILD_VERSION__}</p>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+                  <span className="text-sm font-semibold text-slate-900 dark:text-white">About</span>
+                  <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+                    Offline-first point of sale and business management for retail, restaurants, pharmacies,
+                    and service businesses. Keeps selling when the internet is down and syncs when it returns -
+                    with ZIMRA fiscal receipts, multi-branch operations, staff management, and reporting
+                    built in.
+                  </p>
+                  <p className="mt-3 text-xs leading-relaxed text-slate-500">
+                    Copyright &copy; {new Date().getFullYear()} TengaPOS. All rights reserved.
+                  </p>
+                  <a href="https://www.tengapos.co.zw" target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">
+                    www.tengapos.co.zw <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+
+                <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+                  <span className="text-sm font-semibold text-slate-900 dark:text-white">Licence</span>
+                  <div className="mt-2 space-y-1.5 text-sm">
+                    <div className="flex justify-between gap-4">
+                      <span className="text-slate-500">Account</span>
+                      <span className="font-medium text-slate-900 dark:text-white">{tenant?.business_name || '—'}</span>
+                    </div>
+                    <div className="flex justify-between gap-4">
+                      <span className="text-slate-500">Status</span>
+                      <span className={`font-medium capitalize ${tenant?.status === 'active' ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                        {tenant?.status || '—'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between gap-4">
+                      <span className="text-slate-500">Plan</span>
+                      <span className="font-medium text-slate-900 dark:text-white">
+                        {tenant?.plan_type ? tenant.plan_type.split('_').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ') : 'Trial'}
+                      </span>
+                    </div>
+                    {tenant?.plan_start_date && (
+                      <div className="flex justify-between gap-4">
+                        <span className="text-slate-500">Licensed since</span>
+                        <span className="font-medium text-slate-900 dark:text-white">{formatDate(tenant.plan_start_date)}</span>
+                      </div>
+                    )}
+                    {tenant?.hosting_expires_at && (
+                      <div className="flex justify-between gap-4">
+                        <span className="text-slate-500">Hosting valid until</span>
+                        <span className={`font-medium ${new Date(tenant.hosting_expires_at) < new Date() ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-white'}`}>
+                          {formatDate(tenant.hosting_expires_at)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                  <p className="mt-3 text-xs text-slate-500">
+                    Desktop app licences are managed separately under your one-time licence key -
+                    see Downloads on the website.
+                  </p>
                 </div>
               </div>
             )}
