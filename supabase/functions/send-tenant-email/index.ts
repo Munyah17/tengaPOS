@@ -90,6 +90,42 @@ function template(name: string, tenantName: string, extra: Record<string, unknow
       subject: `Refill due: ${extra.customer_name} ${tenantName}`,
       body: `${extra.customer_name} is due for a refill of ${extra.product_name}, based on their last dispense and the reminder schedule set for them. Consider reaching out, or check Prescriptions for details.`,
     },
+    // Add-on expiry sequence (enforce_addon_expiry daily cron). One
+    // template, the notice_kind picks the copy; reminder windows are
+    // -5d / -1d / +1d / +4d around the paid-until date, then 'suspended'
+    // once the add-on has lapsed for 5 days.
+    addon_expiry_notice: (() => {
+      const addon = (extra.addon as string) || 'a paid add-on'
+      const expiry = extra.expires_at
+        ? new Date(extra.expires_at as string).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+        : 'soon'
+      switch (extra.notice_kind) {
+        case 'reminder_minus5': return {
+          subject: `${addon} renews in 5 days ${tenantName}`,
+          body: `Your ${addon} subscription for ${tenantName} renews on ${expiry}.\n\nRenew early from Settings to keep it running without a break.`,
+        }
+        case 'reminder_minus1': return {
+          subject: `${addon} renews tomorrow ${tenantName}`,
+          body: `Your ${addon} subscription for ${tenantName} is due ${expiry}.\n\nRenew from Settings to keep it running without a break.`,
+        }
+        case 'reminder_plus1': return {
+          subject: `${addon} is now overdue ${tenantName}`,
+          body: `Your ${addon} subscription for ${tenantName} was due ${expiry} and hasn't been renewed. It's still running on a 5-day grace period -- renew from Settings to keep it.`,
+        }
+        case 'reminder_plus4': return {
+          subject: `Final warning: ${addon} switches off tomorrow ${tenantName}`,
+          body: `Your ${addon} subscription for ${tenantName} was due ${expiry} and is still unpaid. It will be suspended tomorrow. Renew now from Settings to keep it running.`,
+        }
+        case 'suspended': return {
+          subject: `${addon} suspended ${tenantName}`,
+          body: `Your ${addon} subscription for ${tenantName} was due ${expiry} and the grace period has ended, so the feature has been switched off. Renew any time from Settings and it comes straight back.`,
+        }
+        default: return {
+          subject: `${addon} subscription update ${tenantName}`,
+          body: `There's an update on your ${addon} subscription for ${tenantName} (due ${expiry}). Sign in and check Settings for details.`,
+        }
+      }
+    })(),
     // ── Admin alerts (ops mailbox) ──────────────────────────────
     new_request_admin: {
       subject: `Approval needed: ${extra.what || 'Add-on request'} ${tenantName}`,

@@ -70,14 +70,14 @@ export const adminCreateVolumeLicense = (payload) =>
   call('/v1/admin/volume-licenses', { method: 'POST', body: payload })
 
 // ─── Super admin: fleet + security (contract §2.9) ───
-export const adminIssueLicense = ({ tenantId, deviceLabel, ttlMinutes }) =>
+export const adminIssueLicense = ({ tenantId, deviceLabel, ttlMinutes, payment, amount }) =>
   call('/v1/admin/licenses', {
     method: 'POST',
-    body: { tenant_id: tenantId, device_label: deviceLabel, ttl_minutes: ttlMinutes },
+    body: { tenant_id: tenantId, device_label: deviceLabel, ttl_minutes: ttlMinutes, payment, amount },
   })
 export const adminListLicenses = () => call('/v1/admin/licenses')
-export const adminMarkPurchasePaid = (purchaseId, status = 'paid') =>
-  call(`/v1/admin/licenses/purchases/${purchaseId}`, { method: 'PATCH', body: { status } })
+export const adminMarkPurchasePaid = (purchaseId, status = 'paid', method) =>
+  call(`/v1/admin/licenses/purchases/${purchaseId}`, { method: 'PATCH', body: { status, method } })
 export const adminListDevices = (params = {}) => {
   const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString()
   return call(`/v1/admin/devices${q ? `?${q}` : ''}`)

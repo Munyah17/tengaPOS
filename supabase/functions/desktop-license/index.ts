@@ -853,7 +853,7 @@ serve(async (req) => {
       const session = await stripeRes.json()
       if (!stripeRes.ok) return err('stripe_failed', session?.error?.message || 'Stripe checkout failed', 400)
       await admin.from('desktop_license_purchases')
-        .update({ payment_ref: reference }).eq('id', purchase.id)
+        .update({ payment_ref: reference, provider: 'stripe' }).eq('id', purchase.id)
       return json({ url: session.url, reference })
     }
 
@@ -994,11 +994,20 @@ serve(async (req) => {
         .single()
       if (insErr) return err('create_failed', insErr.message, 500)
       await admin.from('desktop_activation_code_values').insert({ code_id: row.id, code })
-      await logEvent(admin, { type: 'license_issued', tenant_id: body.tenant_id, detail: { code_id: row.id, label: row.label, by: 'staff', ttl_minutes: ttl }, ip: clientIp(req) })
-      // Staff-issued = already paid, $0, shows in the unified admin feed.
+      // payment='cash' records a real cash sale ($150) — money the vendor
+      // collected in person, booked as revenue. Default 'free' keeps the
+      // old complimentary-code behaviour ($0 staff issue).
+      const asCash = body.payment === 'cash'
+      await logEvent(admin, {
+        type: 'license_issued', tenant_id: body.tenant_id,
+        detail: { code_id: row.id, label: row.label, by: 'staff', ttl_minutes: ttl, payment: asCash ? 'cash' : 'free', amount: asCash ? (Number(body.amount) || 150) : 0 },
+        ip: clientIp(req),
+      })
+      // Staff-issued = already paid, shows in the unified admin feed.
       await admin.from('desktop_license_purchases').insert({
-        tenant_id: body.tenant_id, code_id: row.id, amount: 0,
-        status: 'paid', source: 'staff', paid_at: now,
+        tenant_id: body.tenant_id, code_id: row.id,
+        amount: asCash ? (Number(body.amount) || 150) : 0,
+        status: 'paid', source: 'staff', provider: asCash ? 'cash' : 'staff', paid_at: now,
       })
       return json({ code, code_id: row.id, label: row.label, expires_at: row.expires_at }, 201)
     }
@@ -1027,8 +1036,17 @@ serve(async (req) => {
       if (!['paid', 'refunded', 'pending'].includes(body.status)) {
         return err('bad_request', 'status must be paid|refunded|pending', 400)
       }
+      if (body.method && !['paynow', 'stripe', 'cash', 'staff'].includes(body.method)) {
+        return err('bad_request', 'method must be paynow|stripe|cash|staff', 400)
+      }
+      // method = how the money arrived; marking a pending purchase paid by
+      // cash records it as a cash sale, not an anonymous settle.
       const { data: row, error: uErr } = await admin.from('desktop_license_purchases')
-        .update({ status: body.status, paid_at: body.status === 'paid' ? now : null })
+        .update({
+          status: body.status,
+          paid_at: body.status === 'paid' ? now : null,
+          ...(body.method ? { provider: body.method } : {}),
+        })
         .eq('id', purchMatch[1]).select().single()
       if (uErr) return err('update_failed', uErr.message, 500)
       await logEvent(admin, { type: 'license_payment_marked', tenant_id: row.tenant_id, detail: { purchase_id: row.id, status: body.status }, ip: clientIp(req) })
