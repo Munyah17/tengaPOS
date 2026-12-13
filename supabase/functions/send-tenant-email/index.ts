@@ -147,6 +147,10 @@ function template(name: string, tenantName: string, extra: Record<string, unknow
       subject: `Follow up: ${tenantName} signed up but hasn't paid`,
       body: `${tenantName} registered more than 24h ago and still hasn't chosen a plan. A 10% win-back offer was just emailed to them automatically.\n\nOwner: ${extra.ownerName || '-'} · ${extra.ownerEmail || '-'} · ${extra.ownerPhone || '-'}\n\nA call or WhatsApp now converts well.`,
     },
+    ticket_created_admin: {
+      subject: `Support ticket TKT-${String(extra.ticket_no || '????').padStart(4, '0')}: ${extra.subject || '-'}`,
+      body: `A new support ticket was just logged.\n\nTicket: TKT-${String(extra.ticket_no || '????').padStart(4, '0')}\nSubject: ${extra.subject || '-'}\nPriority: ${extra.priority || '-'}\nBusiness: ${tenantName}\n\nIt's waiting on the Support Tickets page in the admin portal.`,
+    },
     signup_failure_admin: {
       subject: `Signup hit an error: ${extra.email || 'unknown'}`,
       body: `Someone tried to sign up and it didn't complete cleanly.\n\nEmail: ${extra.email || '-'}\nName: ${extra.name || '-'}\nPhone: ${extra.phone || '-'}\nBusiness: ${extra.business || '-'}\nError: ${extra.error_message || '-'}\n\nIf it's a real prospect, reach out and walk them through it.`,
@@ -160,7 +164,7 @@ function template(name: string, tenantName: string, extra: Record<string, unknow
 const ADMIN_ALERT_TEMPLATES = new Set([
   'new_signup_admin', 'trial_expired_admin',
   'new_request_admin', 'checkout_started_admin', 'checkout_failed_admin',
-  'abandoned_signup_admin', 'signup_failure_admin',
+  'abandoned_signup_admin', 'signup_failure_admin', 'ticket_created_admin',
 ])
 
 // All tengaPOS mailboxes share one password on this host (cPanel-style

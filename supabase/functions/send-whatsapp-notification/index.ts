@@ -38,6 +38,10 @@ const TEMPLATE_ENV_KEYS: Record<string, string> = {
   // until both WhatsApp is configured and this specific template is
   // Meta-approved; the staff-facing email leg still goes out regardless.
   medication_refill_reminder: 'WHATSAPP_TEMPLATE_MEDICATION_REFILL_REMINDER',
+  // Ops-side heads-up on new support tickets (notify_support_ticket
+  // trigger) -- goes to the number configured in platform_settings
+  // 'ops_notify'.whatsapp, not to a tenant.
+  support_ticket_admin: 'WHATSAPP_TEMPLATE_SUPPORT_TICKET_ADMIN',
 }
 
 function normalizePhone(raw: string): string | null {

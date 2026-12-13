@@ -92,7 +92,7 @@ export default function SuperAdminDesktopFleet() {
   const [detail, setDetail] = useState(null) // { device, checkins, events }
   const [confirm, setConfirm] = useState(null) // { action, device }
   const [issueModal, setIssueModal] = useState(false)
-  const [issueForm, setIssueForm] = useState({ tenant_id: '', device_label: '', ttl_minutes: 1440 })
+  const [issueForm, setIssueForm] = useState({ tenant_id: '', device_label: '', ttl_minutes: 1440, payment: 'free', amount: 150 })
   const [tenants, setTenants] = useState([])
   const [newCode, setNewCode] = useState(null)
   const [copied, setCopied] = useState(false)
@@ -188,8 +188,11 @@ export default function SuperAdminDesktopFleet() {
 
   const markPaid = async (purchaseId) => {
     try {
-      await adminMarkPurchasePaid(purchaseId)
-      toast.success('Marked paid, the linked code now activates')
+      // Super Admin marking a pending purchase paid = money collected
+      // offline, in practice always cash. Recorded as provider=cash so
+      // the Billing page can tell cash sales from gateway payments.
+      await adminMarkPurchasePaid(purchaseId, 'paid', 'cash')
+      toast.success('Cash payment recorded, the linked code now activates')
       load()
     } catch (err) { toast.error(err.message) }
   }
@@ -276,6 +279,8 @@ export default function SuperAdminDesktopFleet() {
         tenantId: issueForm.tenant_id,
         deviceLabel: issueForm.device_label,
         ttlMinutes: Number(issueForm.ttl_minutes),
+        payment: issueForm.payment,
+        amount: Number(issueForm.amount) || 150,
       })
       setNewCode(res)
       setIssueModal(false)
@@ -578,6 +583,11 @@ export default function SuperAdminDesktopFleet() {
                           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-500 dark:bg-slate-800">
                             {p.source === 'staff' ? 'staff-issued' : 'self-purchase'}
                           </span>
+                          {p.provider && p.status === 'paid' && (
+                            <div className={`mt-1 text-[10px] font-bold uppercase ${p.provider === 'cash' ? 'text-amber-600' : 'text-slate-400'}`}>
+                              {p.provider === 'staff' ? 'free' : p.provider}
+                            </div>
+                          )}
                         </td>
                         <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
                           ${Number(p.amount).toFixed(2)} {p.currency}
@@ -595,7 +605,7 @@ export default function SuperAdminDesktopFleet() {
                           {p.status === 'pending' && (
                             <button onClick={() => markPaid(p.id)}
                               className="rounded-xl bg-green-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-green-700">
-                              Mark Paid
+                              Cash Paid
                             </button>
                           )}
                         </td>
@@ -1106,6 +1116,29 @@ export default function SuperAdminDesktopFleet() {
               onChange={(e) => setIssueForm({ ...issueForm, ttl_minutes: e.target.value })}
               className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
             <p className="mt-1 text-xs text-slate-400">Default 1440 (24 h) for remote delivery; max 7 days.</p>
+          </div>
+          <div>
+            <label className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-300">Payment</label>
+            <div className="grid grid-cols-2 gap-2">
+              {[{ v: 'free', label: 'Free code', sub: 'Complimentary — $0 recorded' },
+                { v: 'cash', label: 'Cash sale', sub: 'Collected in person — books revenue' }].map((o) => (
+                <button type="button" key={o.v} onClick={() => setIssueForm({ ...issueForm, payment: o.v })}
+                  className={`rounded-xl border px-3 py-2.5 text-left transition ${issueForm.payment === o.v
+                    ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/30'
+                    : 'border-slate-200 dark:border-slate-700'}`}>
+                  <p className="text-sm font-bold text-slate-800 dark:text-white">{o.label}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{o.sub}</p>
+                </button>
+              ))}
+            </div>
+            {issueForm.payment === 'cash' && (
+              <div className="mt-3">
+                <label className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-300">Amount (USD)</label>
+                <input type="number" min="0" step="0.01" value={issueForm.amount}
+                  onChange={(e) => setIssueForm({ ...issueForm, amount: e.target.value })}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+              </div>
+            )}
           </div>
           <div className="flex gap-3">
             <button type="button" onClick={() => setIssueModal(false)} className="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-semibold dark:border-slate-700 dark:text-white">Cancel</button>

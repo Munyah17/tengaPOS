@@ -111,6 +111,7 @@ export default function SuperAdminBilling() {
   const [payments, setPayments] = useState([])
   const [invoices, setInvoices] = useState([])
   const [claims, setClaims] = useState([])
+  const [desktopPurchases, setDesktopPurchases] = useState([])
   const [loading, setLoading] = useState(true)
   const [showCreate, setShowCreate] = useState(false)
   const [busyId, setBusyId] = useState(null)
@@ -138,11 +139,19 @@ export default function SuperAdminBilling() {
         .eq('type', 'payment_due')
         .eq('is_read', false)
         .order('created_at', { ascending: false }),
-    ]).then(([{ data: t }, { data: p }, { data: inv }, { data: c }]) => {
+      supabase
+        .from('desktop_license_purchases')
+        .select('id, tenant_id, amount, currency, provider, status, paid_at, tenants(name)')
+        .eq('status', 'paid')
+        .gt('amount', 0)
+        .order('paid_at', { ascending: false })
+        .limit(50),
+    ]).then(([{ data: t }, { data: p }, { data: inv }, { data: c }, { data: dlp }]) => {
       setTenants(t || [])
       setPayments(p || [])
       setInvoices(inv || [])
       setClaims(c || [])
+      setDesktopPurchases(dlp || [])
       setLoading(false)
     })
   }
@@ -210,7 +219,22 @@ export default function SuperAdminBilling() {
     const price = priceOf(t.plan_type)
     return PLANS[t.plan_type] && !isRecurring(t.plan_type) && price ? sum + price : sum
   }, 0)
-  const collectedTotal = payments.reduce((sum, p) => sum + Number(p.amount || 0), 0)
+  // Desktop license sales are revenue too — cash deals especially were
+  // previously invisible here. Normalised into the same row shape as
+  // subscription payments for the combined history + collected total.
+  const desktopRows = desktopPurchases.map((d) => ({
+    id: `dlp-${d.id}`,
+    tenants: d.tenants,
+    plan_type: 'desktop_license',
+    provider: d.provider,
+    amount: d.amount,
+    currency: d.currency,
+    paid_at: d.paid_at,
+  }))
+  const allPayments = [...payments, ...desktopRows]
+    .sort((a, b) => new Date(b.paid_at || 0) - new Date(a.paid_at || 0))
+    .slice(0, 60)
+  const collectedTotal = allPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0)
   const customQuote = tenants.filter((t) => t.plan_type && !priceOf(t.plan_type))
 
   const byPlan = Object.entries(PLANS)
@@ -366,18 +390,19 @@ export default function SuperAdminBilling() {
       {/* Recorded payments */}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-white/10 dark:bg-white/5">
         <h2 className="mb-4 text-lg font-bold text-slate-900 dark:text-white">Payment History</h2>
-        {payments.length === 0 ? (
+        {allPayments.length === 0 ? (
           <p className="py-8 text-center text-sm text-slate-500">
-            No checkout payments recorded yet. Stripe and Paynow payments appear here automatically via webhooks.
+            No payments recorded yet. Stripe and Paynow payments appear here automatically via webhooks;
+            desktop license sales (Paynow, Stripe and manually recorded cash) appear here too.
           </p>
         ) : (
           <div className="space-y-2">
-            {payments.map((p) => (
+            {allPayments.map((p) => (
               <div key={p.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-100 px-4 py-3 dark:border-white/5">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-slate-900 dark:text-white">{p.tenants?.name || 'Unknown tenant'}</p>
                   <p className="text-xs text-slate-500">
-                    {PLANS[p.plan_type]?.label || p.plan_type} · via {p.provider}
+                    {p.plan_type === 'desktop_license' ? 'Desktop License' : PLANS[p.plan_type]?.label || p.plan_type} · via {p.provider}
                   </p>
                 </div>
                 <span className="text-xs text-slate-500">
