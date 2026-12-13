@@ -167,11 +167,30 @@ async function deviceFromSignature(
     .maybeSingle()
   if (!device) return null
 
-  const signed = `${req.method}\n${path}\n${ts}\n${await sha256b64(bodyText)}`
+  // POSTMORTEM: shipped desktop builds sign the FULL URL pathname
+  // (/functions/v1/desktop-license/v1/...) with a hex body hash, while the
+  // original verifier only accepted the stripped /v1/... path with a base64
+  // hash — so every signed request ever made failed verification and no
+  // check-in ever landed. Deployed clients can't be patched retroactively
+  // (update checks themselves are signed), so the server accepts ALL known
+  // client encodings: every path form × both digest encodings.
+  const pathVariants = [
+    path,
+    `/desktop-license${path}`,
+    `/functions/v1/desktop-license${path}`,
+  ]
+  const hashVariants = [await sha256b64(bodyText), await sha256hex(bodyText)]
   let ok = false
-  try {
-    ok = await ed.verifyAsync(b64decode(sigB64), new TextEncoder().encode(signed), b64decode(device.public_key))
-  } catch { ok = false }
+  const sig = b64decode(sigB64)
+  const pub = b64decode(device.public_key)
+  outer: for (const p of pathVariants) {
+    for (const h of hashVariants) {
+      try {
+        ok = await ed.verifyAsync(sig, new TextEncoder().encode(`${req.method}\n${p}\n${ts}\n${h}`), pub)
+      } catch { ok = false }
+      if (ok) break outer
+    }
+  }
   if (!ok) {
     await logEvent(admin, {
       type: 'signature_fail', device_id: device.id, tenant_id: device.tenant_id,
@@ -198,6 +217,16 @@ async function entitlementsFor(
   // Super-admin override replaces the computed cap entirely, used to grant a
   // custom number of terminals to one license (e.g. supermarket tills).
   const seatOverride = tenant.desktop_seat_override as number | null
+  // Cloud Access: depot sync runs only while >=1 branch carries an
+  // unexpired entitlement. Mirrored into the lease so the shell can gate
+  // its sync worker without a second round trip; the sync function still
+  // re-checks server-side on every call.
+  const { count: caBranches } = await admin
+    .from('branches')
+    .select('id', { count: 'exact', head: true })
+    .eq('tenant_id', tenant.id)
+    .eq('cloud_access_enabled', true)
+    .gt('cloud_access_paid_until', new Date().toISOString())
   return {
     plan,
     license_type: hasPaidPlan ? 'subscription' : seats > 0 ? 'perpetual' : 'none',
@@ -211,6 +240,7 @@ async function entitlementsFor(
       local_users: true,
       ...(typeof tenant.features === 'object' && tenant.features ? tenant.features as object : {}),
     },
+    cloud_access: (caBranches || 0) > 0,
     plan_expires_at: (tenant.next_renewal_date as string) || (tenant.trial_ends_at as string) || null,
   }
 }

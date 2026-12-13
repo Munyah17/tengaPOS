@@ -81,6 +81,7 @@ const SuperAdminBackups = lazy(() => import('@/pages/admin/SuperAdminBackups'))
 const SuperAdminRoles = lazy(() => import('@/pages/admin/SuperAdminRoles'))
 const SuperAdminAnnouncements = lazy(() => import('@/pages/admin/SuperAdminAnnouncements'))
 const SuperAdminBroadcasts = lazy(() => import('@/pages/admin/SuperAdminBroadcasts'))
+const AdminCommunications = lazy(() => import('@/pages/admin/AdminCommunications'))
 const SuperAdminVersions = lazy(() => import('@/pages/admin/SuperAdminVersions'))
 const AdminUsers = lazy(() => import('@/pages/admin/AdminUsers'))
 const AdminFiscalRequests = lazy(() => import('@/pages/admin/AdminFiscalRequests'))
@@ -316,6 +317,7 @@ export default function App() {
             <Route path="support" element={<AdminSupport />} />
             <Route path="announcements" element={<SuperAdminAnnouncements />} />
             <Route path="broadcasts" element={<SuperAdminBroadcasts />} />
+            <Route path="communications" element={<AdminCommunications />} />
             <Route path="versions" element={<SuperAdminVersions />} />
             <Route path="audit-logs" element={<SuperAdminAudit />} />
             <Route path="api-keys" element={<SuperAdminApiKeys />} />

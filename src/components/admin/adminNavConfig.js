@@ -36,6 +36,7 @@ export const NAV_BY_ROLE = {
     { icon: Rocket, label: 'Version Tracker', path: '/admin/super/versions', group: 'COMMS' },
     { icon: Megaphone, label: 'Announcements', path: '/admin/super/announcements', group: 'COMMS' },
     { icon: Mail, label: 'Email Broadcasts', path: '/admin/super/broadcasts', group: 'COMMS' },
+    { icon: Mail, label: 'Communications', path: '/admin/super/communications', group: 'COMMS' },
 
     // SUPPORT
     { icon: LifeBuoy, label: 'Support Tickets', path: '/admin/super/support', group: 'SUPPORT' },

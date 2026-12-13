@@ -3,11 +3,16 @@
 // awaiting the Vendor's approval) via SMTP, the mailbox credentials the
 // business owner already has, not a new third-party service.
 //
-// Two call shapes:
+// Call shapes:
 //   { tenant_id, template, extra? } , one tenant, called right after a
 //                                      Super Admin decision or Vendor action
 //   { mode: 'daily_digest' }        , every tenant with something pending,
 //                                      called once daily by pg_cron
+//   { mode: 'smtp_test', to? }      , connectivity check from the
+//                                      Communications hub (platform staff)
+//   { mode: 'direct', to, subject, body } , ad-hoc mail sent from the
+//                                      dashboard (platform staff), logged to
+//                                      email_outbox like every other send
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { SMTPClient } from 'https://deno.land/x/denomailer@1.6.0/mod.ts'
@@ -179,12 +184,31 @@ const SENDER_OVERRIDE: Record<string, string> = {
   abandoned_signup_offer: 'sales@tengapos.co.zw',
 }
 
-async function sendMail(to: string, subject: string, body: string, senderOverride?: string) {
-  const host = Deno.env.get('SMTP_HOST')
-  const port = Number(Deno.env.get('SMTP_PORT') || 587)
-  const user = senderOverride || Deno.env.get('SMTP_USER')
-  const pass = Deno.env.get('SMTP_PASS')
-  const from = senderOverride || Deno.env.get('SMTP_FROM') || user
+// Credentials resolve env first, then platform_secrets (the
+// Communications hub plug-and-play store, service-role only). Setting a
+// secret via the admin portal overrides env without a redeploy.
+async function channelConfig(admin: ReturnType<typeof createClient>, envName: string) {
+  const env = Deno.env.get(envName)
+  if (env) return env
+  const { data } = await admin.from('platform_secrets').select('value').eq('name', envName.toLowerCase()).maybeSingle()
+  return data?.value || null
+}
+
+async function sendMail(to: string, subject: string, body: string, senderOverride?: string, admin?: ReturnType<typeof createClient>) {
+  const cfg = admin
+    ? {
+        host: await channelConfig(admin, 'SMTP_HOST'),
+        port: await channelConfig(admin, 'SMTP_PORT'),
+        user: await channelConfig(admin, 'SMTP_USER'),
+        pass: await channelConfig(admin, 'SMTP_PASS'),
+        from: await channelConfig(admin, 'SMTP_FROM'),
+      }
+    : { host: Deno.env.get('SMTP_HOST'), port: Deno.env.get('SMTP_PORT'), user: Deno.env.get('SMTP_USER'), pass: Deno.env.get('SMTP_PASS'), from: Deno.env.get('SMTP_FROM') }
+  const host = cfg.host
+  const port = Number(cfg.port || 587)
+  const user = senderOverride || cfg.user
+  const pass = cfg.pass
+  const from = senderOverride || cfg.from || user
   if (!host || !user || !pass) throw new Error('SMTP not configured')
 
   const client = new SMTPClient({
@@ -236,13 +260,55 @@ serve(async (req) => {
         if (!owner?.email) continue
         const t = template('pending_change_reminder', entry.name, { count: entry.lines.length, lines: entry.lines.join('\n') })
         try {
-          await sendMail(owner.email, t!.subject, t!.body)
+          await sendMail(owner.email, t!.subject, t!.body, undefined, admin)
           sent += 1
         } catch (err) {
           errors.push(`${tenantId}: ${err instanceof Error ? err.message : String(err)}`)
         }
       }
       return json({ sent, tenants: byTenant.size, errors })
+    }
+
+    // Communications hub: SMTP connectivity check. Sends a probe to the
+    // caller's own mailbox (or `to`), and surfaces the real failure
+    // reason, this is the one place the error detail is the point.
+    if (body.mode === 'smtp_test') {
+      const to = body.to || Deno.env.get('SMTP_FROM') || Deno.env.get('SMTP_USER')
+      if (!to) return json({ error: 'No test recipient' }, 400)
+      try {
+        await sendMail(
+          to,
+          'tengaPOS email server test',
+          `SMTP test from the tengaPOS Communications hub.\n\nTime: ${new Date().toISOString()}\nIf you can read this, outbound mail is working.`,
+          undefined,
+          admin,
+        )
+        return json({ ok: true, to })
+      } catch (err) {
+        return json({ ok: false, error: err instanceof Error ? err.message : String(err) })
+      }
+    }
+
+    // Communications hub: ad-hoc mail from the dashboard (compose /
+    // reply). Logged to email_outbox so the Sent tab shows it with the
+    // same timestamps as every other send.
+    if (body.mode === 'direct') {
+      const { to, subject, body: mailBody } = body
+      if (!to || !subject || !mailBody) return json({ error: 'to, subject and body are required' }, 400)
+      const { data: logRow } = await admin
+        .from('email_outbox')
+        .insert({ tenant_id: null, template: 'direct', extra: { to, subject }, status: 'pending' })
+        .select('id')
+        .single()
+      try {
+        await sendMail(to, subject, mailBody, undefined, admin)
+        if (logRow) await admin.from('email_outbox').update({ status: 'sent', sent_at: new Date().toISOString() }).eq('id', logRow.id)
+        return json({ sent: true })
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err)
+        if (logRow) await admin.from('email_outbox').update({ status: 'dead', last_error: msg }).eq('id', logRow.id)
+        return json({ sent: false, error: msg }, 500)
+      }
     }
 
     const { tenant_id, template: templateName, extra } = body
@@ -269,7 +335,7 @@ serve(async (req) => {
     })
     if (!t) return json({ error: `Unknown template ${templateName}` }, 400)
 
-    await sendMail(recipient, t.subject, t.body, SENDER_OVERRIDE[templateName])
+    await sendMail(recipient, t.subject, t.body, SENDER_OVERRIDE[templateName], admin)
     return json({ sent: true })
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err)

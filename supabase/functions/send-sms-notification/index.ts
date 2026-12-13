@@ -55,9 +55,18 @@ serve(async (req) => {
     const to = normalizePhone(phone)
     if (!to) return json({ error: 'Invalid phone number', skipped: true }, 200)
 
-    const apiUrl = Deno.env.get('SMS_API_URL')
-    const apiKey = Deno.env.get('SMS_API_KEY')
-    const senderId = Deno.env.get('SMS_SENDER_ID') || 'tengaPOS'
+    // Env first, then platform_secrets (Communications hub plug-and-play,
+    // service-role only) -- secrets set in the admin portal override env
+    // without a redeploy.
+    const secret = async (envName: string) => {
+      const env = Deno.env.get(envName)
+      if (env) return env
+      const { data } = await admin.from('platform_secrets').select('value').eq('name', envName.toLowerCase()).maybeSingle()
+      return data?.value || null
+    }
+    const apiUrl = await secret('SMS_API_URL')
+    const apiKey = await secret('SMS_API_KEY')
+    const senderId = (await secret('SMS_SENDER_ID')) || 'tengaPOS'
     if (!apiUrl || !apiKey) {
       // Not an error -- the expected state until an SMS provider is
       // chosen and its secrets are set. Callers treat skipped as a

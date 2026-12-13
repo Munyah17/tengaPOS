@@ -81,9 +81,18 @@ serve(async (req) => {
     const templateEnvKey = TEMPLATE_ENV_KEYS[template]
     if (!templateEnvKey) return json({ error: `Unknown template ${template}` }, 400)
 
-    const accessToken = Deno.env.get('WHATSAPP_ACCESS_TOKEN')
-    const phoneNumberId = Deno.env.get('WHATSAPP_PHONE_NUMBER_ID')
-    const templateName = Deno.env.get(templateEnvKey)
+    // Env first, then platform_secrets (Communications hub plug-and-play,
+    // service-role only) -- secrets set in the admin portal override env
+    // without a redeploy.
+    const secret = async (envName: string) => {
+      const env = Deno.env.get(envName)
+      if (env) return env
+      const { data } = await admin.from('platform_secrets').select('value').eq('name', envName.toLowerCase()).maybeSingle()
+      return data?.value || null
+    }
+    const accessToken = await secret('WHATSAPP_ACCESS_TOKEN')
+    const phoneNumberId = await secret('WHATSAPP_PHONE_NUMBER_ID')
+    const templateName = await secret(templateEnvKey)
     if (!accessToken || !phoneNumberId || !templateName) {
       // Not an error -- this is the expected state until WhatsApp is set
       // up and this specific template is approved. The cron caller
