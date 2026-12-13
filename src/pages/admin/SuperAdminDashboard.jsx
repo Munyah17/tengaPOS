@@ -40,6 +40,10 @@ export default function SuperAdminDashboard() {
       if (tenantsError) throw tenantsError
 
       const all = tenants || []
+      // A "tenant" is a business that actually trades: active or suspended.
+      // Pending/stalled are applications (potential tenants, not tenants);
+      // rejected/deleted are archive data kept for records, never counted.
+      const live = all.filter((t) => t.status === 'active' || t.status === 'suspended')
       const pendingList = all.filter((t) => t.status === 'pending')
       const active = all.filter((t) => t.status === 'active')
 
@@ -51,14 +55,14 @@ export default function SuperAdminDashboard() {
       }, 0)
 
       setMetrics({
-        totalTenants: all.length,
+        totalTenants: live.length,
         pendingTenants: pendingList.length,
         activeTenants: active.length,
         monthlyRecurring: monthly.toFixed(2),
         openTickets: openTickets || 0,
       })
       setPending(pendingList)
-      setRecentTenants(all.slice(0, 5))
+      setRecentTenants(live.slice(0, 5))
       setTechnicians(techs || [])
     } catch (err) {
       toast.error(err.message || 'Failed to load metrics')

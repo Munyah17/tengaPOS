@@ -28,6 +28,11 @@ export default function Register() {
     if (!form.phone.trim()) { toast.error('Phone number is required'); return }
     const whatsappNumber = sameAsPhone ? form.phone : form.whatsappNumber
     if (!whatsappNumber.trim()) { toast.error('WhatsApp number is required'); return }
+    // Marketing must be able to identify and reach every signup -- core
+    // business + location are required, not optional details.
+    if (!form.industry) { toast.error('Please select your core business'); return }
+    if (!form.location.trim()) { toast.error('Business location is required'); return }
+    if (!form.workAddress.trim()) { toast.error('Business address is required'); return }
     setLoading(true)
     try {
       const data = await signUp(form.email, form.password, form.name, form.businessName, form.businessType, form.phone, {
@@ -132,6 +137,46 @@ export default function Register() {
             </div>
 
             <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-300">Core Business</label>
+              <select
+                value={form.industry}
+                onChange={update('industry')}
+                className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                required
+              >
+                <option value="" className="bg-slate-900">Select…</option>
+                {INDUSTRIES.map((i) => (
+                  <option key={i.key} value={i.key} className="bg-slate-900">{i.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-300">Business Location</label>
+              <input
+                type="text"
+                value={form.location}
+                onChange={update('location')}
+                className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder-slate-500 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                placeholder="e.g. Harare"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-300">Business Address</label>
+              <input
+                type="text"
+                value={form.workAddress}
+                onChange={update('workAddress')}
+                className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder-slate-500 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                placeholder="Shop address"
+                required
+              />
+              <p className="mt-1 text-xs text-slate-500">Where we'd deliver hardware or visit you</p>
+            </div>
+
+            <div>
               <label className="mb-1.5 block text-sm font-medium text-slate-300">Email</label>
               <input
                 type="email"
@@ -195,29 +240,6 @@ export default function Register() {
 
             {showMore && (
               <div className="space-y-4 rounded-xl border border-white/10 bg-white/5 p-4">
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-slate-300">Industry</label>
-                  <select
-                    value={form.industry}
-                    onChange={update('industry')}
-                    className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-                  >
-                    <option value="" className="bg-slate-900">Select…</option>
-                    {INDUSTRIES.map((i) => (
-                      <option key={i.key} value={i.key} className="bg-slate-900">{i.label}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-slate-300">Location</label>
-                  <input
-                    type="text"
-                    value={form.location}
-                    onChange={update('location')}
-                    className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder-slate-500 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-                    placeholder="e.g. Harare"
-                  />
-                </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="mb-1.5 block text-sm font-medium text-slate-300">Branches planned</label>
@@ -255,16 +277,6 @@ export default function Register() {
                     <option value="byod" className="bg-slate-900">BYOD (use your own device)</option>
                     <option value="combo" className="bg-slate-900">Hardware Combo (tablet + printer)</option>
                   </select>
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-slate-300">Work Address</label>
-                  <input
-                    type="text"
-                    value={form.workAddress}
-                    onChange={update('workAddress')}
-                    className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder-slate-500 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-                    placeholder="Shop address"
-                  />
                 </div>
                 <div>
                   <label className="mb-1.5 block text-sm font-medium text-slate-300">Work Contact</label>
