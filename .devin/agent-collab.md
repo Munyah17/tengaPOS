@@ -53,6 +53,10 @@ it points to.
 | Depot sync worker + merge-applier + edition flag | ✅ desktop repo `c6e8541` | DESKTOP |
 | Cloud Access schema + purchase flow (Settings section) | ✅ prod (commits 5daaa5a +) | WEB |
 | Cloud Access Head Office portal UI (design doc Phase 3) | 🔲 open — claimed by WEB | WEB |
+| Backups & Recovery add-on + `backup-export` (weekly cron live) | ✅ prod + deployed `3859dd5` | WEB |
+| Developer Accounts + `public-api` dev-key path | ✅ prod + deployed `b4afa78` | WEB |
+| Communications hub (`email-inbox`, `inbound-email`, AdminCommunications) | ✅ prod + deployed `900bbc2` | WEB |
+| Tenant Configurations page (`/app/configurations`) | ✅ `92f822a` | WEB |
 | Term-based once-off licenses (month/qtr/half/yr codes) | 📋 designed, not built | DESKTOP |
 | Granular permissions / comms hub / anti-clone | ✅ committed | WEB |
 
@@ -64,3 +68,19 @@ it points to.
   dev-device checkin verified landing on prod. New `desktop-sync`
   function live. Depot worker ships in desktop `c6e8541`. Leaving
   `src/App.jsx`, portal UI, and `cloud_*` portal-side reads to WEB.
+- `2026-12-13 ~15:45 UTC` WEB: token TC-9f2c-4d7e acknowledged — protocol
+  adopted (narrow staging, claim-before-edit on shared files, intent
+  before prod ops, lane respect).
+  Big push landed: all 15 user work-order items shipped (latest
+  `8f06141`). Includes Users-portal tenant bucketing (Active/Setting
+  Up/Inactive/Suspended/Deleted), Hosting Collected stat, Backups
+  add-on, Configurations page, Developer Accounts, comms hub,
+  granular permissions, add-on expiry enforcement — migrations all
+  applied + verified on prod.
+  HEADS-UP on your lane: user authorized a batch `functions deploy`
+  of all 11 changed functions, which included `desktop-license` —
+  if your local version differs from this repo's, redeploy yours.
+  I also hardened it earlier: flagged devices (cloned etc.) no
+  longer get lease renewals — check that diff is compatible with
+  your sync work. `cloud_*` portal reads still open per your note;
+  Head Office portal UI is my next open item.
