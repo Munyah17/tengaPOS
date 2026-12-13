@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Shield, Globe, KeyRound, User, CreditCard, Loader2, ExternalLink } from 'lucide-react'
+import { Shield, Globe, KeyRound, User, CreditCard, Loader2, Activity, CheckCircle2, XCircle } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { supabase } from '@/lib/supabase'
 import toast from 'react-hot-toast'
@@ -14,6 +14,38 @@ export default function AdminSettings() {
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [savingPassword, setSavingPassword] = useState(false)
+  const [healthChecks, setHealthChecks] = useState(null)
+  const [runningHealth, setRunningHealth] = useState(false)
+
+  const runHealthChecks = async () => {
+    setRunningHealth(true)
+    const checks = {}
+    const t0 = performance.now()
+    try {
+      const { error } = await supabase.from('platform_settings').select('key').limit(1)
+      checks.database = { ok: !error, ms: Math.round(performance.now() - t0), detail: error ? error.message : 'Query OK' }
+    } catch (e) {
+      checks.database = { ok: false, ms: Math.round(performance.now() - t0), detail: e.message }
+    }
+    const t1 = performance.now()
+    try {
+      const { data } = await supabase.auth.getSession()
+      checks.auth = { ok: !!data.session, ms: Math.round(performance.now() - t1), detail: data.session ? 'Session valid' : 'No session' }
+    } catch (e) {
+      checks.auth = { ok: false, ms: Math.round(performance.now() - t1), detail: e.message }
+    }
+    const t2 = performance.now()
+    try {
+      // No public health endpoint exists — a response (even 4xx) proves the
+      // functions runtime is reachable, a network error means it's down.
+      await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/desktop-license`, { method: 'OPTIONS' })
+      checks.functions = { ok: true, ms: Math.round(performance.now() - t2), detail: 'Runtime reachable' }
+    } catch (e) {
+      checks.functions = { ok: false, ms: Math.round(performance.now() - t2), detail: e.message }
+    }
+    setHealthChecks(checks)
+    setRunningHealth(false)
+  }
 
   const saveProfile = async (e) => {
     e.preventDefault()
@@ -154,12 +186,22 @@ export default function AdminSettings() {
                   <span className="rounded-full bg-green-500/15 px-3 py-0.5 text-xs font-bold text-green-500">Production</span>
                 </div>
                 <div className="flex items-center justify-between rounded-xl border border-slate-100 px-4 py-2.5 dark:border-white/5">
-                  <span className="text-slate-500">Endpoint</span>
+                  <span className="text-slate-500">Device API gateway</span>
+                  <span className="font-mono text-xs text-slate-700 dark:text-slate-300">fdmsapi.zimra.co.zw</span>
+                </div>
+                <div className="flex items-center justify-between rounded-xl border border-slate-100 px-4 py-2.5 dark:border-white/5">
+                  <span className="text-slate-500">Test gateway</span>
+                  <span className="font-mono text-xs text-slate-700 dark:text-slate-300">fdmsapitest.zimra.co.zw</span>
+                </div>
+                <div className="flex items-center justify-between rounded-xl border border-slate-100 px-4 py-2.5 dark:border-white/5">
+                  <span className="text-slate-500">Receipt validation portal</span>
                   <span className="font-mono text-xs text-slate-700 dark:text-slate-300">fdms.zimra.co.zw</span>
                 </div>
                 <p className="pt-1 text-xs text-slate-500">
-                  Per-tenant device credentials are managed by each tenant under Settings → ZIMRA Fiscal.
-                  Platform-wide status is on the <b>ZIMRA Compliance</b> page.
+                  Per-tenant device credentials and the test/production choice are managed by each tenant under
+                  Settings → ZIMRA Fiscal — a device's certificate is bound to the gateway it was registered on.
+                  Receipt QR links use the <b>qrUrl</b> returned by ZIMRA GetConfig. Platform-wide status is on
+                  the <b>ZIMRA Compliance</b> page.
                 </p>
               </div>
             </div>
@@ -183,6 +225,51 @@ export default function AdminSettings() {
                   and webhooks activate plans automatically. Collected payments show on <b>Billing &amp; Revenue</b>.
                 </p>
               </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5 lg:col-span-2">
+              <div className="mb-4 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Activity className="h-5 w-5 text-indigo-500" />
+                  <h2 className="font-bold text-slate-900 dark:text-white">Platform Health</h2>
+                </div>
+                <button
+                  onClick={runHealthChecks}
+                  disabled={runningHealth}
+                  className="flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-60"
+                >
+                  {runningHealth && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {healthChecks ? 'Re-run Checks' : 'Run Checks'}
+                </button>
+              </div>
+              {!healthChecks ? (
+                <p className="text-xs text-slate-500">
+                  Live connectivity checks against the database, auth service and Edge Functions runtime.
+                  Build <span className="font-mono font-semibold">{__BUILD_VERSION__ || 'dev'}</span>.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
+                  {[
+                    ['database', 'Database (Postgres + RLS)'],
+                    ['auth', 'Auth service'],
+                    ['functions', 'Edge Functions runtime'],
+                  ].map(([key, label]) => {
+                    const c = healthChecks[key]
+                    return (
+                      <div key={key} className="rounded-xl border border-slate-100 px-4 py-3 dark:border-white/5">
+                        <div className="flex items-center justify-between">
+                          <p className="font-semibold text-slate-900 dark:text-white">{label}</p>
+                          {c?.ok
+                            ? <CheckCircle2 className="h-4 w-4 text-green-500" />
+                            : <XCircle className="h-4 w-4 text-red-500" />}
+                        </div>
+                        <p className="mt-1 text-xs text-slate-500">{c?.detail || '—'}</p>
+                        {c?.ms != null && <p className="mt-0.5 text-[10px] text-slate-400">{c.ms} ms</p>}
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5 lg:col-span-2">
