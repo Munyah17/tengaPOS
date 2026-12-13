@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Monitor, RefreshCw, ShieldAlert, Ban, Trash2, PauseCircle, Eye,
+  Monitor, RefreshCw, ShieldAlert, Ban, Trash2, PauseCircle, Eye, EyeOff,
   AlertTriangle, FileText, Plus, Copy, Check, Scale, Download,
   KeyRound, X, Package, Upload, Store,
 } from 'lucide-react'
@@ -112,6 +112,7 @@ export default function SuperAdminDesktopFleet() {
   const [dealerDevices, setDealerDevices] = useState([])
   const [seatInput, setSeatInput] = useState('')
   const [seatSaving, setSeatSaving] = useState(false)
+  const [revealedCodes, setRevealedCodes] = useState(new Set())
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -555,61 +556,128 @@ export default function SuperAdminDesktopFleet() {
             {licenses.purchases.length === 0 ? (
               <p className="px-5 py-10 text-center text-sm text-slate-500">No purchases yet</p>
             ) : (
-              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-                {licenses.purchases.map((p) => (
-                  <li key={p.id} className="flex flex-wrap items-center gap-4 px-5 py-3">
-                    <KeyRound className="h-4 w-4 text-slate-400" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-bold text-slate-900 dark:text-white">{p.tenants?.name || '-'}</span>
-                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${PURCHASE_STYLES[p.status]}`}>{p.status}</span>
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-500 dark:bg-slate-800">
-                          {p.source === 'staff' ? 'staff-issued' : 'self-purchase'}
-                        </span>
-                      </div>
-                      <div className="mt-0.5 flex flex-wrap gap-x-4 text-xs text-slate-500">
-                        <span>${Number(p.amount).toFixed(2)} {p.currency}</span>
-                        {p.desktop_activation_codes?.code_hint && <span className="font-mono">TGA-••••-{p.desktop_activation_codes.code_hint}</span>}
-                        <span>{fmt(p.created_at)}</span>
-                        {p.paid_at && <span>paid {fmt(p.paid_at)}</span>}
-                        {p.payment_ref && <span>ref {p.payment_ref}</span>}
-                      </div>
-                    </div>
-                    {p.status === 'pending' && (
-                      <button onClick={() => markPaid(p.id)}
-                        className="rounded-xl bg-green-600 px-3 py-2 text-xs font-bold text-white hover:bg-green-700">
-                        Mark Paid
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-left text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:bg-slate-800/50">
+                      <th className="px-5 py-3">Business</th>
+                      <th className="px-4 py-3">Type</th>
+                      <th className="px-4 py-3">Amount</th>
+                      <th className="px-4 py-3">Code</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3">Created</th>
+                      <th className="px-4 py-3">Paid</th>
+                      <th className="px-4 py-3 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {licenses.purchases.map((p) => (
+                      <tr key={p.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50 dark:border-slate-800/60 dark:hover:bg-slate-800/40">
+                        <td className="px-5 py-3 font-bold text-slate-900 dark:text-white">{p.tenants?.name || '-'}</td>
+                        <td className="px-4 py-3">
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-500 dark:bg-slate-800">
+                            {p.source === 'staff' ? 'staff-issued' : 'self-purchase'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
+                          ${Number(p.amount).toFixed(2)} {p.currency}
+                          {p.payment_ref && <div className="text-[10px] text-slate-400">ref {p.payment_ref}</div>}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-xs text-slate-500">
+                          {p.desktop_activation_codes?.code_hint ? `TGA-••••-${p.desktop_activation_codes.code_hint}` : '—'}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${PURCHASE_STYLES[p.status]}`}>{p.status}</span>
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-500">{fmt(p.created_at)}</td>
+                        <td className="px-4 py-3 text-xs text-slate-500">{p.paid_at ? fmt(p.paid_at) : '—'}</td>
+                        <td className="px-4 py-3 text-right">
+                          {p.status === 'pending' && (
+                            <button onClick={() => markPaid(p.id)}
+                              className="rounded-xl bg-green-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-green-700">
+                              Mark Paid
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
             <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
               <h2 className="font-bold text-slate-900 dark:text-white">All Activation Codes</h2>
+              <p className="text-xs text-slate-500">Codes are stored hashed; the eye reveals the vaulted plaintext for codes issued after the vault existed</p>
             </div>
             {licenses.codes.length === 0 ? (
               <p className="px-5 py-10 text-center text-sm text-slate-500">No codes issued yet</p>
             ) : (
-              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-                {licenses.codes.map((c) => (
-                  <li key={c.id} className="flex flex-wrap items-center gap-4 px-5 py-2.5 text-xs">
-                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200">TGA-••••-{c.code_hint}</span>
-                    <span className="font-semibold text-slate-600 dark:text-slate-400">{c.tenants?.name || '-'}</span>
-                    {c.desktop_distributors?.name && (
-                      <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-bold text-brand-700 dark:bg-brand-900/30 dark:text-brand-300">
-                        {c.desktop_distributors.name} · {c.uses}/{c.max_uses}
-                      </span>
-                    )}
-                    <span className="text-slate-500">{c.label}</span>
-                    <span className={`ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${STATUS_STYLES[c.status] || 'bg-slate-100 text-slate-500'}`}>{c.status}</span>
-                    <span className="text-slate-400">{fmt(c.created_at)}</span>
-                  </li>
-                ))}
-              </ul>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-left text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:bg-slate-800/50">
+                      <th className="px-5 py-3">Code</th>
+                      <th className="px-4 py-3">Business</th>
+                      <th className="px-4 py-3">Label</th>
+                      <th className="px-4 py-3">Distributor</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3">Valid Until</th>
+                      <th className="px-4 py-3">Issued</th>
+                      <th className="px-4 py-3"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {licenses.codes.map((c) => {
+                      const revealed = revealedCodes.has(c.id)
+                      return (
+                        <tr key={c.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50 dark:border-slate-800/60 dark:hover:bg-slate-800/40">
+                          <td className="px-5 py-2.5">
+                            <span className="font-mono text-xs font-bold text-slate-800 dark:text-slate-200">
+                              {revealed && c.code ? c.code : `TGA-••••-${c.code_hint}`}
+                            </span>
+                          </td>
+                          <td className="px-4 py-2.5 text-xs font-semibold text-slate-600 dark:text-slate-400">{c.tenants?.name || '-'}</td>
+                          <td className="px-4 py-2.5 text-xs text-slate-500">{c.label || '—'}</td>
+                          <td className="px-4 py-2.5">
+                            {c.desktop_distributors?.name ? (
+                              <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-bold text-brand-700 dark:bg-brand-900/30 dark:text-brand-300">
+                                {c.desktop_distributors.name} · {c.uses}/{c.max_uses}
+                              </span>
+                            ) : <span className="text-xs text-slate-400">—</span>}
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${STATUS_STYLES[c.status] || 'bg-slate-100 text-slate-500'}`}>{c.status}</span>
+                          </td>
+                          <td className="px-4 py-2.5 text-xs text-slate-500">{c.valid_until ? new Date(c.valid_until).toLocaleDateString('en-GB') : fmt(c.expires_at)}</td>
+                          <td className="px-4 py-2.5 text-xs text-slate-400">{fmt(c.created_at)}</td>
+                          <td className="px-4 py-2.5">
+                            {c.code ? (
+                              <button
+                                onClick={() => setRevealedCodes((prev) => {
+                                  const next = new Set(prev)
+                                  next.has(c.id) ? next.delete(c.id) : next.add(c.id)
+                                  return next
+                                })}
+                                title={revealed ? 'Hide license code' : 'Reveal license code'}
+                                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                              >
+                                {revealed ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                              </button>
+                            ) : (
+                              <span title="Issued before the code vault existed — only the hint is available" className="inline-block p-1.5 text-slate-300 dark:text-slate-600">
+                                <EyeOff className="h-3.5 w-3.5" />
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
         </div>

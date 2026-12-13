@@ -714,6 +714,8 @@ serve(async (req) => {
         .select('id, label, status, expires_at, created_at')
         .single()
       if (insErr) return err('create_failed', insErr.message, 500)
+      // Vault the plaintext for admin/vendor re-display (service-role only).
+      await admin.from('desktop_activation_code_values').insert({ code_id: row.id, code })
       await logEvent(admin, { type: 'license_issued', tenant_id: tenantId, detail: { code_id: row.id, label: row.label, by: 'tenant' }, ip: clientIp(req) })
       return json({ code, code_id: row.id, label: row.label, expires_at: row.expires_at }, 201)
     }
@@ -765,6 +767,7 @@ serve(async (req) => {
         })
         .select('id').single()
       if (cErr) return err('create_failed', cErr.message, 500)
+      await admin.from('desktop_activation_code_values').insert({ code_id: codeRow.id, code })
       const { data: purchase, error: pErr } = await admin
         .from('desktop_license_purchases')
         .insert({
@@ -990,6 +993,7 @@ serve(async (req) => {
         .select('id, label, expires_at')
         .single()
       if (insErr) return err('create_failed', insErr.message, 500)
+      await admin.from('desktop_activation_code_values').insert({ code_id: row.id, code })
       await logEvent(admin, { type: 'license_issued', tenant_id: body.tenant_id, detail: { code_id: row.id, label: row.label, by: 'staff', ttl_minutes: ttl }, ip: clientIp(req) })
       // Staff-issued = already paid, $0, shows in the unified admin feed.
       await admin.from('desktop_license_purchases').insert({
@@ -1005,9 +1009,16 @@ serve(async (req) => {
         .select('*, tenants(name), desktop_activation_codes(code_hint, label, status, consumed_at)')
         .order('created_at', { ascending: false }).limit(500)
       const { data: codes } = await admin.from('desktop_activation_codes')
-        .select('id, tenant_id, code_hint, label, status, expires_at, consumed_at, created_at, distributor_id, uses, max_uses, valid_until, tenants(name), desktop_distributors(name)')
+        .select('id, tenant_id, code_hint, label, status, expires_at, consumed_at, created_at, distributor_id, uses, max_uses, valid_until, tenants(name), desktop_distributors(name), desktop_activation_code_values(code)')
         .order('created_at', { ascending: false }).limit(500)
-      return json({ purchases: purchases || [], codes: codes || [] })
+      // Flatten the vaulted plaintext: codes issued before the vault table
+      // existed just come back with code: null and keep showing the hint.
+      const codesFlat = (codes || []).map((c) => ({
+        ...c,
+        code: c.desktop_activation_code_values?.code ?? null,
+        desktop_activation_code_values: undefined,
+      }))
+      return json({ purchases: purchases || [], codes: codesFlat })
     }
 
     const purchMatch = path.match(/^\/v1\/admin\/licenses\/purchases\/([\w-]+)$/)
@@ -1188,6 +1199,7 @@ serve(async (req) => {
         })
         .select('id').single()
       if (insErr) return err('create_failed', insErr.message, 500)
+      await admin.from('desktop_activation_code_values').insert({ code_id: row.id, code })
       await logEvent(admin, {
         type: 'license_issued', tenant_id,
         detail: { kind: 'volume', distributor_id, max_devices: seats, valid_until, code_id: row.id },

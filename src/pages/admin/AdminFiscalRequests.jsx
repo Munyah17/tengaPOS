@@ -1,25 +1,25 @@
 import { useEffect, useState } from 'react'
-import { Cpu, CheckCircle, XCircle, Clock, Banknote, Zap } from 'lucide-react'
+import { CheckCircle, XCircle, Clock, Banknote } from 'lucide-react'
+import AddonTenantTable from '@/components/admin/AddonTenantTable'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/authStore'
 import toast from 'react-hot-toast'
 
 const PERIOD_MONTHS = { monthly: 1, quarterly: 3, halfyear: 6, yearly: 12 }
 const PERIOD_LABEL = { monthly: 'Monthly', quarterly: '3 Months', halfyear: '6 Months', yearly: 'Yearly' }
+const PERIODS = Object.entries(PERIOD_MONTHS).map(([key, months]) => ({ key, months, label: PERIOD_LABEL[key] }))
 
 export default function AdminFiscalRequests() {
   const { user } = useAuthStore()
   const [requests, setRequests] = useState([])
   const [tenants, setTenants] = useState([])
   const [loading, setLoading] = useState(true)
-  const [assignTenant, setAssignTenant] = useState('')
-  const [assignPeriod, setAssignPeriod] = useState('monthly')
   const [working, setWorking] = useState(false)
 
   const load = async () => {
     const [{ data: reqs }, { data: tenantData }] = await Promise.all([
       supabase.from('fiscalisation_requests').select('*, tenants(name, slug, features)').order('created_at', { ascending: false }).limit(100),
-      supabase.from('tenants').select('id, name, features').eq('status', 'active').order('name'),
+      supabase.from('tenants').select('id, name, features, fiscal_expires_at').eq('status', 'active').order('name'),
     ])
     setRequests(reqs || [])
     setTenants(tenantData || [])
@@ -67,13 +67,11 @@ export default function AdminFiscalRequests() {
     }
   }
 
-  const manualAssign = async () => {
-    if (!assignTenant) { toast.error('Select a business'); return }
+  const activateFor = async (tenant, months) => {
     setWorking(true)
     try {
-      const t = tenants.find((x) => x.id === assignTenant)
-      await activateFiscal(assignTenant, PERIOD_MONTHS[assignPeriod], t?.name)
-      toast.success(`Fiscalisation manually activated for ${t?.name}`)
+      await activateFiscal(tenant.id, months, tenant.name)
+      toast.success(`Fiscalisation activated for ${tenant.name}`)
       load()
     } catch (err) {
       toast.error(err.message)
@@ -82,23 +80,23 @@ export default function AdminFiscalRequests() {
     }
   }
 
-  const suspendFiscal = async (tenantId, name) => {
+  const suspendFor = async (tenant) => {
     setWorking(true)
     try {
-      const { data: t } = await supabase.from('tenants').select('features').eq('id', tenantId).single()
+      const { data: t } = await supabase.from('tenants').select('features').eq('id', tenant.id).single()
       await supabase
         .from('tenants')
         .update({ features: { ...(t?.features || {}), fiscalisation: false }, fiscal_expires_at: null })
-        .eq('id', tenantId)
+        .eq('id', tenant.id)
       await supabase.from('audit_logs').insert({
         actor_id: user?.id,
         actor_email: user?.email,
         action: 'fiscalisation_suspended',
         target_type: 'tenant',
-        target_id: tenantId,
-        details: { tenant_name: name },
+        target_id: tenant.id,
+        details: { tenant_name: tenant.name },
       })
-      toast.success(`Fiscalisation suspended for ${name}`)
+      toast.success(`Fiscalisation suspended for ${tenant.name}`)
       load()
     } catch (err) {
       toast.error(err.message)
@@ -108,7 +106,6 @@ export default function AdminFiscalRequests() {
   }
 
   const pending = requests.filter((r) => r.status === 'pending')
-  const fiscalActive = tenants.filter((t) => t.features?.fiscalisation === true)
 
   return (
     <div className="p-4 sm:p-6">
@@ -160,68 +157,18 @@ export default function AdminFiscalRequests() {
         )}
       </div>
 
-      {/* Manual assignment */}
-      <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
-        <div className="mb-3 flex items-center gap-2">
-          <Zap className="h-5 w-5 text-indigo-500" />
-          <h2 className="font-bold text-slate-900 dark:text-white">Manual Activation (no request needed)</h2>
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <select
-            value={assignTenant}
-            onChange={(e) => setAssignTenant(e.target.value)}
-            className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none dark:border-white/10 dark:bg-slate-800 dark:text-white"
-          >
-            <option value="">- Select business -</option>
-            {tenants.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}{t.features?.fiscalisation ? ' (already active)' : ''}
-              </option>
-            ))}
-          </select>
-          <select
-            value={assignPeriod}
-            onChange={(e) => setAssignPeriod(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none dark:border-white/10 dark:bg-slate-800 dark:text-white"
-          >
-            {Object.entries(PERIOD_LABEL).map(([k, v]) => (
-              <option key={k} value={k}>{v}</option>
-            ))}
-          </select>
-          <button
-            onClick={manualAssign}
-            disabled={working}
-            className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-60"
-          >
-            Activate
-          </button>
-        </div>
-      </div>
-
-      {/* Active fiscal tenants */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
-        <div className="mb-3 flex items-center gap-2">
-          <Cpu className="h-5 w-5 text-green-500" />
-          <h2 className="font-bold text-slate-900 dark:text-white">Active Fiscalisation ({fiscalActive.length})</h2>
-        </div>
-        {fiscalActive.length === 0 ? (
-          <p className="py-4 text-center text-sm text-slate-500">No tenants have the add-on active yet.</p>
-        ) : (
-          <div className="space-y-2">
-            {fiscalActive.map((t) => (
-              <div key={t.id} className="flex items-center gap-3 rounded-xl border border-slate-100 px-4 py-2.5 dark:border-white/5">
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900 dark:text-white">{t.name}</span>
-                <button
-                  onClick={() => suspendFiscal(t.id, t.name)}
-                  disabled={working}
-                  className="rounded-lg bg-red-600/10 px-3 py-1.5 text-xs font-semibold text-red-500 hover:bg-red-600/20 disabled:opacity-60"
-                >
-                  Suspend
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
+      {/* All tenants, searchable, with per-row Activate/Suspend switch */}
+      <div className="mb-6">
+        <AddonTenantTable
+          tenants={tenants}
+          featureKey="fiscalisation"
+          expiryKey="fiscal_expires_at"
+          periods={PERIODS}
+          label="ZIMRA Fiscalisation"
+          onActivate={activateFor}
+          onSuspend={suspendFor}
+          working={working}
+        />
       </div>
 
       {/* History */}

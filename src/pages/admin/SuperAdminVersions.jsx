@@ -50,8 +50,14 @@ export default function SuperAdminVersions() {
       .limit(50)
     setVersions(data || [])
     setLoading(false)
-    if (data?.[0]) setVersion(suggestNextVersion(data[0].version))
-    else setVersion('v1.0')
+    // Prefill from the live build number -- the changelog version should
+    // track the code that's actually shipping, not just the last entry
+    // typed here. Only bump past it if a newer one was already published.
+    const buildVer = `v${__BUILD_VERSION__}`
+    const latest = data?.[0]?.version
+    const buildNum = Number(__BUILD_VERSION__)
+    const latestNum = Number(/^v?(\d+(?:\.\d+)?)/.exec(latest || '')?.[1])
+    setVersion(Number.isFinite(latestNum) && latestNum >= buildNum ? suggestNextVersion(latest) : buildVer)
   }
 
   useEffect(() => { load() }, [])

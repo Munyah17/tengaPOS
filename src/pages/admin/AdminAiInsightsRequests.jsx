@@ -1,25 +1,25 @@
 import { useEffect, useState } from 'react'
-import { Sparkles, CheckCircle, XCircle, Clock, Banknote, Zap } from 'lucide-react'
+import { CheckCircle, XCircle, Clock, Banknote } from 'lucide-react'
+import AddonTenantTable from '@/components/admin/AddonTenantTable'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/authStore'
 import toast from 'react-hot-toast'
 
 const PERIOD_MONTHS = { monthly: 1, quarterly: 3, halfyear: 6, yearly: 12 }
 const PERIOD_LABEL = { monthly: 'Monthly', quarterly: '3 Months', halfyear: '6 Months', yearly: 'Yearly' }
+const PERIODS = Object.entries(PERIOD_MONTHS).map(([key, months]) => ({ key, months, label: PERIOD_LABEL[key] }))
 
 export default function AdminAiInsightsRequests() {
   const { user } = useAuthStore()
   const [requests, setRequests] = useState([])
   const [tenants, setTenants] = useState([])
   const [loading, setLoading] = useState(true)
-  const [assignTenant, setAssignTenant] = useState('')
-  const [assignPeriod, setAssignPeriod] = useState('monthly')
   const [working, setWorking] = useState(false)
 
   const load = async () => {
     const [{ data: reqs }, { data: tenantData }] = await Promise.all([
       supabase.from('ai_insights_requests').select('*, tenants(name, slug, features)').order('created_at', { ascending: false }).limit(100),
-      supabase.from('tenants').select('id, name, features').eq('status', 'active').order('name'),
+      supabase.from('tenants').select('id, name, features, ai_insights_expires_at').eq('status', 'active').order('name'),
     ])
     setRequests(reqs || [])
     setTenants(tenantData || [])
@@ -67,13 +67,11 @@ export default function AdminAiInsightsRequests() {
     }
   }
 
-  const manualAssign = async () => {
-    if (!assignTenant) { toast.error('Select a business'); return }
+  const activateFor = async (tenant, months) => {
     setWorking(true)
     try {
-      const t = tenants.find((x) => x.id === assignTenant)
-      await activate(assignTenant, PERIOD_MONTHS[assignPeriod], t?.name)
-      toast.success(`AI Insights manually activated for ${t?.name}`)
+      await activate(tenant.id, months, tenant.name)
+      toast.success(`AI Insights activated for ${tenant.name}`)
       load()
     } catch (err) {
       toast.error(err.message)
@@ -81,6 +79,8 @@ export default function AdminAiInsightsRequests() {
       setWorking(false)
     }
   }
+
+  const suspendFor = (tenant) => suspend(tenant.id, tenant.name)
 
   const suspend = async (tenantId, name) => {
     setWorking(true)
@@ -108,7 +108,6 @@ export default function AdminAiInsightsRequests() {
   }
 
   const pending = requests.filter((r) => r.status === 'pending')
-  const active = tenants.filter((t) => t.features?.ai_insights === true)
 
   return (
     <div className="p-4 sm:p-6">
@@ -159,66 +158,17 @@ export default function AdminAiInsightsRequests() {
         )}
       </div>
 
-      <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
-        <div className="mb-3 flex items-center gap-2">
-          <Zap className="h-5 w-5 text-indigo-500" />
-          <h2 className="font-bold text-slate-900 dark:text-white">Manual Activation (no request needed)</h2>
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <select
-            value={assignTenant}
-            onChange={(e) => setAssignTenant(e.target.value)}
-            className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none dark:border-white/10 dark:bg-slate-800 dark:text-white"
-          >
-            <option value="">- Select business -</option>
-            {tenants.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}{t.features?.ai_insights ? ' (already active)' : ''}
-              </option>
-            ))}
-          </select>
-          <select
-            value={assignPeriod}
-            onChange={(e) => setAssignPeriod(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none dark:border-white/10 dark:bg-slate-800 dark:text-white"
-          >
-            {Object.entries(PERIOD_LABEL).map(([k, v]) => (
-              <option key={k} value={k}>{v}</option>
-            ))}
-          </select>
-          <button
-            onClick={manualAssign}
-            disabled={working}
-            className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-60"
-          >
-            Activate
-          </button>
-        </div>
-      </div>
-
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
-        <div className="mb-3 flex items-center gap-2">
-          <Sparkles className="h-5 w-5 text-green-500" />
-          <h2 className="font-bold text-slate-900 dark:text-white">Active AI Insights ({active.length})</h2>
-        </div>
-        {active.length === 0 ? (
-          <p className="py-4 text-center text-sm text-slate-500">No tenants have the add-on active yet.</p>
-        ) : (
-          <div className="space-y-2">
-            {active.map((t) => (
-              <div key={t.id} className="flex items-center gap-3 rounded-xl border border-slate-100 px-4 py-2.5 dark:border-white/5">
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900 dark:text-white">{t.name}</span>
-                <button
-                  onClick={() => suspend(t.id, t.name)}
-                  disabled={working}
-                  className="rounded-lg bg-red-600/10 px-3 py-1.5 text-xs font-semibold text-red-500 hover:bg-red-600/20 disabled:opacity-60"
-                >
-                  Suspend
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
+      <div className="mb-6">
+        <AddonTenantTable
+          tenants={tenants}
+          featureKey="ai_insights"
+          expiryKey="ai_insights_expires_at"
+          periods={PERIODS}
+          label="AI Insights"
+          onActivate={activateFor}
+          onSuspend={suspendFor}
+          working={working}
+        />
       </div>
 
       {requests.filter((r) => r.status !== 'pending').length > 0 && (

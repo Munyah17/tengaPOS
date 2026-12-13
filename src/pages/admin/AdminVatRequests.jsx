@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Percent, CheckCircle, XCircle, Clock } from 'lucide-react'
+import { CheckCircle, XCircle, Clock } from 'lucide-react'
+import AddonTenantTable from '@/components/admin/AddonTenantTable'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/authStore'
 import toast from 'react-hot-toast'
@@ -57,6 +58,29 @@ export default function AdminVatRequests() {
     }
   }
 
+  const activateFor = async (tenant) => {
+    setWorking(true)
+    try {
+      await setVatUnlocked(tenant.id, true)
+      await supabase.from('audit_logs').insert({
+        actor_id: user?.id,
+        actor_email: user?.email,
+        action: 'vat_activated',
+        target_type: 'tenant',
+        target_id: tenant.id,
+        details: { tenant_name: tenant.name },
+      })
+      toast.success(`VAT enabled for ${tenant.name}`)
+      load()
+    } catch (err) {
+      toast.error(err.message)
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  const suspendFor = (tenant) => revoke(tenant.id, tenant.name)
+
   const revoke = async (tenantId, name) => {
     setWorking(true)
     try {
@@ -79,7 +103,6 @@ export default function AdminVatRequests() {
   }
 
   const pending = requests.filter((r) => r.status === 'pending')
-  const vatActive = tenants.filter((t) => t.features?.vat === true)
 
   return (
     <div className="p-4 sm:p-6">
@@ -130,30 +153,14 @@ export default function AdminVatRequests() {
         )}
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
-        <div className="mb-3 flex items-center gap-2">
-          <Percent className="h-5 w-5 text-green-500" />
-          <h2 className="font-bold text-slate-900 dark:text-white">VAT Enabled ({vatActive.length})</h2>
-        </div>
-        {vatActive.length === 0 ? (
-          <p className="py-4 text-center text-sm text-slate-500">No tenants have VAT enabled yet.</p>
-        ) : (
-          <div className="space-y-2">
-            {vatActive.map((t) => (
-              <div key={t.id} className="flex items-center gap-3 rounded-xl border border-slate-100 px-4 py-2.5 dark:border-white/5">
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900 dark:text-white">{t.name}</span>
-                <button
-                  onClick={() => revoke(t.id, t.name)}
-                  disabled={working}
-                  className="rounded-lg bg-red-600/10 px-3 py-1.5 text-xs font-semibold text-red-500 hover:bg-red-600/20 disabled:opacity-60"
-                >
-                  Revoke
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      <AddonTenantTable
+        tenants={tenants}
+        featureKey="vat"
+        label="VAT"
+        onActivate={activateFor}
+        onSuspend={suspendFor}
+        working={working}
+      />
 
       {requests.filter((r) => r.status !== 'pending').length > 0 && (
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
