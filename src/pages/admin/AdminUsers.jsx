@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import {
   Users, Search, Plus, X, KeyRound, Trash2, Ban, CheckCircle,
   Pencil, Building2, Eye, EyeOff, Loader2, LockKeyholeOpen, LogOut,
+  ChevronRight, ArrowLeft,
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/authStore'
@@ -53,8 +54,8 @@ function FieldInput({ label, ...props }) {
   )
 }
 
-function CreateUserModal({ tenants, onClose, onDone }) {
-  const [form, setForm] = useState({ tenant_id: '', name: '', email: '', password: '', role: 'cashier', branch_id: '' })
+function CreateUserModal({ tenants, lockedTenantId, onClose, onDone }) {
+  const [form, setForm] = useState({ tenant_id: lockedTenantId || '', name: '', email: '', password: '', role: 'cashier', branch_id: '' })
   const [branches, setBranches] = useState([])
   const [showPw, setShowPw] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -103,7 +104,8 @@ function CreateUserModal({ tenants, onClose, onDone }) {
               value={form.tenant_id}
               onChange={(e) => setForm((f) => ({ ...f, tenant_id: e.target.value, branch_id: '' }))}
               required
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-white/10 dark:bg-slate-800 dark:text-white"
+              disabled={!!lockedTenantId}
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:bg-slate-800 dark:text-white"
             >
               <option value="">- Select business -</option>
               {tenants.map((t) => (
@@ -393,6 +395,83 @@ function EditUserModal({ user, tenants, onClose, onDone }) {
   )
 }
 
+const TENANT_STATUS_BADGE = {
+  active:    'bg-green-500/15 text-green-500',
+  suspended: 'bg-amber-500/15 text-amber-500',
+  pending:   'bg-blue-500/15 text-blue-500',
+  stalled:   'bg-slate-500/15 text-slate-400',
+  rejected:  'bg-red-500/15 text-red-500',
+  deleted:   'bg-slate-500/15 text-slate-500',
+}
+
+function UserRow({ user, isSuperAdmin, isLast, onEdit, onToggle, onUnlock }) {
+  return (
+    <div
+      className={`flex flex-wrap items-center gap-3 px-4 py-3 transition-colors hover:bg-slate-50 dark:hover:bg-white/5 sm:px-5 sm:py-4 ${
+        !isLast ? 'border-b border-slate-100 dark:border-white/5' : ''
+      } ${!user.is_active ? 'opacity-50' : ''}`}
+    >
+      <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-indigo-500/10 text-sm font-bold text-indigo-400">
+        {(user.name || user.email || '?')[0]?.toUpperCase()}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold text-slate-900 dark:text-white">{user.name || user.email}</span>
+          <span className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${ROLE_BADGE[user.role] || ROLE_BADGE.shop_assistant}`}>
+            {user.role?.replace('_', ' ')}
+          </span>
+          {!user.is_active && (
+            <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-xs font-semibold text-red-500">Suspended</span>
+          )}
+          {user.is_locked && (
+            <span
+              className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-500"
+              title={user.locked_reason || 'Locked'}
+            >
+              Locked
+            </span>
+          )}
+        </div>
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500">
+          <span className="truncate">{user.email}</span>
+          {user.is_locked && user.locked_reason && (
+            <span className="truncate text-amber-500">{user.locked_reason}</span>
+          )}
+        </div>
+      </div>
+      <div className="flex flex-shrink-0 items-center gap-1">
+        {user.is_locked && isSuperAdmin && (
+          <button
+            onClick={() => onUnlock(user)}
+            title="Unlock account (Super Admin only)"
+            className="rounded-lg p-2 text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+          >
+            <LockKeyholeOpen className="h-4 w-4" />
+          </button>
+        )}
+        <button
+          onClick={() => onEdit(user)}
+          title="Edit user"
+          className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-white/10 dark:hover:text-white"
+        >
+          <Pencil className="h-4 w-4" />
+        </button>
+        <button
+          onClick={() => onToggle(user)}
+          title={user.is_active ? 'Suspend user' : 'Reinstate user'}
+          className={`rounded-lg p-2 ${
+            user.is_active
+              ? 'text-slate-500 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40'
+              : 'text-green-500 hover:bg-green-50 dark:hover:bg-green-950/40'
+          }`}
+        >
+          {user.is_active ? <Ban className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 export default function AdminUsers() {
   const { user: me, role: myRole } = useAuthStore()
   const isSuperAdmin = myRole === 'super_admin'
@@ -400,14 +479,14 @@ export default function AdminUsers() {
   const [tenants, setTenants] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
-  const [tenantFilter, setTenantFilter] = useState('')
+  const [viewingTenant, setViewingTenant] = useState(null)
   const [showCreate, setShowCreate] = useState(false)
   const [editing, setEditing] = useState(null)
 
   const load = async () => {
     const [{ data: userData }, { data: tenantData }] = await Promise.all([
       supabase.from('users').select('*, tenants(name, status)').order('created_at', { ascending: false }),
-      supabase.from('tenants').select('id, name').order('name'),
+      supabase.from('tenants').select('id, name, status').order('name'),
     ])
     setUsers(userData || [])
     setTenants(tenantData || [])
@@ -462,14 +541,117 @@ export default function AdminUsers() {
     toast.success(`${user.name || user.email} unlocked`)
   }
 
-  const filtered = users.filter((u) => {
-    if (tenantFilter && u.tenant_id !== tenantFilter) return false
-    const q = search.toLowerCase()
-    return !q
-      || u.name?.toLowerCase().includes(q)
-      || u.email?.toLowerCase().includes(q)
-      || u.tenants?.name?.toLowerCase().includes(q)
-  })
+  const q = search.toLowerCase()
+
+  // Tenants with their users grouped underneath — the first page lists
+  // businesses; drilling in shows that tenant's users only.
+  const tenantRows = tenants
+    .map((t) => ({
+      tenant: t,
+      members: users.filter((u) => u.tenant_id === t.id),
+    }))
+    .filter(({ tenant, members }) => {
+      if (!q) return true
+      return tenant.name?.toLowerCase().includes(q)
+        || members.some((u) => u.name?.toLowerCase().includes(q) || u.email?.toLowerCase().includes(q))
+    })
+
+  const viewingTenantRow = viewingTenant
+    ? { tenant: viewingTenant, members: users.filter((u) => u.tenant_id === viewingTenant.id) }
+    : null
+
+  const tenantUsers = (viewingTenantRow?.members || []).filter((u) =>
+    !q || u.name?.toLowerCase().includes(q) || u.email?.toLowerCase().includes(q)
+  )
+
+  const openTenant = (t) => { setViewingTenant(t); setSearch('') }
+  const backToTenants = () => { setViewingTenant(null); setSearch('') }
+
+  if (viewingTenantRow) {
+    const { tenant, members } = viewingTenantRow
+    const vendor = members.find((u) => u.role === 'vendor')
+    return (
+      <div className="p-4 sm:p-6">
+        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <button
+              onClick={backToTenants}
+              className="mb-2 flex items-center gap-1 text-sm font-semibold text-indigo-500 hover:underline"
+            >
+              <ArrowLeft className="h-4 w-4" /> All businesses
+            </button>
+            <h1 className="flex items-center gap-2 text-2xl font-extrabold text-slate-900 dark:text-white">
+              {tenant.name}
+              {tenant.status && (
+                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${TENANT_STATUS_BADGE[tenant.status] || TENANT_STATUS_BADGE.stalled}`}>
+                  {tenant.status}
+                </span>
+              )}
+            </h1>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              {members.length} user{members.length !== 1 ? 's' : ''}
+              {vendor ? ` · Vendor: ${vendor.name || vendor.email}` : ''}
+            </p>
+          </div>
+          <button
+            onClick={() => setShowCreate(true)}
+            className="flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700"
+          >
+            <Plus className="h-4 w-4" />
+            Create User
+          </button>
+        </div>
+
+        <div className="relative mb-4">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search users in this business…"
+            className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-10 pr-4 text-sm text-slate-900 placeholder-slate-500 focus:border-indigo-500 focus:outline-none dark:border-white/10 dark:bg-white/5 dark:text-white"
+          />
+        </div>
+
+        {tenantUsers.length === 0 ? (
+          <div className="flex h-40 flex-col items-center justify-center gap-2 text-slate-500">
+            <Users className="h-8 w-8 opacity-30" />
+            <span className="text-sm">{members.length === 0 ? 'No users under this business yet' : 'No users match'}</span>
+          </div>
+        ) : (
+          <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10">
+            {tenantUsers.map((user, i) => (
+              <UserRow
+                key={user.id}
+                user={user}
+                isSuperAdmin={isSuperAdmin}
+                isLast={i === tenantUsers.length - 1}
+                onEdit={setEditing}
+                onToggle={toggleActive}
+                onUnlock={unlockUser}
+              />
+            ))}
+          </div>
+        )}
+
+        {showCreate && (
+          <CreateUserModal
+            tenants={tenants}
+            lockedTenantId={tenant.id}
+            onClose={() => setShowCreate(false)}
+            onDone={() => { setShowCreate(false); load() }}
+          />
+        )}
+        {editing && (
+          <EditUserModal
+            user={editing}
+            tenants={tenants}
+            onClose={() => setEditing(null)}
+            onDone={() => { setEditing(null); load() }}
+          />
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="p-4 sm:p-6">
@@ -477,119 +659,64 @@ export default function AdminUsers() {
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">User Management</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            {users.length} client account{users.length !== 1 ? 's' : ''} across {tenants.length} businesses
+            {tenants.length} businesses · {users.length} client account{users.length !== 1 ? 's' : ''} — pick a business to manage its users
           </p>
         </div>
-        <button
-          onClick={() => setShowCreate(true)}
-          className="flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700"
-        >
-          <Plus className="h-4 w-4" />
-          Create User
-        </button>
       </div>
 
-      <div className="mb-4 flex flex-col gap-2 sm:flex-row">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name, email, or business…"
-            className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-10 pr-4 text-sm text-slate-900 placeholder-slate-500 focus:border-indigo-500 focus:outline-none dark:border-white/10 dark:bg-white/5 dark:text-white"
-          />
-        </div>
-        <select
-          value={tenantFilter}
-          onChange={(e) => setTenantFilter(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-white/10 dark:bg-slate-800 dark:text-white"
-        >
-          <option value="">All businesses</option>
-          {tenants.map((t) => (
-            <option key={t.id} value={t.id}>{t.name}</option>
-          ))}
-        </select>
+      <div className="relative mb-4">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search businesses or any user…"
+          className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-10 pr-4 text-sm text-slate-900 placeholder-slate-500 focus:border-indigo-500 focus:outline-none dark:border-white/10 dark:bg-white/5 dark:text-white"
+        />
       </div>
 
       {loading ? (
         <div className="flex h-40 items-center justify-center text-slate-500">Loading…</div>
-      ) : filtered.length === 0 ? (
+      ) : tenantRows.length === 0 ? (
         <div className="flex h-40 flex-col items-center justify-center gap-2 text-slate-500">
-          <Users className="h-8 w-8 opacity-30" />
-          <span className="text-sm">No users match</span>
+          <Building2 className="h-8 w-8 opacity-30" />
+          <span className="text-sm">No businesses match</span>
         </div>
       ) : (
         <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10">
-          {filtered.map((user, i) => (
-            <div
-              key={user.id}
-              className={`flex flex-wrap items-center gap-3 px-4 py-3 transition-colors hover:bg-slate-50 dark:hover:bg-white/5 sm:px-5 sm:py-4 ${
-                i < filtered.length - 1 ? 'border-b border-slate-100 dark:border-white/5' : ''
-              } ${!user.is_active ? 'opacity-50' : ''}`}
-            >
-              <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-indigo-500/10 text-sm font-bold text-indigo-400">
-                {(user.name || user.email || '?')[0]?.toUpperCase()}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold text-slate-900 dark:text-white">{user.name || user.email}</span>
-                  <span className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${ROLE_BADGE[user.role] || ROLE_BADGE.shop_assistant}`}>
-                    {user.role?.replace('_', ' ')}
-                  </span>
-                  {!user.is_active && (
-                    <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-xs font-semibold text-red-500">Suspended</span>
-                  )}
-                  {user.is_locked && (
-                    <span
-                      className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-500"
-                      title={user.locked_reason || 'Locked'}
-                    >
-                      Locked
+          {tenantRows.map(({ tenant, members }, i) => {
+            const vendor = members.find((u) => u.role === 'vendor')
+            return (
+              <button
+                key={tenant.id}
+                onClick={() => openTenant(tenant)}
+                className={`flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50 dark:hover:bg-white/5 sm:px-5 sm:py-4 ${
+                  i < tenantRows.length - 1 ? 'border-b border-slate-100 dark:border-white/5' : ''
+                }`}
+              >
+                <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-indigo-500/10 text-sm font-bold text-indigo-400">
+                  <Building2 className="h-4 w-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-slate-900 dark:text-white">{tenant.name}</span>
+                    {tenant.status && (
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${TENANT_STATUS_BADGE[tenant.status] || TENANT_STATUS_BADGE.stalled}`}>
+                        {tenant.status}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500">
+                    <span className="flex items-center gap-1">
+                      <Users className="h-3 w-3" />
+                      {members.length} user{members.length !== 1 ? 's' : ''}
                     </span>
-                  )}
+                    {vendor && <span className="truncate">Vendor: {vendor.name || vendor.email}</span>}
+                  </div>
                 </div>
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500">
-                  <span className="truncate">{user.email}</span>
-                  <span className="flex items-center gap-1">
-                    <Building2 className="h-3 w-3" />
-                    {user.tenants?.name || '-'}
-                  </span>
-                  {user.is_locked && user.locked_reason && (
-                    <span className="truncate text-amber-500">{user.locked_reason}</span>
-                  )}
-                </div>
-              </div>
-              <div className="flex flex-shrink-0 items-center gap-1">
-                {user.is_locked && isSuperAdmin && (
-                  <button
-                    onClick={() => unlockUser(user)}
-                    title="Unlock account (Super Admin only)"
-                    className="rounded-lg p-2 text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/40"
-                  >
-                    <LockKeyholeOpen className="h-4 w-4" />
-                  </button>
-                )}
-                <button
-                  onClick={() => setEditing(user)}
-                  title="Edit user"
-                  className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-white/10 dark:hover:text-white"
-                >
-                  <Pencil className="h-4 w-4" />
-                </button>
-                <button
-                  onClick={() => toggleActive(user)}
-                  title={user.is_active ? 'Suspend user' : 'Reinstate user'}
-                  className={`rounded-lg p-2 ${
-                    user.is_active
-                      ? 'text-slate-500 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40'
-                      : 'text-green-500 hover:bg-green-50 dark:hover:bg-green-950/40'
-                  }`}
-                >
-                  {user.is_active ? <Ban className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />}
-                </button>
-              </div>
-            </div>
-          ))}
+                <ChevronRight className="h-4 w-4 flex-shrink-0 text-slate-400" />
+              </button>
+            )
+          })}
         </div>
       )}
 
