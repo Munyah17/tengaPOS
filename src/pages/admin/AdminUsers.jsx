@@ -404,6 +404,20 @@ const TENANT_STATUS_BADGE = {
   deleted:   'bg-slate-500/15 text-slate-500',
 }
 
+// The tenant list is bucketed, never one mixed pool:
+//   Active     trading businesses
+//   Setting Up applications still onboarding (pending)
+//   Inactive   stalled signups that went quiet
+//   Suspended  paying but cut off
+//   Delete     archive: deleted + rejected, kept for records only
+const TENANT_TABS = [
+  { key: 'active',    label: 'Active',       statuses: ['active'] },
+  { key: 'setup',     label: 'Setting Up…',  statuses: ['pending'] },
+  { key: 'inactive',  label: 'Inactive',     statuses: ['stalled'] },
+  { key: 'suspended', label: 'Suspended',    statuses: ['suspended'] },
+  { key: 'deleted',   label: 'Deleted',      statuses: ['deleted', 'rejected'] },
+]
+
 function UserRow({ user, isSuperAdmin, isLast, onEdit, onToggle, onUnlock }) {
   return (
     <div
@@ -479,6 +493,7 @@ export default function AdminUsers() {
   const [tenants, setTenants] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
+  const [statusTab, setStatusTab] = useState('active')
   const [viewingTenant, setViewingTenant] = useState(null)
   const [showCreate, setShowCreate] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -545,11 +560,15 @@ export default function AdminUsers() {
 
   // Tenants with their users grouped underneath — the first page lists
   // businesses; drilling in shows that tenant's users only.
-  const tenantRows = tenants
-    .map((t) => ({
-      tenant: t,
-      members: users.filter((u) => u.tenant_id === t.id),
-    }))
+  const allTenantRows = tenants.map((t) => ({
+    tenant: t,
+    members: users.filter((u) => u.tenant_id === t.id),
+  }))
+
+  // Searching scans every bucket; otherwise only the active tab's.
+  const tabStatuses = q ? null : TENANT_TABS.find((t) => t.key === statusTab)?.statuses
+  const tenantRows = allTenantRows
+    .filter(({ tenant }) => !tabStatuses || tabStatuses.includes(tenant.status || 'stalled'))
     .filter(({ tenant, members }) => {
       if (!q) return true
       return tenant.name?.toLowerCase().includes(q)
@@ -674,12 +693,40 @@ export default function AdminUsers() {
         />
       </div>
 
+      {/* Status tabs — the archive never mixes with live businesses */}
+      {!q && (
+        <div className="mb-4 flex flex-wrap gap-2">
+          {TENANT_TABS.map((tab) => {
+            const count = allTenantRows.filter((r) => tab.statuses.includes(r.tenant.status || 'stalled')).length
+            const active = statusTab === tab.key
+            return (
+              <button
+                key={tab.key}
+                onClick={() => setStatusTab(tab.key)}
+                className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
+                  active
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/5 dark:text-slate-400 dark:hover:bg-white/10'
+                }`}
+              >
+                {tab.label}
+                <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${active ? 'bg-white/20' : 'bg-slate-200 dark:bg-white/10'}`}>
+                  {count}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+
       {loading ? (
         <div className="flex h-40 items-center justify-center text-slate-500">Loading…</div>
       ) : tenantRows.length === 0 ? (
         <div className="flex h-40 flex-col items-center justify-center gap-2 text-slate-500">
           <Building2 className="h-8 w-8 opacity-30" />
-          <span className="text-sm">No businesses match</span>
+          <span className="text-sm">
+            {q ? 'No businesses match' : `No ${TENANT_TABS.find((t) => t.key === statusTab)?.label.replace('…', '').toLowerCase() || ''} businesses`}
+          </span>
         </div>
       ) : (
         <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10">
