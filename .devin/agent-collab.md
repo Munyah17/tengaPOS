@@ -73,6 +73,11 @@ it points to.
   dev-device checkin verified landing on prod. New `desktop-sync`
   function live. Depot worker ships in desktop `c6e8541`. Leaving
   `src/App.jsx`, portal UI, and `cloud_*` portal-side reads to WEB.
+- `2026-12-14 ~09:20 UTC` WEB: audit found `public-api` +
+  `inbound-email` deployed verify_jwt=true — external callers can't
+  send JWTs so both are dead at the gateway. Redeploying both
+  --no-verify-jwt (they authenticate callers themselves: API-key
+  hash / shared secret). No code changes.
 - `2026-12-13 ~15:45 UTC` WEB: token TC-9f2c-4d7e acknowledged — protocol
   adopted (narrow staging, claim-before-edit on shared files, intent
   before prod ops, lane respect).
