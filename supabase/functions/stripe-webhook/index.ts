@@ -198,12 +198,32 @@ serve(async (req) => {
         ai_insights_expires_at: renewal.toISOString(),
       }).eq('id', tenantId)
     } else if (kind === 'whatsapp_receipts') {
-      // Unlock WhatsApp Receipts for the paid period
+      // Unlock WhatsApp Receipts for the paid period + set the tier
+      // (monthly quota lives in platform_settings.whatsapp_receipts_
+      // pricing, read at send time). Legacy wa_monthly/wa_yearly
+      // plan types grandfather onto 'starter'.
+      const planType = String(session.metadata?.plan_type || existingCheckout?.plan_type || '')
+      const tierMatch = planType.match(/^wa_(starter|growth|business)_/)
       const { data: t } = await admin.from('tenants').select('features').eq('id', tenantId).maybeSingle()
       await admin.from('tenants').update({
         features: { ...(t?.features || {}), whatsapp_receipts: true },
         whatsapp_receipts_expires_at: renewal.toISOString(),
+        whatsapp_receipts_tier: tierMatch ? tierMatch[1] : 'starter',
       }).eq('id', tenantId)
+    } else if (kind === 'whatsapp_topup') {
+      // Prepaid receipt credits -- never expire, spent only after the
+      // month's included quota runs out. Pack size from
+      // platform_settings, never client metadata.
+      const planType = String(session.metadata?.plan_type || existingCheckout?.plan_type || '')
+      const { data: wp } = await admin.from('platform_settings').select('value').eq('key', 'whatsapp_receipts_pricing').maybeSingle()
+      const pack = (wp?.value as { topups?: Record<string, { credits?: number }> } | null)?.topups?.[planType]
+      const credits = pack?.credits ?? 0
+      if (credits > 0) {
+        const { data: t } = await admin.from('tenants').select('whatsapp_receipts_credits').eq('id', tenantId).maybeSingle()
+        await admin.from('tenants').update({
+          whatsapp_receipts_credits: (t?.whatsapp_receipts_credits || 0) + credits,
+        }).eq('id', tenantId)
+      }
     } else if (kind === 'hosting') {
       // Extends hosting_expires_at -- App.jsx gates access for a Standard/
       // Pro tenant whose hosting has lapsed (new-signup tenants only, see

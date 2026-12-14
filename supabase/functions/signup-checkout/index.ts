@@ -46,7 +46,22 @@ const PERIOD_LABEL: Record<string, string> = { monthly: 'Monthly', quarterly: '3
 const ACCOUNTING_ERP_PRICES: Record<string, number> = { monthly: 5, quarterly: 13, halfyear: 24, yearly: 45 }
 const AI_INSIGHTS_PRICES: Record<string, number> = { monthly: 1, quarterly: 3, halfyear: 5, yearly: 9 }
 // Only monthly/yearly -- no quarterly/halfyear tier was asked for.
-const WHATSAPP_RECEIPTS_PRICES: Record<string, number> = { monthly: 5, yearly: 50 }
+// Fallback only -- live prices come from platform_settings
+// 'whatsapp_receipts_pricing' (Super Admin editable). Shape:
+//   tiers:  { starter|growth|business: { monthly, yearly, quota, label } }
+//   topups: { topup_100|topup_300|topup_750: { price, credits, label } }
+const FALLBACK_WA_PRICING = {
+  tiers: {
+    starter:  { monthly: 5,  yearly: 50,  quota: 100,  label: 'Starter' },
+    growth:   { monthly: 12, yearly: 120, quota: 400,  label: 'Growth' },
+    business: { monthly: 25, yearly: 250, quota: 1500, label: 'Business' },
+  } as Record<string, { monthly: number; yearly: number; quota: number; label: string }>,
+  topups: {
+    topup_100: { price: 3,  credits: 100, label: '100 receipts' },
+    topup_300: { price: 8,  credits: 300, label: '300 receipts' },
+    topup_750: { price: 15, credits: 750, label: '750 receipts' },
+  } as Record<string, { price: number; credits: number; label: string }>,
+}
 // Additional branches: once-off setup + per-month hosting, billed per
 // branch. Live values come from platform_settings.branch_pricing.
 const FALLBACK_BRANCH_PRICES = { setup: 50, monthly: 10 }
@@ -89,13 +104,14 @@ serve(async (req) => {
     const { data: { user: caller }, error: authErr } = await admin.auth.getUser(jwt)
     if (authErr || !caller) return json({ error: 'Not authenticated' }, 401)
 
-    const { plan_type, provider, return_url, type, period, invoice_id, onboarding, branch_request_id, cloud_access_request_id, wallet_topup_id, backup_request_id } = await req.json()
+    const { plan_type, provider, return_url, type, period, tier, topup, invoice_id, onboarding, branch_request_id, cloud_access_request_id, wallet_topup_id, backup_request_id } = await req.json()
     if (!['stripe', 'paynow', 'cash'].includes(provider)) return json({ error: 'provider must be stripe, paynow, or cash' }, 400)
 
     const isFiscal = type === 'fiscalisation'
     const isAccountingErp = type === 'accounting_erp'
     const isAiInsights = type === 'ai_insights'
     const isWhatsappReceipts = type === 'whatsapp_receipts'
+    const isWhatsappTopup = type === 'whatsapp_topup'
     const isHosting = type === 'hosting'
     const isPlatformInvoice = type === 'platform_invoice'
     const isBranch = type === 'branch'
@@ -149,11 +165,21 @@ serve(async (req) => {
       const price = AI_INSIGHTS_PRICES[period as string]
       if (!months || !price) return json({ error: 'Invalid AI Insights period' }, 400)
       plan = { amount: price, label: `AI Insights ${PERIOD_LABEL[period as string]}`, months }
-    } else if (isWhatsappReceipts) {
-      const months = PERIOD_MONTHS[period as string]
-      const price = WHATSAPP_RECEIPTS_PRICES[period as string]
-      if (!months || !price) return json({ error: 'Invalid WhatsApp Receipts period' }, 400)
-      plan = { amount: price, label: `WhatsApp Receipts ${PERIOD_LABEL[period as string]}`, months }
+    } else if (isWhatsappReceipts || isWhatsappTopup) {
+      const { data: wp } = await admin.from('platform_settings').select('value').eq('key', 'whatsapp_receipts_pricing').maybeSingle()
+      const tiers = { ...FALLBACK_WA_PRICING.tiers, ...((wp?.value as { tiers?: typeof FALLBACK_WA_PRICING.tiers })?.tiers || {}) }
+      const topups = { ...FALLBACK_WA_PRICING.topups, ...((wp?.value as { topups?: typeof FALLBACK_WA_PRICING.topups })?.topups || {}) }
+      if (isWhatsappTopup) {
+        const pack = topups[topup as string]
+        if (!pack) return json({ error: 'Invalid top-up pack' }, 400)
+        plan = { amount: pack.price, label: `WhatsApp Receipts top-up, ${pack.label}`, months: 0 }
+      } else {
+        const t = tiers[tier as string]
+        const months = PERIOD_MONTHS[period as string]
+        const price = period === 'monthly' ? t?.monthly : period === 'yearly' ? t?.yearly : undefined
+        if (!t || !months || price == null) return json({ error: 'Invalid WhatsApp Receipts plan' }, 400)
+        plan = { amount: price, label: `WhatsApp Receipts ${t.label} ${PERIOD_LABEL[period as string]} (${t.quota}/mo)`, months }
+      }
     } else if (isHosting) {
       // Hosting price depends on which hardware plan this tenant is
       // actually on (Pro's is higher) -- read from the tenant row itself,
@@ -255,8 +281,8 @@ serve(async (req) => {
       plan = { amount, label, months: p.renewalMonths }
     }
 
-    const checkoutKind = isPlatformInvoice ? 'platform_invoice' : isFiscal ? 'fiscalisation' : isAccountingErp ? 'accounting_erp' : isAiInsights ? 'ai_insights' : isWhatsappReceipts ? 'whatsapp_receipts' : isHosting ? 'hosting' : isBranch ? 'branch' : isBranchRenewal ? 'branch_renewal' : isCloudAccess ? 'cloud_access' : isApiWalletTopup ? 'api_wallet_topup' : isBackup ? 'backup' : 'plan'
-    const planKey = isPlatformInvoice ? 'platform_invoice' : isFiscal ? `fiscal_${period}` : isAccountingErp ? `erp_${period}` : isAiInsights ? `ai_${period}` : isWhatsappReceipts ? `wa_${period}` : isHosting ? `hosting_${period}` : isBranch ? 'branch_setup' : isBranchRenewal ? 'branch_renewal' : isCloudAccess ? 'cloud_access' : isApiWalletTopup ? 'api_wallet_topup' : isBackup ? 'backup' : plan_type
+    const checkoutKind = isPlatformInvoice ? 'platform_invoice' : isFiscal ? 'fiscalisation' : isAccountingErp ? 'accounting_erp' : isAiInsights ? 'ai_insights' : isWhatsappReceipts ? 'whatsapp_receipts' : isWhatsappTopup ? 'whatsapp_topup' : isHosting ? 'hosting' : isBranch ? 'branch' : isBranchRenewal ? 'branch_renewal' : isCloudAccess ? 'cloud_access' : isApiWalletTopup ? 'api_wallet_topup' : isBackup ? 'backup' : 'plan'
+    const planKey = isPlatformInvoice ? 'platform_invoice' : isFiscal ? `fiscal_${period}` : isAccountingErp ? `erp_${period}` : isAiInsights ? `ai_${period}` : isWhatsappReceipts ? `wa_${tier}_${period}` : isWhatsappTopup ? `wa_${topup}` : isHosting ? `hosting_${period}` : isBranch ? 'branch_setup' : isBranchRenewal ? 'branch_renewal' : isCloudAccess ? 'cloud_access' : isApiWalletTopup ? 'api_wallet_topup' : isBackup ? 'backup' : plan_type
     const refPrefix = isPlatformInvoice ? 'PINV' : isFiscal ? 'FIS' : isAccountingErp ? 'ERP' : isAiInsights ? 'AI' : isWhatsappReceipts ? 'WA' : isHosting ? 'HOST' : isBranch || isBranchRenewal ? 'BRN' : isCloudAccess ? 'CLD' : isApiWalletTopup ? 'WLT' : isBackup ? 'BKUP' : 'SUB'
     const reference = `${refPrefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`
     const amountStr = plan.amount.toFixed(2)

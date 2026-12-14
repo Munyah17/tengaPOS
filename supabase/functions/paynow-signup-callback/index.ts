@@ -119,7 +119,11 @@ serve(async (req) => {
       }
       const WHATSAPP_MONTHS: Record<string, number> = {
         wa_monthly: 1, wa_yearly: 12,
+        wa_starter_monthly: 1, wa_starter_yearly: 12,
+        wa_growth_monthly: 1, wa_growth_yearly: 12,
+        wa_business_monthly: 1, wa_business_yearly: 12,
       }
+      const isWhatsappTopup = String(checkout.plan_type).startsWith('wa_topup_')
       const HOSTING_MONTHS: Record<string, number> = {
         hosting_monthly: 1, hosting_yearly: 12,
       }
@@ -167,12 +171,30 @@ serve(async (req) => {
           features: { ...(t?.features || {}), ai_insights: true },
           ai_insights_expires_at: renewal.toISOString(),
         }).eq('id', checkout.tenant_id)
+      } else if (isWhatsappTopup) {
+        // Prepaid receipt credits -- they never expire and are only
+        // spent once the month's included quota runs out. Pack size is
+        // looked up from platform_settings (server-side, never the
+        // client-sent amount).
+        const { data: wp } = await admin.from('platform_settings').select('value').eq('key', 'whatsapp_receipts_pricing').maybeSingle()
+        const pack = (wp?.value as { topups?: Record<string, { credits?: number }> } | null)?.topups?.[checkout.plan_type as string]
+        const credits = pack?.credits ?? 0
+        if (credits > 0) {
+          const { data: t } = await admin.from('tenants').select('whatsapp_receipts_credits').eq('id', checkout.tenant_id).maybeSingle()
+          await admin.from('tenants').update({
+            whatsapp_receipts_credits: (t?.whatsapp_receipts_credits || 0) + credits,
+          }).eq('id', checkout.tenant_id)
+        }
       } else if (isWhatsappReceipts) {
-        // Unlock WhatsApp Receipts for the paid period
+        // Unlock WhatsApp Receipts for the paid period + set the tier
+        // (its monthly quota comes from the pricing table at send time).
+        // Legacy wa_monthly/wa_yearly grandfather onto 'starter'.
+        const tierMatch = String(checkout.plan_type).match(/^wa_(starter|growth|business)_/)
         const { data: t } = await admin.from('tenants').select('features').eq('id', checkout.tenant_id).maybeSingle()
         await admin.from('tenants').update({
           features: { ...(t?.features || {}), whatsapp_receipts: true },
           whatsapp_receipts_expires_at: renewal.toISOString(),
+          whatsapp_receipts_tier: tierMatch ? tierMatch[1] : 'starter',
         }).eq('id', checkout.tenant_id)
       } else if (isHosting) {
         await admin.from('tenants').update({ hosting_expires_at: renewal.toISOString() }).eq('id', checkout.tenant_id)

@@ -50,6 +50,21 @@ const sections = [
 // billing decisions, and the account-security/data-export tools stay Vendor-only.
 const SHOP_MANAGER_HIDDEN_SECTIONS = ['payments', 'fiscalisation', 'security', 'accounting_erp', 'ai_insights_addon', 'whatsapp_receipts_addon', 'cloud_access', 'backups_recovery']
 
+// WhatsApp Receipts pricing fallback -- live values come from
+// platform_settings.whatsapp_receipts_pricing (Super Admin editable).
+const WA_FALLBACK = {
+  tiers: {
+    starter:  { monthly: 5,  yearly: 50,  quota: 100,  label: 'Starter' },
+    growth:   { monthly: 12, yearly: 120, quota: 400,  label: 'Growth' },
+    business: { monthly: 25, yearly: 250, quota: 1500, label: 'Business' },
+  },
+  topups: {
+    topup_100: { price: 3,  credits: 100, label: '100 receipts' },
+    topup_300: { price: 8,  credits: 300, label: '300 receipts' },
+    topup_750: { price: 15, credits: 750, label: '750 receipts' },
+  },
+}
+
 export default function Settings() {
   const [activeSection, setActiveSection] = useState('general')
   const { posMode, setPosMode } = useThemeStore()
@@ -553,25 +568,45 @@ export default function Settings() {
     }
   }
 
-  // ─── WhatsApp Receipts add-on ($5/month, $50/year) ───
-  // Only monthly/yearly (as priced), and online payment only -- cash
-  // approval would need its own admin review page (see
+  // ─── WhatsApp Receipts add-on (metered: tier quota + top-up credits) ───
+  // Pricing comes from platform_settings.whatsapp_receipts_pricing so the
+  // Super Admin can retune tiers/packs without a deploy. Online payment
+  // only -- cash approval would need its own admin review page (see
   // AdminAiInsightsRequests.jsx for that pattern) which isn't built for
   // this add-on yet.
-  const WHATSAPP_PRICING = { monthly: { price: 5, label: 'Monthly' }, yearly: { price: 50, label: 'Yearly' } }
+  const [waPricing, setWaPricing] = useState(WA_FALLBACK)
+  const [waUsage, setWaUsage] = useState(null)
   const whatsappUnlocked = tenant?.features?.whatsapp_receipts === true
+  const [waTier, setWaTier] = useState('starter')
   const [whatsappPeriod, setWhatsappPeriod] = useState('monthly')
   const [whatsappPayMethod, setWhatsappPayMethod] = useState('paynow')
   const [whatsappRequesting, setWhatsappRequesting] = useState(false)
 
-  const requestWhatsappReceipts = async () => {
+  useEffect(() => {
+    getSetting('whatsapp_receipts_pricing', null).then((v) => {
+      if (v?.tiers || v?.topups) {
+        setWaPricing({
+          tiers: { ...WA_FALLBACK.tiers, ...(v.tiers || {}) },
+          topups: { ...WA_FALLBACK.topups, ...(v.topups || {}) },
+        })
+      }
+    })
+  }, [])
+
+  useEffect(() => {
+    if (!whatsappUnlocked || !tenant?.id) return
+    supabase.rpc('whatsapp_receipts_usage', { p_tenant_id: tenant.id })
+      .then(({ data }) => { if (data?.ok) setWaUsage(data) })
+  }, [whatsappUnlocked, tenant?.id])
+
+  const requestWhatsappCheckout = async (type, extra) => {
     setWhatsappRequesting(true)
     try {
       const { data: { session } } = await supabase.auth.getSession()
       const { data, error } = await supabase.functions.invoke('signup-checkout', {
         body: {
-          type: 'whatsapp_receipts',
-          period: whatsappPeriod,
+          type,
+          ...extra,
           provider: whatsappPayMethod,
           return_url: `${window.location.origin}/app/settings`,
         },
@@ -587,12 +622,15 @@ export default function Settings() {
       }
       if (data?.error) throw new Error(data.error)
       if (!data?.url) throw new Error('No checkout URL returned')
-      window.location.href = data.url
+      window.location.assign(data.url)
     } catch (err) {
       toast.error(err.message || 'Could not start checkout')
       setWhatsappRequesting(false)
     }
   }
+
+  const requestWhatsappReceipts = () => requestWhatsappCheckout('whatsapp_receipts', { tier: waTier, period: whatsappPeriod })
+  const requestWhatsappTopup = (pack) => requestWhatsappCheckout('whatsapp_topup', { topup: pack })
 
   // ─── Cloud Access ($5/month per branch, Head Office portal) ───
   const CLOUD_ACCESS_MONTHLY = 5
@@ -2173,71 +2211,130 @@ export default function Settings() {
                   <div>
                     <h3 className="text-lg font-bold text-slate-900 dark:text-white">WhatsApp Receipts</h3>
                     <p className="text-sm text-slate-500">
-                      Optional add-on, push a PDF receipt straight to a customer's WhatsApp from the receipt screen. ${WHATSAPP_PRICING.monthly.price}/month.
+                      Push a PDF receipt straight to a customer's WhatsApp from the receipt screen —
+                      fiscalised receipts carry the ZIMRA QR and verification codes too.
                     </p>
                   </div>
                   {whatsappUnlocked && (
                     <span className="flex items-center gap-1.5 rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700 dark:bg-green-950 dark:text-green-400">
                       <CheckCircle className="h-3.5 w-3.5" />
-                      Active
+                      Active{waUsage?.tier ? ` · ${waPricing.tiers[waUsage.tier]?.label || waUsage.tier}` : ''}
                     </span>
                   )}
                 </div>
 
-                {!whatsappUnlocked && (
-                  <div className="rounded-2xl border-2 border-green-300 bg-green-50 p-5 dark:border-green-700/50 dark:bg-green-900/20">
-                    <h4 className="font-bold text-green-900 dark:text-green-200">Activate WhatsApp Receipts</h4>
-                    <p className="mt-1 text-sm text-green-800 dark:text-green-300">
-                      Choose a period and pay online, it unlocks automatically.
-                    </p>
-                    <div className="mt-3 grid grid-cols-2 gap-2">
-                      {Object.entries(WHATSAPP_PRICING).map(([key, p]) => (
-                        <button
-                          key={key}
-                          onClick={() => setWhatsappPeriod(key)}
-                          className={`rounded-xl border px-3 py-2.5 text-left transition-colors ${
-                            whatsappPeriod === key
-                              ? 'border-green-600 bg-white dark:bg-slate-900'
-                              : 'border-green-200 bg-white/60 hover:border-green-400 dark:border-green-800/40 dark:bg-white/5'
-                          }`}
-                        >
-                          <p className="text-lg font-extrabold text-slate-900 dark:text-white">${p.price}</p>
-                          <p className="text-xs text-slate-500">{p.label}</p>
-                        </button>
-                      ))}
+                {whatsappUnlocked && waUsage && (
+                  <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="font-semibold text-slate-700 dark:text-slate-200">This month</span>
+                      <span className="text-slate-500">{waUsage.used} / {waUsage.quota} receipts</span>
                     </div>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {[
-                        { key: 'paynow', label: 'Paynow · EcoCash' },
-                        { key: 'stripe', label: 'Card · Stripe' },
-                      ].map((m) => (
-                        <button
-                          key={m.key}
-                          onClick={() => setWhatsappPayMethod(m.key)}
-                          className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                            whatsappPayMethod === m.key
-                              ? 'bg-green-600 text-white'
-                              : 'bg-white text-slate-600 hover:bg-green-100 dark:bg-white/10 dark:text-slate-300'
-                          }`}
-                        >
-                          {m.label}
-                        </button>
-                      ))}
+                    <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
+                      <div
+                        className={`h-full rounded-full transition-all ${waUsage.used / waUsage.quota >= 0.9 ? 'bg-amber-500' : 'bg-green-500'}`}
+                        style={{ width: `${Math.min(100, (waUsage.used / Math.max(1, waUsage.quota)) * 100)}%` }}
+                      />
                     </div>
-                    <button
-                      onClick={requestWhatsappReceipts}
-                      disabled={whatsappRequesting}
-                      className="mt-4 w-full rounded-xl bg-green-600 py-2.5 text-sm font-bold text-white hover:bg-green-700 disabled:opacity-60 sm:w-auto sm:px-6"
-                    >
-                      {whatsappRequesting ? 'Processing…' : `Subscribe, pay $${WHATSAPP_PRICING[whatsappPeriod]?.price} now`}
-                    </button>
+                    <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-slate-500">
+                      <span>Top-up credits: <strong className="text-slate-800 dark:text-white">{waUsage.credits}</strong></span>
+                      {tenant?.whatsapp_receipts_expires_at && (
+                        <span>Plan active until {new Date(tenant.whatsapp_receipts_expires_at).toLocaleDateString('en-GB')}</span>
+                      )}
+                    </div>
                   </div>
                 )}
 
-                {whatsappUnlocked && tenant?.whatsapp_receipts_expires_at && (
-                  <div className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800 dark:border-green-800/50 dark:bg-green-900/20 dark:text-green-300">
-                    <CheckCircle className="h-4 w-4 flex-shrink-0" />
-                    WhatsApp Receipts active until {new Date(tenant.whatsapp_receipts_expires_at).toLocaleDateString('en-GB')}
+                <div className="rounded-2xl border-2 border-green-300 bg-green-50 p-5 dark:border-green-700/50 dark:bg-green-900/20">
+                  <h4 className="font-bold text-green-900 dark:text-green-200">
+                    {whatsappUnlocked ? 'Change plan' : 'Activate WhatsApp Receipts'}
+                  </h4>
+                  <p className="mt-1 text-sm text-green-800 dark:text-green-300">
+                    Every plan includes a monthly receipt quota. Pick a tier, choose billing period, pay online.
+                  </p>
+                  <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    {Object.entries(waPricing.tiers).map(([key, t]) => (
+                      <button
+                        key={key}
+                        onClick={() => setWaTier(key)}
+                        className={`rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                          waTier === key
+                            ? 'border-green-600 bg-white dark:bg-slate-900'
+                            : 'border-green-200 bg-white/60 hover:border-green-400 dark:border-green-800/40 dark:bg-white/5'
+                        }`}
+                      >
+                        <p className="text-sm font-bold text-slate-900 dark:text-white">{t.label}</p>
+                        <p className="text-lg font-extrabold text-slate-900 dark:text-white">
+                          ${whatsappPeriod === 'yearly' ? t.yearly : t.monthly}
+                          <span className="text-xs font-medium text-slate-500">/{whatsappPeriod === 'yearly' ? 'yr' : 'mo'}</span>
+                        </p>
+                        <p className="text-xs text-slate-500">{t.quota.toLocaleString()} receipts/mo</p>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {[{ key: 'monthly', label: 'Monthly' }, { key: 'yearly', label: 'Yearly · 2 months free' }].map((m) => (
+                      <button
+                        key={m.key}
+                        onClick={() => setWhatsappPeriod(m.key)}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                          whatsappPeriod === m.key
+                            ? 'bg-green-600 text-white'
+                            : 'bg-white text-slate-600 hover:bg-green-100 dark:bg-white/10 dark:text-slate-300'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {[
+                      { key: 'paynow', label: 'Paynow · EcoCash' },
+                      { key: 'stripe', label: 'Card · Stripe' },
+                    ].map((m) => (
+                      <button
+                        key={m.key}
+                        onClick={() => setWhatsappPayMethod(m.key)}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                          whatsappPayMethod === m.key
+                            ? 'bg-green-600 text-white'
+                            : 'bg-white text-slate-600 hover:bg-green-100 dark:bg-white/10 dark:text-slate-300'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    onClick={requestWhatsappReceipts}
+                    disabled={whatsappRequesting}
+                    className="mt-4 w-full rounded-xl bg-green-600 py-2.5 text-sm font-bold text-white hover:bg-green-700 disabled:opacity-60 sm:w-auto sm:px-6"
+                  >
+                    {whatsappRequesting
+                      ? 'Processing…'
+                      : `${whatsappUnlocked ? 'Switch to' : 'Subscribe —'} ${waPricing.tiers[waTier]?.label} · $${whatsappPeriod === 'yearly' ? waPricing.tiers[waTier]?.yearly : waPricing.tiers[waTier]?.monthly}`}
+                  </button>
+                </div>
+
+                {whatsappUnlocked && (
+                  <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
+                    <h4 className="font-bold text-slate-900 dark:text-white">Top-up credits</h4>
+                    <p className="mt-1 text-sm text-slate-500">
+                      Ran past your monthly quota? Top-up packs never expire and kick in automatically —
+                      no plan change needed.
+                    </p>
+                    <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      {Object.entries(waPricing.topups).map(([key, p]) => (
+                        <button
+                          key={key}
+                          onClick={() => requestWhatsappTopup(key)}
+                          disabled={whatsappRequesting}
+                          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-left transition-colors hover:border-green-400 disabled:opacity-60 dark:border-white/10 dark:bg-white/5"
+                        >
+                          <p className="text-lg font-extrabold text-slate-900 dark:text-white">${p.price}</p>
+                          <p className="text-xs text-slate-500">+{p.credits.toLocaleString()} receipts</p>
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
 

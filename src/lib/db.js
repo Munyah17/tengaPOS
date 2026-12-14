@@ -250,7 +250,7 @@ export async function uploadProductImage(tenantId, file) {
 // push it to the given phone. Paid add-on -- the edge function is what
 // actually enforces tenants.features.whatsapp_receipts, this just carries
 // the two steps (upload, then send) as one call for the caller.
-export async function sendReceiptViaWhatsApp(tenantId, phone, pdfBlob, receiptNumber) {
+export async function sendReceiptViaWhatsApp(tenantId, phone, pdfBlob, receiptNumber, businessName) {
   const path = `${tenantId}/${Date.now()}-${receiptNumber || 'receipt'}.pdf`
   const { error: uploadErr } = await supabase.storage.from('receipts').upload(path, pdfBlob, {
     contentType: 'application/pdf',
@@ -260,7 +260,7 @@ export async function sendReceiptViaWhatsApp(tenantId, phone, pdfBlob, receiptNu
 
   const { data: { session } } = await supabase.auth.getSession()
   const { data, error } = await supabase.functions.invoke('send-whatsapp-receipt', {
-    body: { tenant_id: tenantId, phone, storage_path: path, filename: `Receipt-${receiptNumber || 'tengaPOS'}.pdf`, receipt_number: receiptNumber },
+    body: { tenant_id: tenantId, phone, storage_path: path, filename: `Receipt-${receiptNumber || 'tengaPOS'}.pdf`, receipt_number: receiptNumber, business_name: businessName },
     headers: { Authorization: `Bearer ${session?.access_token}` },
   })
   if (error) {

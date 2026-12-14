@@ -343,7 +343,7 @@ export default function ZimraReceipt({ receipt, onClose }) {
         dateStr, timeStr, showFiscalSection, qrDataUrl,
         shopFooterLines, systemFooterLines, headerMessage, customLines,
       })
-      await sendReceiptViaWhatsApp(tenant.id, whatsappPhone.trim(), pdfBlob, receipt.receiptNumber)
+      await sendReceiptViaWhatsApp(tenant.id, whatsappPhone.trim(), pdfBlob, receipt.receiptNumber, storeName)
       toast.success('Receipt sent via WhatsApp')
       setShowWhatsApp(false)
       setWhatsappPhone('')
