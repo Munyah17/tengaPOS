@@ -68,33 +68,33 @@ export default function FiscalisationInfo() {
       <Navbar />
 
       {/* Hero */}
-      <section className="relative overflow-hidden pt-32 pb-20">
+      <section className="relative overflow-hidden pt-24 pb-12 sm:pt-32 sm:pb-20">
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-brand-50/60 via-white to-white dark:from-brand-950/20 dark:via-slate-950 dark:to-slate-950" />
-        <div className="relative mx-auto max-w-4xl px-6 text-center">
+        <div className="relative mx-auto max-w-4xl px-4 text-center sm:px-6">
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-bold uppercase tracking-widest text-brand-700 dark:border-brand-800 dark:bg-brand-900/30 dark:text-brand-400">
               <Landmark className="h-3.5 w-3.5" /> ZIMRA Fiscalisation
             </span>
-            <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-5xl">
+            <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:mt-6 sm:text-4xl lg:text-5xl">
               Sell like normal.{' '}
               <span className="bg-gradient-to-r from-brand-500 to-cyan-500 bg-clip-text text-transparent">
                 Every receipt, quietly proving you did right.
               </span>
             </h1>
-            <p className="mx-auto mt-5 max-w-2xl text-lg text-slate-500 dark:text-slate-400">
+            <p className="mx-auto mt-4 max-w-2xl text-base text-slate-500 dark:text-slate-400 sm:mt-5 sm:text-lg">
               Each sale you ring up signs itself, seals itself, and travels quietly to ZIMRA —
               compliance you never have to think about, on the same till you already love.
             </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:mt-8 sm:flex-row">
               <Link
                 to="/register"
-                className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-7 py-3.5 text-sm font-bold text-white transition-colors hover:bg-brand-700"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-7 py-3.5 text-sm font-bold text-white transition-colors hover:bg-brand-700 sm:w-auto"
               >
                 Get Started <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 to="/login"
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-7 py-3.5 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-7 py-3.5 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 sm:w-auto"
               >
                 Sign In
               </Link>
@@ -104,14 +104,14 @@ export default function FiscalisationInfo() {
       </section>
 
       {/* What it is — the plain-English explainer */}
-      <section className="mx-auto max-w-6xl px-6 py-10">
+      <section className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          className="rounded-3xl border border-slate-200 bg-slate-50 p-8 dark:border-slate-800 dark:bg-slate-900/50 sm:p-10"
+          className="rounded-3xl border border-slate-200 bg-slate-50 p-6 dark:border-slate-800 dark:bg-slate-900/50 sm:p-10"
         >
-          <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white">What is fiscalisation, exactly?</h2>
+          <h2 className="text-xl font-extrabold text-slate-900 dark:text-white sm:text-2xl">What is fiscalisation, exactly?</h2>
           <div className="mt-4 space-y-4 text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">
             <p>
               Under Zimbabwe's Finance Act, VAT-registered businesses must record sales through a
@@ -135,14 +135,14 @@ export default function FiscalisationInfo() {
       </section>
 
       {/* How the system works */}
-      <section className="mx-auto max-w-7xl px-6 py-10">
-        <h2 className="text-center text-2xl font-extrabold text-slate-900 dark:text-white">
+      <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
+        <h2 className="text-center text-xl font-extrabold text-slate-900 dark:text-white sm:text-2xl">
           How it works inside tengaPOS
         </h2>
-        <p className="mx-auto mt-3 max-w-xl text-center text-sm text-slate-500 dark:text-slate-400">
+        <p className="mx-auto mt-2 max-w-xl text-center text-sm text-slate-500 dark:text-slate-400 sm:mt-3">
           Four steps, and three of them happen without you doing anything.
         </p>
-        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-6 grid gap-4 sm:mt-8 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
           {HOW_IT_WORKS.map((s, i) => (
             <motion.div
               key={s.title}
@@ -150,7 +150,7 @@ export default function FiscalisationInfo() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: i * 0.08 }}
-              className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
+              className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6"
             >
               <div className="flex items-center gap-3">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-100 text-brand-600 dark:bg-brand-900/40 dark:text-brand-400">
@@ -166,8 +166,8 @@ export default function FiscalisationInfo() {
       </section>
 
       {/* Facts row */}
-      <section className="border-y border-slate-100 bg-slate-50/60 py-12 dark:border-slate-800 dark:bg-slate-900/30">
-        <div className="mx-auto grid max-w-6xl gap-8 px-6 sm:grid-cols-3">
+      <section className="border-y border-slate-100 bg-slate-50/60 py-8 dark:border-slate-800 dark:bg-slate-900/30 sm:py-12">
+        <div className="mx-auto grid max-w-6xl gap-6 px-4 sm:grid-cols-3 sm:gap-8 sm:px-6">
           {FACTS.map((f, i) => (
             <motion.div
               key={f.title}
@@ -185,11 +185,11 @@ export default function FiscalisationInfo() {
       </section>
 
       {/* Who needs it */}
-      <section className="mx-auto max-w-6xl px-6 py-12">
-        <div className="grid items-center gap-10 md:grid-cols-2">
+      <section className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
+        <div className="grid items-center gap-6 md:grid-cols-2 md:gap-10">
           <div>
-            <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white">Who needs this?</h2>
-            <ul className="mt-5 space-y-3">
+            <h2 className="text-xl font-extrabold text-slate-900 dark:text-white sm:text-2xl">Who needs this?</h2>
+            <ul className="mt-4 space-y-3 sm:mt-5">
               {WHO.map((w) => (
                 <li key={w} className="flex items-start gap-3 text-sm text-slate-600 dark:text-slate-300">
                   <CheckCircle className="mt-0.5 h-4 w-4 flex-shrink-0 text-green-500" />
@@ -198,7 +198,7 @@ export default function FiscalisationInfo() {
               ))}
             </ul>
           </div>
-          <div className="rounded-2xl border border-brand-200 bg-brand-50 p-7 dark:border-brand-800/60 dark:bg-brand-950/30">
+          <div className="rounded-2xl border border-brand-200 bg-brand-50 p-5 dark:border-brand-800/60 dark:bg-brand-950/30 sm:p-7">
             <ReceiptText className="h-8 w-8 text-brand-600 dark:text-brand-400" />
             <h3 className="mt-3 font-bold text-slate-900 dark:text-white">Ready when you are</h3>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
@@ -216,20 +216,20 @@ export default function FiscalisationInfo() {
       </section>
 
       {/* FAQ */}
-      <section className="mx-auto max-w-3xl px-6 pb-20">
-        <h2 className="text-center text-2xl font-extrabold text-slate-900 dark:text-white">Common questions</h2>
-        <div className="mt-8 space-y-4">
+      <section className="mx-auto max-w-4xl px-4 pb-14 sm:px-6 sm:pb-20">
+        <h2 className="text-center text-xl font-extrabold text-slate-900 dark:text-white sm:text-2xl">Common questions</h2>
+        <div className="mt-6 space-y-3 sm:mt-8 sm:space-y-4">
           {FAQS.map((f) => (
-            <div key={f.q} className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+            <div key={f.q} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
               <h3 className="font-bold text-slate-900 dark:text-white">{f.q}</h3>
               <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">{f.a}</p>
             </div>
           ))}
         </div>
-        <div className="mt-10 text-center">
+        <div className="mt-8 text-center sm:mt-10">
           <Link
             to="/register"
-            className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-8 py-3.5 text-sm font-bold text-white transition-colors hover:bg-slate-800 dark:bg-brand-600 dark:hover:bg-brand-700"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-8 py-3.5 text-sm font-bold text-white transition-colors hover:bg-slate-800 dark:bg-brand-600 dark:hover:bg-brand-700 sm:w-auto"
           >
             Get Started with tengaPOS <ArrowRight className="h-4 w-4" />
           </Link>
