@@ -42,6 +42,15 @@ const TEMPLATE_ENV_KEYS: Record<string, string> = {
   // trigger) -- goes to the number configured in platform_settings
   // 'ops_notify'.whatsapp, not to a tenant.
   support_ticket_admin: 'WHATSAPP_TEMPLATE_SUPPORT_TICKET_ADMIN',
+  // Tenant-facing money alerts (1789000000_tenant_notifications.sql) --
+  // go to the tenant vendor's own phone, looked up per-send from the
+  // users table by notify_vendor_whatsapp(). Inert until each template
+  // is Meta-approved and its env var is set; the email leg fires either
+  // way.
+  payment_received: 'WHATSAPP_TEMPLATE_PAYMENT_RECEIVED',
+  payment_failed: 'WHATSAPP_TEMPLATE_PAYMENT_FAILED',
+  invoice_paid: 'WHATSAPP_TEMPLATE_INVOICE_PAID',
+  cashup_discrepancy: 'WHATSAPP_TEMPLATE_CASHUP_DISCREPANCY',
 }
 
 function normalizePhone(raw: string): string | null {

@@ -23,6 +23,45 @@
 --                           auto-revert, copy already says "reverts in
 --                           Xh" so it stays accurate run to run
 
+-- Shared helper: WhatsApp leg of every money alert below. Looks up the
+-- tenant vendor's phone and fires send-whatsapp-notification through
+-- net.http_post with the vault service key, the exact pattern
+-- notify_support_ticket() already uses. The function no-ops gracefully
+-- until WhatsApp is configured and each Meta template is approved, so
+-- these calls are safe to ship before either is true.
+CREATE OR REPLACE FUNCTION public.notify_vendor_whatsapp(
+  p_tenant_id UUID,
+  p_template  TEXT,
+  p_params    JSONB DEFAULT '[]'::jsonb
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  service_key TEXT;
+  vendor_phone TEXT;
+BEGIN
+  SELECT phone INTO vendor_phone FROM public.users
+  WHERE tenant_id = p_tenant_id AND role = 'vendor' AND phone IS NOT NULL AND phone <> ''
+  ORDER BY created_at ASC
+  LIMIT 1;
+  IF vendor_phone IS NULL THEN RETURN; END IF;
+
+  SELECT decrypted_secret INTO service_key FROM vault.decrypted_secrets WHERE name = 'service_role_key';
+  IF service_key IS NULL THEN RETURN; END IF;
+
+  PERFORM net.http_post(
+    url := 'https://ajxephsnqdepupxkvlji.supabase.co/functions/v1/send-whatsapp-notification',
+    headers := jsonb_build_object('Authorization', 'Bearer ' || service_key, 'Content-Type', 'application/json'),
+    body := jsonb_build_object('phone', vendor_phone, 'template', p_template, 'template_params', COALESCE(p_params, '[]'::jsonb))
+  );
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.notify_vendor_whatsapp(UUID, TEXT, JSONB) FROM PUBLIC, anon, authenticated;
+
 -- ─── 1. Payment received ─────────────────────────────────────────
 
 CREATE OR REPLACE FUNCTION public.notify_payment_received()
@@ -39,6 +78,10 @@ BEGIN
     'provider',    NEW.provider,
     'provider_ref', NEW.provider_ref,
     'paid_at',     NEW.paid_at
+  ));
+  PERFORM public.notify_vendor_whatsapp(NEW.tenant_id, 'payment_received', jsonb_build_array(
+    COALESCE(NEW.currency, '$') || NEW.amount::text,
+    COALESCE(NEW.plan_type, 'payment')
   ));
   RETURN NEW;
 END;
@@ -66,6 +109,10 @@ BEGIN
     'method',     NEW.method,
     'paid_at',    NEW.paid_at,
     'document_id', NEW.document_id
+  ));
+  PERFORM public.notify_vendor_whatsapp(NEW.tenant_id, 'invoice_paid', jsonb_build_array(
+    NEW.amount::text,
+    COALESCE(NEW.method, 'payment')
   ));
   RETURN NEW;
 END;
@@ -96,6 +143,10 @@ BEGIN
       'plan_type', NEW.plan_type,
       'provider',  NEW.provider,
       'status',    NEW.status
+    ));
+    PERFORM public.notify_vendor_whatsapp(NEW.tenant_id, 'payment_failed', jsonb_build_array(
+      COALESCE(NEW.plan_type, 'checkout'),
+      COALESCE(NEW.currency, '$') || NEW.amount::text
     ));
   END IF;
   RETURN NEW;
@@ -157,6 +208,10 @@ BEGIN
       'counted_cash', p_counted_cash,
       'discrepancy', v_discrepancy,
       'branch_id', v_row.branch_id
+    ));
+    PERFORM public.notify_vendor_whatsapp(v_row.tenant_id, 'cashup_discrepancy', jsonb_build_array(
+      v_discrepancy::text,
+      v_expected::text
     ));
   END IF;
 
