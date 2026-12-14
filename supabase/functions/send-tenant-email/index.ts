@@ -160,6 +160,30 @@ function template(name: string, tenantName: string, extra: Record<string, unknow
       subject: `Signup hit an error: ${extra.email || 'unknown'}`,
       body: `Someone tried to sign up and it didn't complete cleanly.\n\nEmail: ${extra.email || '-'}\nName: ${extra.name || '-'}\nPhone: ${extra.phone || '-'}\nBusiness: ${extra.business || '-'}\nError: ${extra.error_message || '-'}\n\nIf it's a real prospect, reach out and walk them through it.`,
     },
+    // ── Tenant-facing money & ops alerts ────────────────────────
+    // Fired by DB triggers into email_outbox (migration
+    // 1789000000_tenant_notifications.sql) -- payment received/failed,
+    // invoice paid, flagged cash-up, and the daily low-stock digest.
+    payment_received: {
+      subject: `Payment received: $${extra.amount ?? '-'} ${tenantName}`,
+      body: `Your payment to tengaPOS went through.\n\nAmount: ${extra.currency || '$'}${extra.amount ?? '-'}\nFor: ${extra.plan_type || '-'}\nProvider: ${extra.provider || '-'}${extra.provider_ref ? `\nReference: ${extra.provider_ref}` : ''}\n\nIt's already active on your account, no further action needed.`,
+    },
+    payment_failed: {
+      subject: `Your payment didn't complete ${tenantName}`,
+      body: `A checkout for ${tenantName} was ${extra.status || 'cancelled'} before the payment finished.\n\nItem: ${extra.plan_type || '-'}\nAmount: ${extra.currency || '$'}${extra.amount ?? '-'}\nProvider: ${extra.provider || '-'}\n\nNothing was charged. You can start the checkout again any time from Settings.`,
+    },
+    invoice_paid: {
+      subject: `Invoice payment recorded: ${extra.method || ''} ${extra.amount ?? '-'} ${tenantName}`,
+      body: `A payment was recorded against an invoice for ${tenantName}.\n\nAmount: ${extra.amount ?? '-'}\nMethod: ${extra.method || '-'}\nDocument: ${extra.document_id || '-'}\n\nSee Transactions or the invoice record for the full detail.`,
+    },
+    cashup_discrepancy: {
+      subject: `Cash-up discrepancy flagged ${tenantName}`,
+      body: `A cash-up for ${tenantName} closed with a discrepancy beyond the allowed margin.\n\nExpected: ${extra.expected_cash ?? '-'}\nCounted: ${extra.counted_cash ?? '-'}\nDifference: ${extra.discrepancy ?? '-'}\n\nThis usually means a miscount, an unrecorded payout, or cash leaving the drawer. Worth checking while the shift is fresh.`,
+    },
+    low_stock_digest: {
+      subject: `Low stock: ${extra.count ?? '-'} item${extra.count === 1 ? '' : 's'} need restocking ${tenantName}`,
+      body: `These items at ${tenantName} are at or below their low-stock threshold:\n\n${extra.lines || '-'}\n\nRestock from Inventory to keep the till selling.`,
+    },
   }
   return templates[name] || null
 }

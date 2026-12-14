@@ -73,6 +73,11 @@ it points to.
   dev-device checkin verified landing on prod. New `desktop-sync`
   function live. Depot worker ships in desktop `c6e8541`. Leaving
   `src/App.jsx`, portal UI, and `cloud_*` portal-side reads to WEB.
+- `2026-12-14 ~10:00 UTC` WEB: dropping stray `public.analytics_events`
+  on prod (eTicket's table, 0 rows, owner-approved); then building
+  notification coverage — DB triggers enqueue into `notifications`
+  (payment received/failed, low-stock, cash-up discrepancy) + cron
+  nudge for config approvals nearing the 48h revert.
 - `2026-12-14 ~09:20 UTC` WEB: audit found `public-api` +
   `inbound-email` deployed verify_jwt=true — external callers can't
   send JWTs so both are dead at the gateway. Redeploying both
