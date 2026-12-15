@@ -570,6 +570,10 @@ export default function POS() {
             {
               body: {
                 tenant_id: tenant.id,
+                // Links the fiscal_receipts ledger row + order stamp back to
+                // this sale — without it POS receipts are untraceable in
+                // fiscal history.
+                order_id: completedOrderId,
                 receipt: {
                   receiptNumber,
                   items: cart.items.map((i) => ({

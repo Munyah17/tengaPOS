@@ -110,11 +110,20 @@ Deno.serve(async (req) => {
     //   <ReceiptType>TaxByTax   , tax portion, per (currency, tax)
     //   BalanceByMoneyType      , payments received, per (currency, moneyType)
     // Zero-value counters must NOT be submitted.
-    const { data: ledgerRows } = await supabase
+    const { data: ledgerRows, error: ledgerErr } = await supabase
       .from('fiscal_receipts')
       .select('receipt_type, receipt_currency, receipt_taxes, receipt_payments, fdms_submitted, fdms_validation_errors')
       .eq('tenant_id', tenant_id)
       .eq('fiscal_day_no', cfg.fiscal_day_no)
+    // A failed read previously fell through with zero counters — FDMS then
+    // rejected the close for a counter mismatch with no hint the real cause
+    // was our own ledger (this exact failure ran during the missing-column
+    // incident: ledger inserts died on absent columns for days).
+    if (ledgerErr) {
+      return new Response(JSON.stringify({
+        error: `Could not read fiscal receipt ledger: ${ledgerErr.message} — counters were NOT sent.`,
+      }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
+    }
 
     const fiscalDayCounters: FdmsCounter[] = []
     let grossSales = 0

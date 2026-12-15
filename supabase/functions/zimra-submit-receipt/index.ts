@@ -52,7 +52,7 @@ Deno.serve(async (req) => {
 
   try {
     const body = await req.json()
-    const { tenant_id, receipt: receiptInput, document_id } = body
+    const { tenant_id, receipt: receiptInput, document_id, order_id } = body
 
     if (!tenant_id || !receiptInput) {
       return new Response(JSON.stringify({ error: 'tenant_id and receipt are required' }), {
@@ -417,6 +417,13 @@ Deno.serve(async (req) => {
         .from('documents').select('id').eq('id', document_id).eq('tenant_id', tenant_id).maybeSingle()
       validDocumentId = docRow?.id ?? null
     }
+    // Same tenant guard for POS order linkage.
+    let validOrderId: string | null = null
+    if (order_id) {
+      const { data: orderRow } = await supabase
+        .from('orders').select('id').eq('id', order_id).eq('tenant_id', tenant_id).maybeSingle()
+      validOrderId = orderRow?.id ?? null
+    }
 
     // ── FDMS validation errors (Grey/Red flagged receipts) ─────────────────
     const validationErrors = fdmsResponse?.validationErrors
@@ -424,10 +431,23 @@ Deno.serve(async (req) => {
       fdmsError = `FDMS validation: ${JSON.stringify(validationErrors)}`
     }
 
+    // ── Receipt QR verification deep link (spec §11) ────────────────────────
+    const receiptQrUrl = buildReceiptQrUrl({
+      qrUrl:          cfg.qr_url || 'https://invoice.zimra.co.zw',
+      deviceID:       deviceId,
+      receiptDate,
+      receiptGlobalNo: newGlobalNo,
+      signatureBytes,
+      signatureB64:   signature,
+    })
+
     // ── Receipt ledger — the source closeDay counters are built from ────────
     // FDMS validates closeDay counters against the receipts IT received, so
     // the ledger records submission outcome: accepted receipts (including
     // flagged ones) count, never-reached ones are excluded and reported.
+    // The pre-existing legacy columns (status/error/qr_url/device_hash/
+    // validation_errors) are written too — other readers still consume them
+    // and 'submitted' is status's NOT NULL default, wrong for failed sends.
     const { error: ledgerErr } = await supabase
       .from('fiscal_receipts')
       .insert({
@@ -445,19 +465,29 @@ Deno.serve(async (req) => {
         fdms_submitted:     fdmsSuccess,
         fdms_receipt_id:    typeof fdmsResponse?.receiptID === 'number' ? fdmsResponse.receiptID : null,
         fdms_validation_errors: validationErrors?.length ? validationErrors : null,
+        status:             fdmsSuccess ? (validationErrors?.length ? 'flagged' : 'submitted') : 'local_only',
+        error:              fdmsError,
+        qr_url:             receiptQrUrl,
+        device_hash:        hash,
+        validation_errors:  validationErrors?.length ? validationErrors : [],
         ...(document_id ? { document_id: validDocumentId } : {}),
+        ...(order_id ? { order_id: validOrderId } : {}),
       })
     if (ledgerErr) console.error('fiscal_receipts insert failed:', ledgerErr.message)
 
-    // ── Receipt QR verification deep link (spec §11) ────────────────────────
-    const receiptQrUrl = buildReceiptQrUrl({
-      qrUrl:          cfg.qr_url || 'https://invoice.zimra.co.zw',
-      deviceID:       deviceId,
-      receiptDate,
-      receiptGlobalNo: newGlobalNo,
-      signatureBytes,
-      signatureB64:   signature,
-    })
+    // Stamp the POS order with its fiscal receipt identity — nothing else
+    // links a sale to its FDMS receipt, and unstamped orders made fiscal
+    // history un-reconcilable during the column-missing outage.
+    if (validOrderId) {
+      const { error: stampErr } = await supabase
+        .from('orders')
+        .update({
+          fiscal_receipt_no: receiptInput.receiptNumber || `RCP-${newGlobalNo}`,
+          is_fiscalised:     fdmsSuccess,
+        })
+        .eq('id', validOrderId)
+      if (stampErr) console.error('order fiscal stamp failed:', stampErr.message)
+    }
 
     const warning = [dayWarning, dayAgeWarning, fdmsError].filter(Boolean).join('; ') || null
 
