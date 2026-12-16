@@ -6,7 +6,7 @@ import {
   Store, Receipt, Cpu, X, Sparkles, CreditCard, BriefcaseBusiness, FileText, Inbox, Calculator,
   Wrench, Car, HardHat, FileSignature, Factory, Pill, ShieldCheck, FileBarChart, Landmark, Hammer,
   ClipboardCheck, Wallet, ShieldAlert, PackagePlus, Stethoscope, Building2, CalendarClock, Glasses,
-  DoorOpen, Percent, Monitor, SlidersHorizontal,
+  DoorOpen, Percent, Monitor, SlidersHorizontal, Wine,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useThemeStore } from '@/stores/themeStore'
@@ -41,6 +41,7 @@ const ALL_NAV_ITEMS = [
   { key: 'appointments', icon: CalendarClock, label: 'Appointments', path: '/app/appointments', pharmacyOnly: true },
   { key: 'eye_prescriptions', icon: Glasses, label: 'Optometry', path: '/app/optometry', pharmacyOnly: true },
   { key: 'age_verifications', icon: ShieldCheck, label: 'Age Verifications', path: '/app/age-verifications', barOnly: true },
+  { key: 'bar_tabs', icon: Wine, label: 'Bar Mode', path: '/app/bar-tabs', barOnly: true },
   { key: 'transactions', icon: Receipt, label: 'Transactions', path: '/app/transactions' },
   { key: 'refund_audit', icon: ShieldAlert, label: 'Refund Auditing', path: '/app/refund-audit' },
   { key: 'security', icon: DoorOpen, label: 'Security', path: '/app/security' },

@@ -46,6 +46,7 @@ export const PERMISSION_GROUPS = [
     perms: [
       { key: 'orders.view',         label: 'View orders',                 nav: 'orders' },
       { key: 'orders.manage',       label: 'Update order status' },
+      { key: 'bar_tabs.view',       label: 'Bar Mode (tabs, door, happy hour)', nav: 'bar_tabs' },
       { key: 'kitchen.view',        label: 'Kitchen display',             nav: 'kitchen' },
       { key: 'job_cards.view',      label: 'Job cards',                   nav: 'job_cards' },
       { key: 'job_cards.manage',    label: 'Create & close job cards' },

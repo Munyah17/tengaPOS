@@ -1,17 +1,28 @@
 import { create } from 'zustand'
+import { happyHourPrice } from '@/lib/happyHour'
 
 // Hardware Mode bulk/trade pricing: price_tiers is [{ min_qty, price }] on
 // the product, highest qualifying tier wins. basePrice is the item's normal
 // (untiered) price, kept alongside so re-evaluating on every quantity change
 // never compounds off an already-discounted price. Products with no tiers
 // (every non-Hardware-Mode tenant) always resolve straight back to basePrice.
-function tieredUnitPrice(basePrice, tiers, qty) {
+export function tieredUnitPrice(basePrice, tiers, qty) {
   if (!Array.isArray(tiers) || tiers.length === 0) return basePrice
   let price = basePrice
   for (const tier of tiers) {
     if (qty >= tier.min_qty && tier.price < price) price = tier.price
   }
   return price
+}
+
+// Bar Mode: on top of tier resolution an active happy-hour rule can drop the
+// unit price further. process_checkout reprices the same way server-side, so
+// the cart must mirror it exactly or the total-integrity check rejects the
+// sale. item carries the product's own fields (id, category_id) because cart
+// items are {...product} spreads.
+function effectiveUnitPrice(item, qty) {
+  const tiered = tieredUnitPrice(item.basePrice ?? item.price, item.price_tiers, qty)
+  return happyHourPrice(item, tiered) ?? tiered
 }
 
 export const useCartStore = create((set, get) => ({
@@ -50,14 +61,14 @@ export const useCartStore = create((set, get) => ({
         const qty = existing.quantity + 1
         return {
           items: state.items.map((i) =>
-            i.id === product.id ? { ...i, quantity: qty, price: tieredUnitPrice(i.basePrice, i.price_tiers, qty) } : i
+            i.id === product.id ? { ...i, quantity: qty, price: effectiveUnitPrice(i, qty) } : i
           ),
         }
       }
       if (stock != null && stock !== 999 && stock < 1) {
         return state
       }
-      return { items: [...state.items, { ...product, basePrice: product.price, quantity: 1, itemDiscount: 0 }] }
+      return { items: [...state.items, { ...product, basePrice: product.price, quantity: 1, itemDiscount: 0, price: effectiveUnitPrice(product, 1) }] }
     }),
 
   removeItem: (productId) =>
@@ -75,11 +86,19 @@ export const useCartStore = create((set, get) => ({
         // Cap at available stock
         if (i.stock != null && i.stock !== 999 && q > i.stock) q = i.stock
         applied = q
-        return { ...i, quantity: q, price: tieredUnitPrice(i.basePrice, i.price_tiers, q) }
+        return { ...i, quantity: q, price: effectiveUnitPrice(i, q) }
       }).filter((i) => i.quantity > 0),
     }))
     return applied
   },
+
+  // Re-run pricing on every line — POS calls this on an interval so prices
+  // flip the moment a happy-hour window opens or closes (the evaluation is
+  // against "now"; nothing else re-derives price once an item sits in cart).
+  repriceHappyHour: () =>
+    set((state) => ({
+      items: state.items.map((i) => ({ ...i, price: effectiveUnitPrice(i, i.quantity) })),
+    })),
 
   setItemDiscount: (productId, discount) =>
     set((state) => ({

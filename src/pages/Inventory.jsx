@@ -32,7 +32,7 @@ const BLANK = {
   stock: '', lowStockThreshold: '10', imageUrl: '', imageUnavailable: false,
   vatTreatment: 'standard', attributePairs: [], branchIds: [], categoryId: '',
   priceTiers: [], dispensingClass: 'otc', controlledSchedule: '', isService: false,
-  ageRestricted: false, unit: 'each',
+  ageRestricted: false, isEntryFee: false, unit: 'each',
   batchNo: '', expiryDate: '', storageLocation: '',
 }
 
@@ -414,6 +414,7 @@ export default function Inventory() {
       storageLocation: p.storage_location || '',
       isService: p.is_service === true,
       ageRestricted: p.age_restricted === true,
+      isEntryFee: p.is_entry_fee === true,
       unit: p.unit || 'each',
     })
     setOriginalBranchIds(branchIds)
@@ -1414,18 +1415,32 @@ export default function Inventory() {
             </div>
           )}
           {isBar && (
-            <label className="flex items-center gap-2 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">
-              <input
-                type="checkbox"
-                checked={form.ageRestricted}
-                onChange={(e) => setForm({ ...form, ageRestricted: e.target.checked })}
-                className="h-4 w-4 rounded border-slate-300"
-              />
-              <span>
-                <span className="font-medium text-slate-700 dark:text-slate-300">Age-Restricted (18+)</span>
-                <span className="block text-xs text-slate-500">Requires an ID check at checkout before this can be sold.</span>
-              </span>
-            </label>
+            <>
+              <label className="flex items-center gap-2 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">
+                <input
+                  type="checkbox"
+                  checked={form.ageRestricted}
+                  onChange={(e) => setForm({ ...form, ageRestricted: e.target.checked })}
+                  className="h-4 w-4 rounded border-slate-300"
+                />
+                <span>
+                  <span className="font-medium text-slate-700 dark:text-slate-300">Age-Restricted (18+)</span>
+                  <span className="block text-xs text-slate-500">Requires an ID check at checkout before this can be sold.</span>
+                </span>
+              </label>
+              <label className="flex items-center gap-2 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">
+                <input
+                  type="checkbox"
+                  checked={form.isEntryFee}
+                  onChange={(e) => setForm({ ...form, isEntryFee: e.target.checked, ...(e.target.checked ? { isService: true } : {}) })}
+                  className="h-4 w-4 rounded border-slate-300"
+                />
+                <span>
+                  <span className="font-medium text-slate-700 dark:text-slate-300">Entry / Door Fee</span>
+                  <span className="block text-xs text-slate-500">Cover charge sold at the door — a service (no stock); feeds the door headcount on the Bar Mode page.</span>
+                </span>
+              </label>
+            </>
           )}
           <div>
             <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Attributes</label>

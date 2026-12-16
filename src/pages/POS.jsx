@@ -17,13 +17,14 @@ import { formatCurrency, formatUnitPrice, generateReceiptNumber, stripLeadingZer
 import { FRACTIONAL_UNITS, unitStep } from '@/lib/units'
 import { initiatePaynowCheckout } from '@/lib/paynow'
 import { fetchProducts, saveCheckout, fetchStaff, completeJobCard, recordPrescriptionDispense, recordAgeVerification } from '@/lib/dataLayer'
-import { authorizeDiscountOverride, fetchPrescriptions, logDrawerOpen, triggerSosAlert, findOrCreateCustomer, createVehicle, productVisibleAtBranch } from '@/lib/db'
+import { authorizeDiscountOverride, fetchPrescriptions, logDrawerOpen, triggerSosAlert, findOrCreateCustomer, createVehicle, productVisibleAtBranch, fetchHappyHourRules } from '@/lib/db'
 import { kickCashDrawer } from '@/lib/posPrinter'
 import { isDemoRoute } from '@/lib/demoMode'
 import { getOfflineProducts, queueOfflineSale } from '@/lib/offlineSync'
 import { isNetworkError } from '@/lib/authRetry'
 import { generateUUID } from '@/lib/uuid'
-import { supabase } from '@/lib/supabase'
+import { submitFiscalReceipt } from '@/lib/fiscalSubmit'
+import { setHappyHourRules, happyHourPrice } from '@/lib/happyHour'
 import { useFiscalStore } from '@/stores/fiscalStore'
 import toast from 'react-hot-toast'
 
@@ -166,6 +167,11 @@ export default function POS() {
   const videoRef = useRef(null)
   const scanStreamRef = useRef(null)
   const fmt = (n) => formatCurrency(n, tenant?.currency)
+  // Bar Mode: the currently-active happy-hour price for a product at qty 1
+  // (null when no rule applies). Recomputed per render; the rules-refetch
+  // effect above re-renders via repriceHappyHour on every tick.
+  const hhPriceFor = (product) =>
+    posMode === 'bar' ? happyHourPrice(product, product.price, { branchId: branch?.id }) : null
   // Per-unit price display only -- a product genuinely priced in
   // fractions of a cent ("$1 for 8" = $0.1250 each) should show as what
   // it is, not silently round to $0.13. Line/order totals stay on fmt().
@@ -212,6 +218,30 @@ export default function POS() {
       .then((rows) => setStaffList(branch?.id ? rows.filter((r) => r.branch_id === branch.id) : rows))
       .catch((err) => console.warn('Failed to load staff list:', err))
   }, [tenant?.id, branch?.id])
+
+  // Bar Mode: happy-hour rules drive real repricing. process_checkout
+  // reprices server-side against these same rows; the cart mirrors them via
+  // happyHour.js + repriceHappyHour so displayed totals equal what the RPC
+  // charges (mismatch → total-integrity rejection). Re-fetched every 60s —
+  // the cart reprices on the same tick so a window opening/closing flips
+  // prices without anyone touching the cart.
+  useEffect(() => {
+    if (posMode !== 'bar' || isDemoRoute() || !tenant?.id) return
+    let cancelled = false
+    const refresh = () => {
+      fetchHappyHourRules(tenant.id)
+        .then((rules) => {
+          if (cancelled) return
+          setHappyHourRules(rules)
+          cart.repriceHappyHour()
+        })
+        .catch((err) => console.warn('Failed to load happy-hour rules:', err))
+    }
+    refresh()
+    const t = setInterval(refresh, 60000)
+    return () => { cancelled = true; clearInterval(t) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [posMode, tenant?.id])
 
   // ─── Camera barcode scanning (phone/tablet camera via BarcodeDetector) ───
   const stopScanner = () => {
@@ -488,6 +518,7 @@ export default function POS() {
     let completedOrderId = null
 
     let fdmsQrUrl = null
+    let fdmsGlobalNo = null
 
     if (tenant?.id) {
       const checkoutPayload = {
@@ -565,43 +596,17 @@ export default function POS() {
       // fiscal day if none is open, so a closed day never silently skips a sale.
       if (fiscal.isEnabled && fiscal.isRegistered) {
         try {
-          const { data: fdmsData, error: fdmsErr } = await supabase.functions.invoke(
-            'zimra-submit-receipt',
-            {
-              body: {
-                tenant_id: tenant.id,
-                // Links the fiscal_receipts ledger row + order stamp back to
-                // this sale — without it POS receipts are untraceable in
-                // fiscal history.
-                order_id: completedOrderId,
-                receipt: {
-                  receiptNumber,
-                  items: cart.items.map((i) => ({
-                    name: i.name, price: i.price, quantity: i.quantity,
-                    hsCode: i.hs_code || null,
-                    vatTreatment: i.vat_treatment || 'standard',
-                  })),
-                  subtotal,
-                  tax,
-                  total,
-                  paymentMethod: cart.paymentMethod,
-                  date: new Date().toISOString(),
-                  vatRate: cart.vatEnabled ? cart.vatRate : 0,
-                  currency: tenant?.currency || 'USD',
-                  // Cashier identity goes on the fiscal receipt (FDMS
-                  // userName field) — required for audit trail.
-                  username: useAuthStore.getState().profile?.username || useAuthStore.getState().profile?.name || null,
-                },
-              },
-            },
-          )
-          if (!fdmsErr && fdmsData && !fdmsData.error) {
-            fiscal.incrementReceiptNo()
-            if (fdmsData.fiscalDayOpened) fiscal.setFiscalDayStatus('open', fdmsData.fiscalDayNo)
-            if (fdmsData.fdmsHash) fiscal.setLastReceiptHash(fdmsData.fdmsHash)
-            fdmsQrUrl = fdmsData.receiptQrUrl || null
-            if (fdmsData.warning) {
-              toast(`Fiscalised locally, ZIMRA unreachable: ${fdmsData.warning}`, { duration: 5000 })
+          const fdms = await submitFiscalReceipt({
+            tenant, receiptNumber, items: cart.items,
+            subtotal, tax, total, paymentMethod: cart.paymentMethod,
+            vatEnabled: cart.vatEnabled, vatRate: cart.vatRate,
+            orderId: completedOrderId,
+          })
+          if (fdms) {
+            fdmsQrUrl = fdms.fdmsQrUrl
+            fdmsGlobalNo = fdms.fdmsGlobalNo
+            if (fdms.warning) {
+              toast(`Fiscalised locally, ZIMRA unreachable: ${fdms.warning}`, { duration: 5000 })
             }
           }
         } catch (fiscalErr) {
@@ -710,6 +715,7 @@ export default function POS() {
       date: new Date().toISOString(),
       cashier: useAuthStore.getState().profile?.name || 'Cashier',
       fdmsQrUrl,
+      fdmsGlobalNo,
       vatEnabled: cart.vatEnabled,
       vatRate: cart.vatRate,
       currency: tenant?.currency,
@@ -793,7 +799,9 @@ export default function POS() {
                         <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{p.name}</p>
                         <p className="text-xs text-slate-500">{p.sku} · {p.stock} in stock</p>
                       </div>
-                      <span className="flex-shrink-0 text-sm font-bold text-slate-900 dark:text-white">{fmtUnit(p.price)}</span>
+                      <span className="flex-shrink-0 text-sm font-bold text-slate-900 dark:text-white">
+                        {(() => { const hh = hhPriceFor(p); return hh != null ? fmtUnit(hh) : fmtUnit(p.price) })()}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -892,11 +900,22 @@ export default function POS() {
                   <p className="truncate text-xs text-slate-400">{product.brand}</p>
                 )}
                 <div className="mt-1 flex items-center justify-between">
-                  <span className={`text-lg font-extrabold ${
-                    isRestaurant ? 'text-restaurant-600 dark:text-restaurant-400' : 'text-brand-600 dark:text-brand-400'
-                  }`}>
-                    {fmtUnit(product.price)}
-                  </span>
+                  {(() => {
+                    const hh = hhPriceFor(product)
+                    return hh != null ? (
+                      <span className="flex items-center gap-1.5">
+                        <span className="text-lg font-extrabold text-violet-600 dark:text-violet-400">{fmtUnit(hh)}</span>
+                        <span className="text-xs text-slate-400 line-through">{fmtUnit(product.price)}</span>
+                        <span className="rounded bg-violet-100 px-1 py-0.5 text-[10px] font-bold text-violet-700 dark:bg-violet-950 dark:text-violet-300">HH</span>
+                      </span>
+                    ) : (
+                      <span className={`text-lg font-extrabold ${
+                        isRestaurant ? 'text-restaurant-600 dark:text-restaurant-400' : 'text-brand-600 dark:text-brand-400'
+                      }`}>
+                        {fmtUnit(product.price)}
+                      </span>
+                    )
+                  })()}
                   <span className="text-xs text-slate-500">{product.stock} in stock</span>
                 </div>
                 <div className="mt-1 text-xs text-slate-400">SKU: {product.sku}</div>

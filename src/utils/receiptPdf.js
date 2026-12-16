@@ -15,7 +15,7 @@ const LINE_H = 4.6
 export function generateReceiptPdfBlob(receipt, meta) {
   const {
     storeName, storeAddress, storeContacts, tin, vatNo, logoUrl,
-    dateStr, timeStr, showFiscalSection, qrDataUrl,
+    dateStr, timeStr, showFiscalSection, qrDataUrl, fiscalLine,
     shopFooterLines, systemFooterLines, headerMessage, customLines,
   } = meta
   const vatEnabled = receipt.vatEnabled !== false
@@ -116,6 +116,7 @@ export function generateReceiptPdfBlob(receipt, meta) {
   if (showFiscalSection) {
     dash()
     center('ZIMRA FISCAL RECEIPT', 8, true)
+    if (fiscalLine) center(fiscalLine, 7)
     if (qrDataUrl) {
       try {
         doc.addImage(qrDataUrl, 'PNG', WIDTH_MM / 2 - 12, y, 24, 24)

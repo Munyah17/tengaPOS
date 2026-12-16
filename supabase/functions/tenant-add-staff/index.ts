@@ -105,6 +105,11 @@ serve(async (req) => {
         .select('id', { count: 'exact', head: true })
         .eq('tenant_id', callerRow.tenant_id)
         .eq('branch_id', branch_id)
+        // Soft-deleted staff (tenant-delete-staff sets deleted_at) must not
+        // hold a seat — the count used to include them, so deleting a member
+        // never freed capacity. Suspended-but-not-deleted members still
+        // count: suspension is reversible, it's not a seat release.
+        .is('deleted_at', null)
       if ((count || 0) >= features.max_users_per_branch) {
         return json({ error: `Your plan allows up to ${features.max_users_per_branch} staff per branch` }, 400)
       }

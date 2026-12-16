@@ -108,6 +108,20 @@ export default function ZimraReceipt({ receipt, onClose }) {
 
   const zimraPaymentType = ZIMRA_PAYMENT_MAP[receipt.paymentMethod] || 'Cash'
 
+  // Compact fiscal identity line — ZIMRA expects device ID, fiscal day and
+  // receipt global no printed on every fiscal receipt so a paper slip can be
+  // matched against FDMS records. fdmsGlobalNo comes from the submit
+  // response; on a hard fiscal failure it's absent and the segment drops out
+  // rather than printing a stale counter.
+  const fiscalDayNo = receipt.fdmsDayNo ?? (receipt.isReprint ? null : fiscal.fiscalDayNo)
+  const fiscalLine = showFiscalSection && fiscal.deviceID
+    ? [
+        `Device ${fiscal.deviceID}`,
+        fiscalDayNo ? `Day ${fiscalDayNo}` : null,
+        receipt.fdmsGlobalNo != null ? `RCP #${receipt.fdmsGlobalNo}` : null,
+      ].filter(Boolean).join(' | ')
+    : ''
+
   // VAT breakdown, standard ZIMRA tax code D. VAT is inclusive in shelf prices.
   const taxableAmt = receipt.subtotal
   const vatAmt = receipt.tax
@@ -134,6 +148,7 @@ export default function ZimraReceipt({ receipt, onClose }) {
     const fiscalHtml = showFiscalSection ? `
       <div class="center">
         <div class="fiscal-badge">ZIMRA FISCAL RECEIPT</div>
+        ${fiscalLine ? `<div class="tiny">${esc(fiscalLine)}</div>` : ''}
         ${qrDataUrl
           ? `<img src="${qrDataUrl}" alt="QR" style="width:32mm;height:32mm;display:block;margin:2mm auto;image-rendering:pixelated;" />`
           : `<div class="qr-placeholder">QR pending<br/>FDMS sync</div>`}
@@ -311,6 +326,7 @@ export default function ZimraReceipt({ receipt, onClose }) {
       if (showFiscalSection) {
         dash()
         lines.push({ text: 'ZIMRA FISCAL RECEIPT', bold: true, center: true })
+        if (fiscalLine) lines.push({ text: fiscalLine, center: true })
         if (fdmsQrUrl) lines.push({ qr: fdmsQrUrl })
       }
       dash()
@@ -340,7 +356,7 @@ export default function ZimraReceipt({ receipt, onClose }) {
     try {
       const pdfBlob = generateReceiptPdfBlob(receipt, {
         storeName, storeAddress, storeContacts, tin, vatNo, logoUrl: receiptConfig.logoUrl,
-        dateStr, timeStr, showFiscalSection, qrDataUrl,
+        dateStr, timeStr, showFiscalSection, qrDataUrl, fiscalLine,
         shopFooterLines, systemFooterLines, headerMessage, customLines,
       })
       await sendReceiptViaWhatsApp(tenant.id, whatsappPhone.trim(), pdfBlob, receipt.receiptNumber, storeName)
@@ -545,6 +561,7 @@ export default function ZimraReceipt({ receipt, onClose }) {
                 <div className="my-2 border-t border-dashed border-black" />
                 <div className="text-center">
                   <div className="font-bold uppercase">ZIMRA Fiscal Receipt</div>
+                  {fiscalLine && <div className="text-[8px] leading-tight">{fiscalLine}</div>}
                   {qrDataUrl ? (
                     <img src={qrDataUrl} alt="Receipt verification QR" className="mx-auto my-1 h-24 w-24" style={{ imageRendering: 'pixelated' }} />
                   ) : (

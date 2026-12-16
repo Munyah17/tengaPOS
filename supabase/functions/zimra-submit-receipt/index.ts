@@ -147,6 +147,44 @@ Deno.serve(async (req) => {
       })
     }
 
+    // RCPT041: an open day past taxpayer_day_max_hrs gets EVERY receipt
+    // flagged Yellow — a whole shift of flagged receipts is an audit finding.
+    // Close the stale day through the same path as the manual close
+    // (zimra-close-day, invoked with the caller's own JWT), then let the
+    // normal open block below start a fresh day. A failed close never
+    // blocks the sale — the receipt just gets flagged like before.
+    if (statusReachable && serverDayOpen && cfg.taxpayer_day_max_hrs && cfg.fiscal_day_opened_at) {
+      const dayAgeHrs = (Date.now() - new Date(cfg.fiscal_day_opened_at).getTime()) / 3.6e6
+      if (dayAgeHrs > cfg.taxpayer_day_max_hrs) {
+        try {
+          const closeRes = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/zimra-close-day`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              authorization: req.headers.get('authorization') || '',
+            },
+            body: JSON.stringify({ tenant_id }),
+          })
+          const closeData = await closeRes.json().catch(() => ({}))
+          if (closeData?.success === true) {
+            // Day is closed server-side — flip the flags the open block
+            // below checks so it starts the next day immediately.
+            serverDayOpen = false
+            serverDayStatus = 'FiscalDayClosed'
+            cfg.fiscal_day_status = 'closed'
+          } else if (typeof closeData?.warning === 'string' && closeData.warning.includes('still processing')) {
+            return new Response(JSON.stringify({ error: 'Fiscal day close is being processed at ZIMRA — retry this sale in a moment.' }), {
+              status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+            })
+          } else {
+            dayWarning = `Fiscal day ${cfg.fiscal_day_no} is ${Math.floor(dayAgeHrs)}h old (limit ${cfg.taxpayer_day_max_hrs}h) and auto-close failed${closeData?.error ? ` [${closeData.error}]` : ''}. This receipt may be flagged RCPT041 — close the day from the Fiscalisation page.`
+          }
+        } catch {
+          dayWarning = `Fiscal day ${cfg.fiscal_day_no} is over the ${cfg.taxpayer_day_max_hrs}h limit and auto-close could not run — this receipt may be flagged RCPT041.`
+        }
+      }
+    }
+
     // Open a day when the LOCAL state says none is open (existing path), or
     // when local claims open but FDMS proves the day was closed elsewhere.
     if (cfg.fiscal_day_status !== 'open' || (statusReachable && !serverDayOpen)) {
@@ -234,8 +272,10 @@ Deno.serve(async (req) => {
 
     // RCPT041: receipts issued beyond the configured max day length get
     // flagged — warn loudly, the cashier should close and reopen the day.
+    // Skipped when the auto-close attempt above already reported the stale
+    // day in dayWarning (don't tell the cashier the same thing twice).
     let dayAgeWarning: string | null = null
-    if (cfg.taxpayer_day_max_hrs && cfg.fiscal_day_opened_at) {
+    if (!dayWarning && cfg.taxpayer_day_max_hrs && cfg.fiscal_day_opened_at) {
       const dayAgeHrs = (receiptMs - new Date(cfg.fiscal_day_opened_at).getTime()) / 3.6e6
       if (dayAgeHrs > cfg.taxpayer_day_max_hrs) {
         dayAgeWarning = `Fiscal day is ${Math.floor(dayAgeHrs)}h old, over the ${cfg.taxpayer_day_max_hrs}h limit, this receipt may be flagged (RCPT041). Close and reopen the fiscal day.`
@@ -482,8 +522,10 @@ Deno.serve(async (req) => {
       const { error: stampErr } = await supabase
         .from('orders')
         .update({
-          fiscal_receipt_no: receiptInput.receiptNumber || `RCP-${newGlobalNo}`,
-          is_fiscalised:     fdmsSuccess,
+          fiscal_receipt_no:      receiptInput.receiptNumber || `RCP-${newGlobalNo}`,
+          is_fiscalised:          fdmsSuccess,
+          fdms_receipt_global_no: newGlobalNo,
+          fdms_fiscal_day_no:     autoDayNo ?? cfg.fiscal_day_no,
         })
         .eq('id', validOrderId)
       if (stampErr) console.error('order fiscal stamp failed:', stampErr.message)

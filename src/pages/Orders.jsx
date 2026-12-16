@@ -249,6 +249,10 @@ export default function Orders() {
       salespersonEmployeeNo: raw.salesperson_employee_no || null,
       customerDetails: raw.customer_details || null,
       fdmsQrUrl: null,
+      // The day/global no stamped at sale time — reprints show the original
+      // fiscal identifiers, not the currently-open day.
+      fdmsGlobalNo: raw.fdms_receipt_global_no ?? null,
+      fdmsDayNo: raw.fdms_fiscal_day_no ?? null,
       isReprint: true,
     })
   }

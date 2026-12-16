@@ -37,6 +37,7 @@ const ControlledSubstances = lazy(() => import('@/pages/ControlledSubstances'))
 const Appointments = lazy(() => import('@/pages/Appointments'))
 const EyePrescriptions = lazy(() => import('@/pages/EyePrescriptions'))
 const AgeVerifications = lazy(() => import('@/pages/AgeVerifications'))
+const BarTabs = lazy(() => import('@/pages/BarTabs'))
 const Kitchen = lazy(() => import('@/pages/Kitchen'))
 const JobCards = lazy(() => import('@/pages/JobCards'))
 const VehicleRegistry = lazy(() => import('@/pages/VehicleRegistry'))
@@ -273,6 +274,7 @@ export default function App() {
             <Route path="appointments" element={<RequireNav navKey="appointments"><Appointments /></RequireNav>} />
             <Route path="optometry" element={<RequireNav navKey="eye_prescriptions"><EyePrescriptions /></RequireNav>} />
             <Route path="age-verifications" element={<RequireNav navKey="age_verifications"><AgeVerifications /></RequireNav>} />
+            <Route path="bar-tabs" element={<RequireNav navKey="bar_tabs"><BarTabs /></RequireNav>} />
             <Route path="kitchen" element={<RequireNav navKey="kitchen"><Kitchen /></RequireNav>} />
             <Route path="job-cards" element={<RequireNav navKey="job_cards"><JobCards /></RequireNav>} />
             <Route path="vehicle-registry" element={<RequireNav navKey="vehicle_registry"><VehicleRegistry /></RequireNav>} />

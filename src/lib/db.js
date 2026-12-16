@@ -108,6 +108,9 @@ export async function insertProduct(tenantId, product) {
       storage_location: product.storageLocation || null,
       // Bar/Liquor Store Mode, gates the sale on an ID/age check at checkout.
       age_restricted: product.ageRestricted === true,
+      // Bar Mode door/cover charge — a service product (skips stock) whose
+      // line items feed the door headcount.
+      is_entry_fee: product.isEntryFee === true,
       is_active: true,
       pos_visible: true,
     })
@@ -201,6 +204,7 @@ export async function updateProduct(id, updates) {
       expiry_date: updates.expiryDate || null,
       storage_location: updates.storageLocation || null,
       age_restricted: updates.ageRestricted === true,
+      is_entry_fee: updates.isEntryFee === true,
       updated_at: new Date().toISOString(),
     })
     .eq('id', id)
@@ -3363,4 +3367,137 @@ export async function createEquityEntry(tenantId, userId, { description, amount 
 export async function deleteEquityEntry(id) {
   const { error } = await supabase.from('equity_entries').delete().eq('id', id)
   if (error) throw error
+}
+
+// ─── Bar Mode: Tabs / Happy Hour / Door Charge ─────────────────────────────
+// bar_tabs + bar_tab_items are server-side state (RLS-scoped) so every till
+// sees the same open tabs — a tab opened at the front bar can be topped up
+// and closed from any station. Closing a tab never deletes items: the sale
+// runs through process_checkout (client_ref = tab id) then close_bar_tab
+// stamps the link — retries resolve to the same order, never a duplicate.
+
+export async function fetchBarTabs(tenantId, branchId) {
+  let q = supabase
+    .from('bar_tabs')
+    .select('*, bar_tab_items(*)')
+    .eq('tenant_id', tenantId)
+    .eq('status', 'open')
+    .order('created_at', { ascending: true })
+  if (branchId) q = q.eq('branch_id', branchId)
+  const { data, error } = await q
+  if (error) throw error
+  return data
+}
+
+export async function createBarTab(tenantId, { branchId, name, tableNo, userId }) {
+  const { data, error } = await supabase
+    .from('bar_tabs')
+    .insert({ tenant_id: tenantId, branch_id: branchId || null, name, table_no: tableNo || null, opened_by: userId || null })
+    .select().single()
+  if (error) throw error
+  return data
+}
+
+export async function addBarTabItem(tenantId, { tabId, productId, name, qty, userId }) {
+  const { data, error } = await supabase
+    .from('bar_tab_items')
+    .insert({ tenant_id: tenantId, tab_id: tabId, product_id: productId, name, qty, added_by: userId || null })
+    .select().single()
+  if (error) throw error
+  return data
+}
+
+export async function updateBarTabItemQty(itemId, qty) {
+  const { error } = await supabase.from('bar_tab_items').update({ qty }).eq('id', itemId)
+  if (error) throw error
+}
+
+export async function removeBarTabItem(itemId) {
+  const { error } = await supabase.from('bar_tab_items').delete().eq('id', itemId)
+  if (error) throw error
+}
+
+export async function voidBarTab(tabId) {
+  const { error } = await supabase
+    .from('bar_tabs')
+    .update({ status: 'voided', updated_at: new Date().toISOString() })
+    .eq('id', tabId).eq('status', 'open')
+  if (error) throw error
+}
+
+// Stamps a completed order onto the tab — idempotent (returns the existing
+// state if another till already closed it).
+export async function closeBarTab(tabId, orderId, userId) {
+  const { data, error } = await supabase.rpc('close_bar_tab', {
+    p_tab_id: tabId, p_order_id: orderId, p_closed_by: userId,
+  })
+  if (error) throw error
+  return data
+}
+
+export async function fetchHappyHourRules(tenantId) {
+  const { data, error } = await supabase
+    .from('happy_hour_rules')
+    .select('*')
+    .eq('tenant_id', tenantId)
+    .order('created_at', { ascending: false })
+  if (error) throw error
+  return data
+}
+
+export async function saveHappyHourRule(tenantId, rule) {
+  const row = {
+    tenant_id: tenantId,
+    branch_id: rule.branch_id || null,
+    name: rule.name || null,
+    product_id: rule.product_id || null,
+    category_id: rule.category_id || null,
+    days_of_week: rule.days_of_week,
+    start_time: rule.start_time,
+    end_time: rule.end_time,
+    price: rule.price ?? null,
+    discount_pct: rule.discount_pct ?? null,
+    is_active: rule.is_active !== false,
+  }
+  const q = rule.id
+    ? supabase.from('happy_hour_rules').update(row).eq('id', rule.id)
+    : supabase.from('happy_hour_rules').insert(row)
+  const { data, error } = await q.select().single()
+  if (error) throw error
+  return data
+}
+
+export async function deleteHappyHourRule(id) {
+  const { error } = await supabase.from('happy_hour_rules').delete().eq('id', id)
+  if (error) throw error
+}
+
+// Cover/door charge: the fee itself is a service product flagged is_entry_fee
+// (service products skip stock in process_checkout). Headcount = quantities
+// of entry-fee lines sold today, pulled from completed orders.
+export async function fetchEntryFeeProducts(tenantId, branchId) {
+  let q = supabase
+    .from('products')
+    .select('id, name, price, sku')
+    .eq('tenant_id', tenantId)
+    .eq('is_entry_fee', true)
+    .eq('is_active', true)
+  if (branchId) q = q.or(`branch_id.eq.${branchId},branch_id.is.null`)
+  const { data, error } = await q
+  if (error) throw error
+  return data
+}
+
+export async function fetchDoorHeadcount(tenantId, branchId, sinceIso) {
+  let q = supabase
+    .from('order_items')
+    .select('qty, products!inner(is_entry_fee), orders!inner(tenant_id, branch_id, status, created_at)')
+    .eq('products.is_entry_fee', true)
+    .eq('orders.tenant_id', tenantId)
+    .eq('orders.status', 'completed')
+    .gte('orders.created_at', sinceIso)
+  if (branchId) q = q.eq('orders.branch_id', branchId)
+  const { data, error } = await q
+  if (error) throw error
+  return (data || []).reduce((s, r) => s + Number(r.qty || 0), 0)
 }
