@@ -43,7 +43,7 @@ const ALL_NAV_ITEMS = [
   { key: 'age_verifications', icon: ShieldCheck, label: 'Age Verifications', path: '/app/age-verifications', barOnly: true },
   { key: 'bar_tabs', icon: Wine, label: 'Bar Mode', path: '/app/bar-tabs', barOnly: true },
   { key: 'transactions', icon: Receipt, label: 'Transactions', path: '/app/transactions' },
-  { key: 'petty_cash', icon: PiggyBank, label: 'Petty Cash', path: '/app/petty-cash' },
+  { key: 'petty_cash', icon: PiggyBank, label: 'Petty Cash & Expenses', path: '/app/petty-cash' },
   { key: 'refund_audit', icon: ShieldAlert, label: 'Refund Auditing', path: '/app/refund-audit' },
   { key: 'security', icon: DoorOpen, label: 'Security', path: '/app/security' },
   { key: 'discount_reviews', icon: Percent, label: 'Discount Reviews', path: '/app/discount-reviews' },

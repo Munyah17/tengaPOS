@@ -3119,26 +3119,61 @@ export async function fetchPettyCashTransactions(tenantId, { fromDate, toDate } 
   if (error) throw error
   return data
 }
-export async function createPettyCashTransaction(tenantId, userId, { branchId, type, amount, description, category }) {
+export async function createPettyCashTransaction(tenantId, userId, { branchId, type, amount, description, category, reference, paidFrom, attachmentPath }) {
   const row = {
     tenant_id: tenantId, branch_id: branchId || null, type, amount,
     description: description || null, created_by: userId || null,
   }
-  // category ships with 1797600000 — a not-yet-migrated project would fail
-  // every insert on the unknown column, so retry once without it and let
-  // the row save uncategorised rather than losing the record.
+  // The richer columns ship with 1797600000/1797700000 — a not-yet-migrated
+  // project would fail every insert on unknown columns, so retry once with
+  // the base shape rather than losing the record.
   let { data, error } = await supabase.from('petty_cash_transactions')
-    .insert({ ...row, category: category || null }).select().single()
-  if (error && /category/i.test(error.message || '')) {
+    .insert({
+      ...row,
+      category: category || null,
+      reference: reference || null,
+      paid_from: paidFrom || 'float',
+      attachment_path: attachmentPath || null,
+    }).select().single()
+  if (error && /category|reference|paid_from|attachment_path/i.test(error.message || '')) {
     ;({ data, error } = await supabase.from('petty_cash_transactions').insert(row).select().single())
   }
   if (error) throw error
   return data
 }
 
+// 'personal' claim settled — vendor marks the staff member reimbursed.
+export async function reimbursePettyCashClaim(id) {
+  const { error } = await supabase
+    .from('petty_cash_transactions')
+    .update({ reimbursed_at: new Date().toISOString() })
+    .eq('id', id)
+  if (error) throw error
+}
+
 export async function deletePettyCashTransaction(id) {
   const { error } = await supabase.from('petty_cash_transactions').delete().eq('id', id)
   if (error) throw error
+}
+
+// Private bucket — objects live at {tenant_id}/{uuid}.{ext}; viewing is via
+// short-lived signed URLs, never public.
+export async function uploadPettyCashReceipt(tenantId, file) {
+  const ext = (file.name?.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '')
+  const path = `${tenantId}/${generateUUID()}.${ext || 'bin'}`
+  const { error } = await supabase.storage
+    .from('petty-cash-receipts')
+    .upload(path, file, { contentType: file.type || 'application/octet-stream' })
+  if (error) throw error
+  return path
+}
+
+export async function pettyCashReceiptUrl(path) {
+  const { data, error } = await supabase.storage
+    .from('petty-cash-receipts')
+    .createSignedUrl(path, 3600)
+  if (error) throw error
+  return data.signedUrl
 }
 
 // ─── Accounting & ERP: Cash Management (Cash at Hand / Cash at Bank) ──────

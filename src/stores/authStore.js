@@ -58,8 +58,8 @@ export const NAV_PERMISSIONS = {
   // landing page on login, which stays POS -- it maps to MyDashboard (see
   // App.jsx's DashboardGate), an account-scoped summary, not the full
   // tenant Dashboard the rest of NAV_PERMISSIONS' 'dashboard' entries get.
-  cashier: ['pos', 'orders', 'job_cards', 'equipment_rental', 'prescriptions', 'appointments', 'eye_prescriptions', 'age_verifications', 'bar_tabs', 'tasks', 'stock_take', 'cash_up', 'dashboard'],
-  shop_assistant: ['pos', 'prescriptions', 'appointments', 'eye_prescriptions', 'age_verifications', 'bar_tabs', 'tasks', 'stock_take', 'cash_up', 'dashboard'],
+  cashier: ['pos', 'orders', 'job_cards', 'equipment_rental', 'prescriptions', 'appointments', 'eye_prescriptions', 'age_verifications', 'bar_tabs', 'tasks', 'stock_take', 'cash_up', 'petty_cash', 'dashboard'],
+  shop_assistant: ['pos', 'prescriptions', 'appointments', 'eye_prescriptions', 'age_verifications', 'bar_tabs', 'tasks', 'stock_take', 'cash_up', 'petty_cash', 'dashboard'],
   tech_support: ['dashboard', 'reports', 'insights', 'orders', 'transactions'],
 }
 
