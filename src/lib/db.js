@@ -3119,12 +3119,26 @@ export async function fetchPettyCashTransactions(tenantId, { fromDate, toDate } 
   if (error) throw error
   return data
 }
-export async function createPettyCashTransaction(tenantId, userId, { branchId, type, amount, description }) {
-  const { data, error } = await supabase.from('petty_cash_transactions').insert({
-    tenant_id: tenantId, branch_id: branchId || null, type, amount, description: description || null, created_by: userId || null,
-  }).select().single()
+export async function createPettyCashTransaction(tenantId, userId, { branchId, type, amount, description, category }) {
+  const row = {
+    tenant_id: tenantId, branch_id: branchId || null, type, amount,
+    description: description || null, created_by: userId || null,
+  }
+  // category ships with 1797600000 — a not-yet-migrated project would fail
+  // every insert on the unknown column, so retry once without it and let
+  // the row save uncategorised rather than losing the record.
+  let { data, error } = await supabase.from('petty_cash_transactions')
+    .insert({ ...row, category: category || null }).select().single()
+  if (error && /category/i.test(error.message || '')) {
+    ;({ data, error } = await supabase.from('petty_cash_transactions').insert(row).select().single())
+  }
   if (error) throw error
   return data
+}
+
+export async function deletePettyCashTransaction(id) {
+  const { error } = await supabase.from('petty_cash_transactions').delete().eq('id', id)
+  if (error) throw error
 }
 
 // ─── Accounting & ERP: Cash Management (Cash at Hand / Cash at Bank) ──────

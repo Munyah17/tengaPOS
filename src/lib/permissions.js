@@ -82,6 +82,7 @@ export const PERMISSION_GROUPS = [
     perms: [
       { key: 'transactions.view',   label: 'View transactions',           nav: 'transactions' },
       { key: 'transactions.export', label: 'Export transactions' },
+      { key: 'petty_cash.view',     label: 'Petty cash',                  nav: 'petty_cash' },
       { key: 'refund_audit.view',   label: 'Refund audit',                nav: 'refund_audit' },
       { key: 'cash_up.view',        label: 'Open Cash-Up',                nav: 'cash_up' },
       { key: 'cash_up.perform',     label: 'Run cash-ups' },
