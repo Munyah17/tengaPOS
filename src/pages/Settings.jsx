@@ -3129,8 +3129,10 @@ export default function Settings() {
                     <p className="mt-1 text-xs text-slate-500">
                       For a Bluetooth thermal printer that only supports classic Bluetooth (most cheap/generic printers,
                       e.g. MPT-11), Web Bluetooth can't reach these at all. Pair it in Windows' own Bluetooth settings
-                      first (it'll appear as a COM port there), enter that port here, and the TengaPOS Print Agent will
-                      send print jobs straight to it. Leave blank to print via the normal Windows printer/spooler instead.
+                      first (it'll appear as a COM port there). On Chrome/Edge that's all you need — click POS Printer
+                      on a receipt, pick the printer's COM port once, and it prints with nothing to install. You can
+                      also type the port here and run the TengaPOS Print Agent instead, or leave blank to print via the
+                      normal Windows printer/spooler.
                     </p>
                   </div>
                 )}

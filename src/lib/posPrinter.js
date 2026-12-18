@@ -58,7 +58,7 @@ export const PRINTER_CONNECTIONS = [
   // generic thermal printers (e.g. MPT-11) use classic Bluetooth (SPP)
   // instead, which no browser can reach at all -- those need RawBT or Print Bridge.
   { key: 'bluetooth', label: 'Bluetooth (BLE -- rare on cheap printers)' },
-  { key: 'serial', label: 'Serial (RS-232 / Bluetooth paired as COM port)' },
+  { key: 'serial', label: 'Serial / Bluetooth paired as COM port (Windows)' },
   { key: 'bridge', label: 'Print Bridge (Windows agent or Android app)' },
   // Android + classic-Bluetooth ESC/POS printer (most cheap generic thermal
   // printers, e.g. MPT-11) -- hands the raw bytes to the RawBT app via its
@@ -335,10 +335,20 @@ async function printViaBluetooth(bytes, { allowPairing = true } = {}) {
       // the user pick from every nearby BLE device, and probe it for our
       // characteristic once connected instead of filtering up front.
       if (filterErr.name === 'NotFoundError') {
-        device = await navigator.bluetooth.requestDevice({
-          acceptAllDevices: true,
-          optionalServices: [BLE_PRINTER_SERVICE_UUID],
-        })
+        try {
+          device = await navigator.bluetooth.requestDevice({
+            acceptAllDevices: true,
+            optionalServices: [BLE_PRINTER_SERVICE_UUID],
+          })
+        } catch (allErr) {
+          if (allErr.name === 'NotFoundError') {
+            throw new Error(
+              'No Bluetooth printer found. Most portable thermal printers use classic Bluetooth (SPP), which browsers can\'t see at all -- pair it in Windows Settings > Bluetooth, set Printer Connection to "Serial" in Receipts Config, then pick its COM port here.',
+              { cause: allErr }
+            )
+          }
+          throw allErr
+        }
       } else {
         throw filterErr
       }
@@ -391,6 +401,62 @@ async function connectBlePrinter(device) {
   }
 }
 
+// ─── Web Serial ───
+// When Windows pairs a classic-Bluetooth (SPP) printer it surfaces it as a
+// virtual COM port -- and Chrome/Edge's Web Serial API can open that port
+// straight from the page. This is the zero-install path for the most
+// common portable-thermal setup: Windows laptop + cheap BT ESC/POS
+// printer. The port picker appears once; Chrome remembers the grant and
+// every later receipt reuses it silently.
+function isWebSerialSupported() {
+  return typeof navigator !== 'undefined' && 'serial' in navigator
+}
+
+let serialPort = null // remembered Web Serial port
+let serialOpen = false // its open/closed state (we own it)
+
+async function printViaWebSerial(bytes, { allowPairing = true } = {}) {
+  if (!isWebSerialSupported()) {
+    throw new Error('This browser can\'t open serial ports -- use Chrome or Edge, or install the TengaPOS Print Agent.')
+  }
+  if (!serialPort) {
+    const granted = await navigator.serial.getPorts()
+    serialPort = granted[0] || null
+  }
+  if (!serialPort) {
+    if (!allowPairing || !hasActiveUserGesture()) {
+      throw new Error('No serial printer port granted yet -- click "POS Printer" on a receipt once and pick the printer\'s COM port; after that every print reuses it.')
+    }
+    // Throws NotFoundError if the user cancels -- callers must not follow
+    // a deliberate cancel with MORE device pickers.
+    serialPort = await navigator.serial.requestPort()
+  }
+
+  try {
+    // 9600 8N1 is the factory default on virtually every cheap SPP
+    // thermal printer; the port stays open between receipts so repeat
+    // prints don't re-handshake the Bluetooth link each sale.
+    if (!serialOpen) {
+      await serialPort.open({ baudRate: 9600 })
+      serialOpen = true
+    }
+    const writer = serialPort.writable.getWriter()
+    try {
+      await writer.write(bytes)
+    } finally {
+      writer.releaseLock()
+    }
+  } catch (err) {
+    // Dead link (printer off, Bluetooth dropped, port revoked) -- drop the
+    // cached port so the next print re-pairs cleanly instead of looping on
+    // the same broken handle.
+    try { if (serialOpen) await serialPort.close() } catch { /* best-effort */ }
+    serialPort = null
+    serialOpen = false
+    throw err
+  }
+}
+
 // RawBT (Play Store: "RawBT Print Service") is a widely-used Android app
 // built exactly for this: a web page hands it raw ESC/POS bytes via a
 // custom URL scheme, and RawBT forwards them to whatever printer it's
@@ -437,6 +503,32 @@ async function sendRawBytes(bytes, connectionHint, comPort, printerName, { allow
   if (connectionHint === 'rawbt') {
     printViaRawBT(bytes)
     return
+  }
+
+  if (connectionHint === 'serial') {
+    // Browser-direct COM port first (zero install -- the standard path for
+    // a Windows-paired Bluetooth printer), then the Print Agent (honours a
+    // configured COM port / named printer), then WebUSB as a last resort.
+    try {
+      await printViaWebSerial(bytes, { allowPairing })
+      return
+    } catch (serialErr) {
+      if (serialErr.name === 'NotFoundError') throw serialErr // user cancelled the port picker
+      // Fall through to the agent path.
+    }
+    try {
+      await printViaAgent(bytes, comPort, printerName)
+      return
+    } catch {
+      try {
+        await printViaWebUsb(bytes, { allowPairing })
+        return
+      } catch (usbErr) {
+        throw new Error(
+          'Serial printing failed. Make sure the printer is paired in Windows Settings > Bluetooth (it appears as a COM port) and powered on, then pick its port when asked. ' +
+          `(${usbErr.message})`, { cause: usbErr })
+      }
+    }
   }
 
   try {
