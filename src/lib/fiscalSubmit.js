@@ -16,8 +16,8 @@ import { useAuthStore } from '@/stores/authStore'
  *          return data (caller already toasts on throw).
  */
 export async function submitFiscalReceipt({
-  tenant, receiptNumber, items, subtotal, tax, total, paymentMethod,
-  vatEnabled, vatRate, orderId,
+  tenant, receiptNumber, items, subtotal, tax, total, paymentMethod, payments,
+  deposits, vatEnabled, vatRate, orderId,
 }) {
   const fiscal = useFiscalStore.getState()
   if (!fiscal.isEnabled || !fiscal.isRegistered || !tenant?.id) return null
@@ -32,15 +32,28 @@ export async function submitFiscalReceipt({
         order_id: orderId,
         receipt: {
           receiptNumber,
-          items: items.map((i) => ({
-            name: i.name, price: i.price, quantity: i.quantity ?? i.qty,
-            hsCode: i.hs_code || null,
-            vatTreatment: i.vat_treatment || 'standard',
-          })),
+          items: [
+            ...items.map((i) => ({
+              name: i.name, price: i.price, quantity: i.quantity ?? i.qty,
+              hsCode: i.hs_code || null,
+              vatTreatment: i.vat_treatment || 'standard',
+            })),
+            // Returnable deposits ride INSIDE the sale total but aren't a
+            // line on the cart — FDMS reconciles ΣlineTotals to receiptTotal,
+            // so they go up as one exempt synthetic line or the receipt
+            // fails validation (and deposits carry no VAT anyway).
+            ...(Number(deposits) > 0 ? [{
+              name: 'Returnable deposits', price: Number(deposits), quantity: 1,
+              hsCode: null, vatTreatment: 'exempt',
+            }] : []),
+          ],
           subtotal,
           tax,
           total,
           paymentMethod,
+          // Split tender: [{method, amount}] — FDMS takes one receiptPayments
+          // entry per leg instead of a single moneyType guess.
+          payments: Array.isArray(payments) && payments.length > 0 ? payments : undefined,
           date: new Date().toISOString(),
           vatRate: vatEnabled ? vatRate : 0,
           currency: tenant?.currency || 'USD',

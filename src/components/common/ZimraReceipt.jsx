@@ -33,6 +33,7 @@ const PAYMENT_DISPLAY = {
   visa: 'Visa',
   mastercard: 'Mastercard',
   pos_terminal: 'POS Terminal',
+  split: 'Split payment',
 }
 
 export default function ZimraReceipt({ receipt, onClose }) {
@@ -221,6 +222,7 @@ export default function ZimraReceipt({ receipt, onClose }) {
         ${itemsHtml}
         <div class="sep"></div>
         ${receipt.discountAmount > 0 ? row('Discount', `-${fmt(receipt.discountAmount)}`) : ''}
+        ${receipt.deposits > 0 ? row('Returnable deposits', fmt(receipt.deposits)) : ''}
         ${vatEnabled ? row('Net (ex VAT)', fmt(receipt.subtotal)) : ''}
         ${vatEnabled ? row(`VAT ${vatRate}% (included)`, fmt(receipt.tax)) : ''}
         <div class="sep-solid bold">${row('TOTAL', fmt(receipt.total))}</div>
@@ -307,6 +309,7 @@ export default function ZimraReceipt({ receipt, onClose }) {
       }
       dash()
       if (receipt.discountAmount > 0) rowLine('Discount', `-${fmt(receipt.discountAmount)}`)
+      if (receipt.deposits > 0) rowLine('Deposits', fmt(receipt.deposits))
       if (vatEnabled) {
         rowLine('Net (ex VAT)', fmt(receipt.subtotal))
         rowLine(`VAT ${vatRate}% (included)`, fmt(receipt.tax))
@@ -490,6 +493,12 @@ export default function ZimraReceipt({ receipt, onClose }) {
               <div className="flex justify-between">
                 <span>Discount</span>
                 <span>-{fmt(receipt.discountAmount)}</span>
+              </div>
+            )}
+            {receipt.deposits > 0 && (
+              <div className="flex justify-between">
+                <span>Returnable deposits</span>
+                <span>{fmt(receipt.deposits)}</span>
               </div>
             )}
             {vatEnabled && (

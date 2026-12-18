@@ -101,6 +101,7 @@ export function generateReceiptPdfBlob(receipt, meta) {
   dash()
 
   if (receipt.discountAmount > 0) row('Discount', `-${fmt(receipt.discountAmount)}`)
+  if (receipt.deposits > 0) row('Deposits', fmt(receipt.deposits))
   if (vatEnabled) {
     row('Net (ex VAT)', fmt(receipt.subtotal))
     row(`VAT ${vatRate}% (incl.)`, fmt(receipt.tax))

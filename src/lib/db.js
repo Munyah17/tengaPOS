@@ -111,6 +111,10 @@ export async function insertProduct(tenantId, product) {
       // Bar Mode door/cover charge — a service product (skips stock) whose
       // line items feed the door headcount.
       is_entry_fee: product.isEntryFee === true,
+      // Bar Mode: returnable-bottle/crate deposit charged on top of the
+      // drink price (never discounted/taxed), and the VIP/member price.
+      deposit_amount: Number(product.depositAmount) || 0,
+      vip_price: product.vipPrice === '' || product.vipPrice == null ? null : Number(product.vipPrice),
       is_active: true,
       pos_visible: true,
     })
@@ -205,6 +209,8 @@ export async function updateProduct(id, updates) {
       storage_location: updates.storageLocation || null,
       age_restricted: updates.ageRestricted === true,
       is_entry_fee: updates.isEntryFee === true,
+      deposit_amount: Number(updates.depositAmount) || 0,
+      vip_price: updates.vipPrice === '' || updates.vipPrice == null ? null : Number(updates.vipPrice),
       updated_at: new Date().toISOString(),
     })
     .eq('id', id)
@@ -299,7 +305,7 @@ export async function deleteProduct(id) {
 
 // ─── Checkout / POS ──────────────────────────────────────────────────────────
 
-export async function saveCheckout({ tenantId, branchId, userId, cartItems, paymentMethod, subtotal, tax, total, posMode, orderType, receiptNo: receiptNoIn, clientRef: clientRefIn, salespersonName, salespersonEmployeeNo, discountAuthId, customerDetails }, _retried = false) {
+export async function saveCheckout({ tenantId, branchId, userId, cartItems, paymentMethod, payments, subtotal, tax, total, posMode, orderType, receiptNo: receiptNoIn, clientRef: clientRefIn, salespersonName, salespersonEmployeeNo, discountAuthId, customerDetails }, _retried = false) {
   // clientRef is the real idempotency key, a UUID with no meaningful
   // collision risk, generated once by the caller and reused on every retry
   // (a live retry queued after a network blip, or an offline-sync replay).
@@ -317,7 +323,11 @@ export async function saveCheckout({ tenantId, branchId, userId, cartItems, paym
   const clientRef = clientRefIn || generateUUID()
 
   const grossTotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0)
-  const discountAmount = Math.max(0, grossTotal - total)
+  // Returnable deposits ride inside `total` but aren't product value — back
+  // them out before deriving the discount or a deposit-heavy sale reads as
+  // discounted (or hides a real one).
+  const depositsTotal = cartItems.reduce((sum, item) => sum + (Number(item.deposit_amount) || 0) * item.quantity, 0)
+  const discountAmount = Math.max(0, grossTotal - (total - depositsTotal))
 
   const isUUID = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v))
 
@@ -344,6 +354,9 @@ export async function saveCheckout({ tenantId, branchId, userId, cartItems, paym
     p_discount: discountAmount,
     p_total: total,
     p_payment_method: paymentMethod || 'cash',
+    // Split tender ([{method, amount}]) — server validates the legs sum to
+    // the total and writes one transactions row per leg; NULL = single tender.
+    p_payments: Array.isArray(payments) && payments.length > 0 ? payments : null,
     p_items: items,
     p_salesperson_name: salespersonName || null,
     p_salesperson_employee_no: salespersonEmployeeNo || null,
@@ -361,7 +374,7 @@ export async function saveCheckout({ tenantId, branchId, userId, cartItems, paym
     // (safe, process_checkout is idempotent on clientRef).
     if (!_retried && isStaleJwtError(error.message) && await refreshSessionOnce(supabase)) {
       return saveCheckout({
-        tenantId, branchId, userId, cartItems, paymentMethod, subtotal, tax, total, posMode, orderType,
+        tenantId, branchId, userId, cartItems, paymentMethod, payments, subtotal, tax, total, posMode, orderType,
         receiptNo, clientRef, salespersonName, salespersonEmployeeNo, discountAuthId, customerDetails,
       }, true)
     }
@@ -3438,13 +3451,28 @@ export async function fetchBarTabs(tenantId, branchId) {
   return data
 }
 
-export async function createBarTab(tenantId, { branchId, name, tableNo, userId }) {
+export async function createBarTab(tenantId, { branchId, name, tableNo, userId, customerId, customerPhone, isVip }) {
   const { data, error } = await supabase
     .from('bar_tabs')
-    .insert({ tenant_id: tenantId, branch_id: branchId || null, name, table_no: tableNo || null, opened_by: userId || null })
+    .insert({
+      tenant_id: tenantId, branch_id: branchId || null, name, table_no: tableNo || null,
+      opened_by: userId || null,
+      customer_id: customerId || null, customer_phone: customerPhone || null,
+      is_vip: isVip === true,
+    })
     .select().single()
   if (error) throw error
   return data
+}
+
+export async function updateBarTab(tabId, { customerId, customerPhone, isVip }) {
+  const patch = {}
+  if (customerId !== undefined) patch.customer_id = customerId || null
+  if (customerPhone !== undefined) patch.customer_phone = customerPhone || null
+  if (isVip !== undefined) patch.is_vip = isVip === true
+  if (Object.keys(patch).length === 0) return
+  const { error } = await supabase.from('bar_tabs').update(patch).eq('id', tabId)
+  if (error) throw error
 }
 
 export async function addBarTabItem(tenantId, { tabId, productId, name, qty, userId }) {
@@ -3549,4 +3577,96 @@ export async function fetchDoorHeadcount(tenantId, branchId, sinceIso) {
   const { data, error } = await q
   if (error) throw error
   return (data || []).reduce((s, r) => s + Number(r.qty || 0), 0)
+}
+
+// ─── Bar Mode: Recipes (mixology) + Empties/Deposits ───────────────────────
+// product_recipes maps a sold product (the cocktail) to the stock items it
+// drains per serving; process_checkout does the actual depletion — these are
+// just the read/write paths for the editor.
+export async function fetchProductRecipes(tenantId) {
+  const { data, error } = await supabase
+    .from('product_recipes')
+    .select('id, parent_product_id, component_product_id, qty')
+    .eq('tenant_id', tenantId)
+  if (error) throw error
+  return data || []
+}
+
+// Replace the whole recipe for one product — the editor edits a list, not
+// rows, so a delete+insert swap is the honest shape (and stays atomic
+// enough at this scale).
+export async function saveProductRecipe(tenantId, parentProductId, components) {
+  const { error: delErr } = await supabase
+    .from('product_recipes')
+    .delete()
+    .eq('parent_product_id', parentProductId)
+  if (delErr) throw delErr
+  const rows = (components || [])
+    .filter((c) => c.componentProductId && Number(c.qty) > 0)
+    .map((c) => ({
+      tenant_id: tenantId,
+      parent_product_id: parentProductId,
+      component_product_id: c.componentProductId,
+      qty: Number(c.qty),
+    }))
+  if (rows.length === 0) return
+  const { error } = await supabase.from('product_recipes').insert(rows)
+  if (error) throw error
+}
+
+// Empties/crate returns: records cash handed back for returned deposit
+// items. `orderId` optionally links the return to the original sale.
+export async function recordEmptiesReturn(tenantId, { branchId, productId, productName, qty, unitDeposit, orderId, notes, userId }) {
+  const { data, error } = await supabase
+    .from('empties_returns')
+    .insert({
+      tenant_id: tenantId, branch_id: branchId || null,
+      product_id: productId || null, product_name: productName || 'Empties',
+      qty: Number(qty), unit_deposit: Number(unitDeposit) || 0,
+      amount: Number(qty) * (Number(unitDeposit) || 0),
+      order_id: orderId || null, notes: notes || null, user_id: userId || null,
+    })
+    .select().single()
+  if (error) throw error
+  return data
+}
+
+export async function fetchEmptiesReturns(tenantId, branchId) {
+  let q = supabase
+    .from('empties_returns')
+    .select('*, users(name)')
+    .eq('tenant_id', tenantId)
+    .order('created_at', { ascending: false })
+    .limit(200)
+  if (branchId) q = q.eq('branch_id', branchId)
+  const { data, error } = await q
+  if (error) throw error
+  return data || []
+}
+
+// Deposits currently held = deposits charged on completed sales − cash
+// already handed back on returns. Sold side sums order_items.deposit_amount
+// (stamped per line by process_checkout).
+export async function fetchDepositsHeld(tenantId, branchId) {
+  let soldQ = supabase
+    .from('order_items')
+    .select('qty, deposit_amount, orders!inner(tenant_id, branch_id, status)')
+    .eq('orders.tenant_id', tenantId)
+    .eq('orders.status', 'completed')
+    .gt('deposit_amount', 0)
+  if (branchId) soldQ = soldQ.eq('orders.branch_id', branchId)
+  const { data: sold, error: soldErr } = await soldQ
+  if (soldErr) throw soldErr
+  const charged = (sold || []).reduce((s, r) => s + Number(r.qty) * Number(r.deposit_amount), 0)
+
+  let retQ = supabase
+    .from('empties_returns')
+    .select('amount')
+    .eq('tenant_id', tenantId)
+  if (branchId) retQ = retQ.eq('branch_id', branchId)
+  const { data: returns, error: retErr } = await retQ
+  if (retErr) throw retErr
+  const returned = (returns || []).reduce((s, r) => s + Number(r.amount), 0)
+
+  return { charged, returned, held: charged - returned }
 }

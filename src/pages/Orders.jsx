@@ -248,6 +248,9 @@ export default function Orders() {
       salespersonName: raw.salesperson_name || null,
       salespersonEmployeeNo: raw.salesperson_employee_no || null,
       customerDetails: raw.customer_details || null,
+      // Returnable deposits stamped per line by process_checkout — shown on
+      // the reprint so the printed total still reconciles to the lines.
+      deposits: items.reduce((s, i) => s + (Number(i.deposit_amount) || 0) * Number(i.qty), 0),
       fdmsQrUrl: null,
       // The day/global no stamped at sale time — reprints show the original
       // fiscal identifiers, not the currently-open day.

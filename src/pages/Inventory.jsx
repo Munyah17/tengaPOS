@@ -22,7 +22,7 @@ import {
   fetchStockReceipts, receiveStock, adjustStock, fetchStockAdjustments,
 } from '@/lib/dataLayer'
 import { getOfflineProducts, queueOfflineInventoryWrite, queueOfflineAction } from '@/lib/offlineSync'
-import { productVisibleAtBranch } from '@/lib/db'
+import { productVisibleAtBranch, fetchProductRecipes, saveProductRecipe } from '@/lib/db'
 import { isNetworkError } from '@/lib/authRetry'
 import { resizeImageFile } from '@/utils/imageResize'
 import toast from 'react-hot-toast'
@@ -34,6 +34,8 @@ const BLANK = {
   priceTiers: [], dispensingClass: 'otc', controlledSchedule: '', isService: false,
   ageRestricted: false, isEntryFee: false, unit: 'each',
   batchNo: '', expiryDate: '', storageLocation: '',
+  // Bar Mode: returnable-bottle deposit, member price, cocktail recipe
+  depositAmount: '', vipPrice: '', recipe: [],
 }
 
 const BLANK_PRICE_TIER = { min_qty: '', price: '' }
@@ -381,8 +383,10 @@ export default function Inventory() {
   }
   const openEdit = async (p) => {
     let extraBranchIds = []
+    let recipeRows = []
     try {
       extraBranchIds = await fetchProductBranches(p.id)
+      if (isBar) recipeRows = await fetchProductRecipes(tenant.id)
     } catch { /* non-fatal, just starts with none pre-selected */ }
     const branchIds = [...new Set([p.branch_id, ...extraBranchIds].filter(Boolean))]
     setForm({
@@ -415,6 +419,11 @@ export default function Inventory() {
       isService: p.is_service === true,
       ageRestricted: p.age_restricted === true,
       isEntryFee: p.is_entry_fee === true,
+      depositAmount: p.deposit_amount ?? '',
+      vipPrice: p.vip_price ?? '',
+      recipe: recipeRows
+        .filter((r) => r.parent_product_id === p.id)
+        .map((r) => ({ componentProductId: r.component_product_id, qty: String(r.qty) })),
       unit: p.unit || 'each',
     })
     setOriginalBranchIds(branchIds)
@@ -536,6 +545,15 @@ export default function Inventory() {
           productId = created.id
           queryClient.setQueryData(['products', tenant.id], (old) => [...(old || []), created])
           toast.success('Product added')
+        }
+        // Bar Mode cocktail recipe — only when online (the queued offline
+        // write replays the product row, not recipe rows).
+        if (isBar && productId) {
+          try {
+            await saveProductRecipe(tenant.id, productId, form.recipe)
+          } catch (recipeErr) {
+            toast.error(`Saved, but the recipe didn't: ${recipeErr.message}`)
+          }
         }
       } catch {
         // Network/server error mid-save, queue it rather than lose the edit
@@ -1440,6 +1458,76 @@ export default function Inventory() {
                   <span className="block text-xs text-slate-500">Cover charge sold at the door — a service (no stock); feeds the door headcount on the Bar Mode page.</span>
                 </span>
               </label>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Bottle / crate deposit</label>
+                  <input
+                    type="number" min="0" step="0.01" value={form.depositAmount}
+                    onChange={(e) => setForm({ ...form, depositAmount: e.target.value })}
+                    placeholder="0.00"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  />
+                  <p className="mt-1 text-xs text-slate-400">Charged on top of the price; refunded on the Bar Mode → Empties tab.</p>
+                </div>
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">VIP / member price</label>
+                  <input
+                    type="number" min="0" step="0.01" value={form.vipPrice}
+                    onChange={(e) => setForm({ ...form, vipPrice: e.target.value })}
+                    placeholder="blank = no member price"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  />
+                  <p className="mt-1 text-xs text-slate-400">Applies automatically on VIP-flagged tabs.</p>
+                </div>
+              </div>
+              <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                <div className="mb-2 flex items-center justify-between">
+                  <div>
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Recipe / mix</span>
+                    <span className="block text-xs text-slate-500">Cocktails &amp; mixes: each sale drains these stock items per serving — the product itself holds no stock.</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, recipe: [...(form.recipe || []), { componentProductId: '', qty: '1' }] })}
+                    className="rounded-lg bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-700 hover:bg-violet-100 dark:bg-violet-950/40 dark:text-violet-300"
+                  >
+                    + Ingredient
+                  </button>
+                </div>
+                {(form.recipe || []).length > 0 && (form.recipe || []).some((r) => r.componentProductId) && !form.isService && (
+                  <p className="mb-2 rounded-lg bg-amber-50 px-2 py-1.5 text-xs text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+                    This product has a recipe — its own stock count is ignored at checkout; the ingredients below are drained instead. Mark it as a Service so the POS doesn't hold it to a stock count.
+                  </p>
+                )}
+                <div className="space-y-2">
+                  {(form.recipe || []).map((row, i) => (
+                    <div key={i} className="flex items-center gap-2">
+                      <select
+                        value={row.componentProductId}
+                        onChange={(e) => setForm({ ...form, recipe: form.recipe.map((r, idx) => idx === i ? { ...r, componentProductId: e.target.value } : r) })}
+                        className="flex-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      >
+                        <option value="">Ingredient…</option>
+                        {products
+                          .filter((x) => x.id !== editTarget?.id)
+                          .map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                      </select>
+                      <input
+                        type="number" min="0.01" step="0.01" value={row.qty}
+                        onChange={(e) => setForm({ ...form, recipe: form.recipe.map((r, idx) => idx === i ? { ...r, qty: e.target.value } : r) })}
+                        className="w-20 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-right text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setForm({ ...form, recipe: form.recipe.filter((_, idx) => idx !== i) })}
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </>
           )}
           <div>

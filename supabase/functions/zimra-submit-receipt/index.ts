@@ -396,12 +396,19 @@ Deno.serve(async (req) => {
           }
         }),
         receiptTaxes,
-        receiptPayments: [
-          {
-            moneyTypeCode:  moneyType,
-            paymentAmount:  receiptTotal,
-          },
-        ],
+        // Split tender (Bar Mode): one receiptPayments entry per leg — the
+        // DB side already enforced legs summing to the total.
+        receiptPayments: Array.isArray(receiptInput.payments) && receiptInput.payments.length > 0
+          ? receiptInput.payments.map((p: { method?: string; amount?: number }) => ({
+              moneyTypeCode:  MONEY_TYPE_MAP[p.method || ''] || 'Cash',
+              paymentAmount:  round2(Number(p.amount) || 0),
+            }))
+          : [
+              {
+                moneyTypeCode:  moneyType,
+                paymentAmount:  receiptTotal,
+              },
+            ],
         receiptTotal,
         receiptDeviceSignature: { hash, signature },
       },

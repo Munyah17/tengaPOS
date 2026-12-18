@@ -90,6 +90,7 @@ export default function POS() {
   const { tenant, user, branch, role } = useAuthStore()
   const receiptConfig = useReceiptConfigStore()
   const isRestaurant = posMode === 'restaurant'
+  const isBar = posMode === 'bar'
   // VAT only actually applies when it's both activated as a plan feature
   // (tenant.features.vat -- a Super Admin-approved add-on) AND not switched
   // off by the tenant themselves. tenant.vat_enabled alone isn't enough --
@@ -394,9 +395,11 @@ export default function POS() {
     // accountType alone doesn't count -- only actual typed data makes this
     // a real customer, otherwise an opened-then-untouched form prints a
     // meaningless "Individual" line on every receipt.
-    return ['name', 'phone', 'email', 'vehicle', 'regNumber', 'companyName', 'jobDone'].some((k) => details[k])
+    const filled = ['name', 'phone', 'email', 'vehicle', 'regNumber', 'companyName', 'jobDone'].some((k) => details[k])
       ? details
       : null
+    if (cart.vipMode) return { ...(filled || {}), is_vip: true }
+    return filled
   })()
 
   // Gate on the prescriber/ID capture before actually charging anything -
@@ -599,6 +602,7 @@ export default function POS() {
           const fdms = await submitFiscalReceipt({
             tenant, receiptNumber, items: cart.items,
             subtotal, tax, total, paymentMethod: cart.paymentMethod,
+            deposits: cart.getDepositsTotal(),
             vatEnabled: cart.vatEnabled, vatRate: cart.vatRate,
             orderId: completedOrderId,
           })
@@ -710,7 +714,8 @@ export default function POS() {
       subtotal,
       tax,
       total,
-      discountAmount: Math.max(0, grossTotal - total),
+      discountAmount: Math.max(0, grossTotal - cart.getProductsTotal()),
+      deposits: cart.getDepositsTotal(),
       paymentMethod: cart.paymentMethod,
       date: new Date().toISOString(),
       cashier: useAuthStore.getState().profile?.name || 'Cashier',
@@ -867,18 +872,20 @@ export default function POS() {
               <p className="mt-1 text-xs text-slate-400">Go to Inventory to add your products, then they'll appear here</p>
             </div>
           )}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {/* Bar Mode trades image area for speed: a dense grid a bartender
+              can hit at pace — more drinks per screen, bigger tap density. */}
+          <div className={isBar ? 'grid grid-cols-3 gap-1.5 sm:grid-cols-4 xl:grid-cols-6' : 'grid grid-cols-2 gap-3 sm:grid-cols-3'}>
             {filtered.map((product) => (
               <motion.button
                 key={product.id}
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => cart.addItem(product)}
-                className="group rounded-xl border border-slate-200 bg-white p-3 text-left transition-shadow hover:shadow-lg dark:border-slate-800 dark:bg-slate-900"
+                className={`group rounded-xl border border-slate-200 bg-white text-left transition-shadow hover:shadow-lg dark:border-slate-800 dark:bg-slate-900 ${isBar ? 'p-2' : 'p-3'}`}
               >
-                <div className={`mb-2 flex h-36 items-center justify-center rounded-lg ${
-                  isRestaurant ? 'bg-restaurant-50 dark:bg-restaurant-950' : 'bg-brand-50 dark:bg-brand-950'
-                }`}>
+                <div className={`flex items-center justify-center rounded-lg ${
+                  isBar ? 'mb-1 h-12' : 'mb-2 h-36'
+                } ${isRestaurant ? 'bg-restaurant-50 dark:bg-restaurant-950' : 'bg-brand-50 dark:bg-brand-950'}`}>
                   {product.image ? (
                     <img
                       src={product.image}
@@ -888,7 +895,7 @@ export default function POS() {
                       className="h-full w-full rounded-lg object-cover"
                     />
                   ) : (
-                    <Package className={`h-12 w-12 ${
+                    <Package className={`${isBar ? 'h-6 w-6' : 'h-12 w-12'} ${
                       isRestaurant ? 'text-restaurant-300' : 'text-brand-300'
                     }`} />
                   )}
@@ -896,7 +903,7 @@ export default function POS() {
                 <h4 className="truncate text-sm font-semibold text-slate-900 dark:text-white">
                   {product.name}
                 </h4>
-                {product.brand && (
+                {product.brand && !isBar && (
                   <p className="truncate text-xs text-slate-400">{product.brand}</p>
                 )}
                 <div className="mt-1 flex items-center justify-between">
@@ -904,12 +911,12 @@ export default function POS() {
                     const hh = hhPriceFor(product)
                     return hh != null ? (
                       <span className="flex items-center gap-1.5">
-                        <span className="text-lg font-extrabold text-violet-600 dark:text-violet-400">{fmtUnit(hh)}</span>
+                        <span className={`${isBar ? 'text-sm' : 'text-lg'} font-extrabold text-violet-600 dark:text-violet-400`}>{fmtUnit(hh)}</span>
                         <span className="text-xs text-slate-400 line-through">{fmtUnit(product.price)}</span>
                         <span className="rounded bg-violet-100 px-1 py-0.5 text-[10px] font-bold text-violet-700 dark:bg-violet-950 dark:text-violet-300">HH</span>
                       </span>
                     ) : (
-                      <span className={`text-lg font-extrabold ${
+                      <span className={`${isBar ? 'text-sm' : 'text-lg'} font-extrabold ${
                         isRestaurant ? 'text-restaurant-600 dark:text-restaurant-400' : 'text-brand-600 dark:text-brand-400'
                       }`}>
                         {fmtUnit(product.price)}
@@ -918,7 +925,10 @@ export default function POS() {
                   })()}
                   <span className="text-xs text-slate-500">{product.stock} in stock</span>
                 </div>
-                <div className="mt-1 text-xs text-slate-400">SKU: {product.sku}</div>
+                {Number(product.deposit_amount) > 0 && (
+                  <p className="mt-0.5 text-[10px] font-semibold text-slate-400">+{fmtUnit(product.deposit_amount)} deposit</p>
+                )}
+                {!isBar && <div className="mt-1 text-xs text-slate-400">SKU: {product.sku}</div>}
               </motion.button>
             ))}
           </div>
@@ -1346,7 +1356,7 @@ export default function POS() {
                   Discount ({cart.discountType === 'percent' ? `${cart.discount}%` : fmt(cart.discount)})
                 </span>
                 <span className="font-medium text-red-500">
-                  -{fmt(cart.items.reduce((s, i) => s + i.price * i.quantity * (1 - (i.itemDiscount || 0) / 100), 0) - cart.getTotal())}
+                  -{fmt(cart.items.reduce((s, i) => s + i.price * i.quantity * (1 - (i.itemDiscount || 0) / 100), 0) - cart.getProductsTotal())}
                 </span>
               </div>
             )}
@@ -1371,6 +1381,27 @@ export default function POS() {
                   />
                   Charge VAT on this sale
                 </label>
+              </div>
+            )}
+            {isBar && (
+              <div className="flex items-center justify-between text-sm">
+                <label className="flex items-center gap-1.5 text-slate-500">
+                  <input
+                    type="checkbox"
+                    checked={cart.vipMode}
+                    onChange={(e) => cart.setVipMode(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-slate-300"
+                  />
+                  Member (VIP) prices
+                </label>
+              </div>
+            )}
+            {cart.getDepositsTotal() > 0 && (
+              <div className="flex justify-between text-sm">
+                <span className="text-slate-500">Returnable deposits</span>
+                <span className="font-medium text-slate-900 dark:text-white">
+                  {fmt(cart.getDepositsTotal())}
+                </span>
               </div>
             )}
             {cart.vatEnabled ? (

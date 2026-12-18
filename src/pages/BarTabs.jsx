@@ -11,17 +11,20 @@
 //   display math here mirrors it via priceTabItems.
 import { useState, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Wine, Plus, Minus, X, DoorOpen, Clock, ReceiptText, Trash2, Users } from 'lucide-react'
+import { Wine, Plus, Minus, X, DoorOpen, Clock, ReceiptText, Trash2, Users, Repeat, Crown, Recycle } from 'lucide-react'
 import Button from '@/components/common/Button'
 import ZimraReceipt from '@/components/common/ZimraReceipt'
+import SplitTender from '@/components/common/SplitTender'
+import { splitError } from '@/lib/splitTender'
 import { useAuthStore } from '@/stores/authStore'
 import { PAYMENT_METHODS } from '@/utils/constants'
-import { formatCurrency, generateReceiptNumber } from '@/utils/formatters'
+import { formatCurrency, formatDateTime, generateReceiptNumber } from '@/utils/formatters'
 import { fetchProducts, saveCheckout } from '@/lib/dataLayer'
 import {
-  fetchBarTabs, createBarTab, addBarTabItem, updateBarTabItemQty, removeBarTabItem,
+  fetchBarTabs, createBarTab, updateBarTab, addBarTabItem, updateBarTabItemQty, removeBarTabItem,
   voidBarTab, closeBarTab, fetchHappyHourRules, saveHappyHourRule, deleteHappyHourRule,
-  fetchEntryFeeProducts, fetchDoorHeadcount,
+  fetchEntryFeeProducts, fetchDoorHeadcount, findOrCreateCustomer,
+  fetchEmptiesReturns, recordEmptiesReturn, fetchDepositsHeld,
 } from '@/lib/db'
 import { submitFiscalReceipt } from '@/lib/fiscalSubmit'
 import { setHappyHourRules, priceTabItems, ruleActiveNow } from '@/lib/happyHour'
@@ -45,19 +48,24 @@ export default function BarTabs() {
   const queryClient = useQueryClient()
   const canManageRules = MANAGER_ROLES.includes(role)
 
-  const [section, setSection] = useState('tabs') // 'tabs' | 'door' | 'happy_hour'
+  const [section, setSection] = useState('tabs') // 'tabs' | 'door' | 'happy_hour' | 'empties'
   const [newTabName, setNewTabName] = useState('')
   const [newTabTable, setNewTabTable] = useState('')
+  const [newTabPhone, setNewTabPhone] = useState('')
+  const [newTabVip, setNewTabVip] = useState(false)
   const [addPicker, setAddPicker] = useState(null) // tab object
   const [pickerSearch, setPickerSearch] = useState('')
   const [closePicker, setClosePicker] = useState(null) // tab object
   const [payMethod, setPayMethod] = useState('cash')
+  const [splitLegs, setSplitLegs] = useState(null) // null | [{method, amount}]
   const [closing, setClosing] = useState(false)
   const [receiptData, setReceiptData] = useState(null)
   const [doorQty, setDoorQty] = useState(1)
   const [doorProduct, setDoorProduct] = useState('')
   const [doorBusy, setDoorBusy] = useState(false)
   const [ruleForm, setRuleForm] = useState(null) // null | rule object (editing or new)
+  const [retForm, setRetForm] = useState({ productId: '', qty: 1, notes: '' })
+  const [retBusy, setRetBusy] = useState(false)
 
   const vatActive = tenant?.features?.vat === true && tenant?.vat_enabled !== false
   const vatRate = tenant?.vat_rate ?? 15.5
@@ -107,6 +115,22 @@ export default function BarTabs() {
     refetchInterval: 60000,
   })
 
+  const emptiesQuery = useQuery({
+    queryKey: ['emptiesReturns', tenant?.id, branch?.id],
+    queryFn: () => fetchEmptiesReturns(tenant.id, branch?.id),
+    enabled: !!tenant?.id && section === 'empties',
+  })
+  const depositsHeldQuery = useQuery({
+    queryKey: ['depositsHeld', tenant?.id, branch?.id],
+    queryFn: () => fetchDepositsHeld(tenant.id, branch?.id),
+    enabled: !!tenant?.id && section === 'empties',
+    refetchInterval: 60000,
+  })
+  const depositProducts = useMemo(
+    () => products.filter((p) => p.is_active !== false && Number(p.deposit_amount) > 0),
+    [products],
+  )
+
   const categories = useMemo(() => {
     const seen = new Map()
     for (const p of products) if (p.category_id) seen.set(p.category_id, p.category || 'Uncategorised')
@@ -131,18 +155,40 @@ export default function BarTabs() {
 
   const tabTotals = (tab) =>
     priceTabItems(tab.bar_tab_items || [], productsById, {
-      vatEnabled: vatActive, vatRate, branchId: branch?.id,
+      vatEnabled: vatActive, vatRate, branchId: branch?.id, vip: tab.is_vip === true,
     })
 
   const openTab = async () => {
     const name = newTabName.trim()
     if (!name) return toast.error('Give the tab a name — patron or party')
     try {
-      await createBarTab(tenant.id, { branchId: branch?.id, name, tableNo: newTabTable.trim() || null, userId: user?.id })
-      setNewTabName(''); setNewTabTable('')
+      // A phone makes it a named credit tab: find-or-create the customer so
+      // repeat regulars accumulate on one record instead of name-strings.
+      const phone = newTabPhone.trim() || null
+      const customerId = (phone || name) ? await findOrCreateCustomer(tenant.id, { name, phone }) : null
+      await createBarTab(tenant.id, {
+        branchId: branch?.id, name, tableNo: newTabTable.trim() || null, userId: user?.id,
+        customerId, customerPhone: phone, isVip: newTabVip,
+      })
+      setNewTabName(''); setNewTabTable(''); setNewTabPhone(''); setNewTabVip(false)
       queryClient.invalidateQueries({ queryKey: ['barTabs'] })
     } catch (e) {
       toast.error(e.message || 'Could not open tab')
+    }
+  }
+
+  // Speed round: one tap re-rings the whole tab — the bartender's
+  // "same again" button.
+  const repeatRound = async (tab) => {
+    const items = tab.bar_tab_items || []
+    if (items.length === 0) return
+    try {
+      for (const item of items) {
+        await updateBarTabItemQty(item.id, Number(item.qty) + 1)
+      }
+      queryClient.invalidateQueries({ queryKey: ['barTabs'] })
+    } catch (e) {
+      toast.error(e.message || 'Could not repeat the round')
     }
   }
 
@@ -181,19 +227,28 @@ export default function BarTabs() {
       toast.error('Tab is empty — void it instead')
       return
     }
+    if (splitLegs) {
+      const err = splitError(splitLegs, priced.total)
+      if (err) return toast.error(err)
+    }
     setClosing(true)
     try {
       const cartItems = priced.lines.map((l) => ({
         id: l.product_id, name: l.name, sku: l.product?.sku || null,
         price: l.unitPrice, quantity: Number(l.qty),
+        deposit_amount: l.deposit,
       }))
+      const payments = splitLegs
+        ? splitLegs.filter((l) => Number(l.amount) > 0).map((l) => ({ method: l.method, amount: Number(l.amount) }))
+        : null
       const receiptNumber = generateReceiptNumber(tenant?.name, cartItems[0]?.name)
       const result = await saveCheckout({
         tenantId: tenant.id,
         branchId: branch?.id || null,
         userId: user?.id || null,
         cartItems,
-        paymentMethod: payMethod,
+        paymentMethod: payments ? 'split' : payMethod,
+        payments,
         subtotal: priced.subtotal,
         tax: priced.tax,
         total: priced.total,
@@ -201,6 +256,8 @@ export default function BarTabs() {
         orderType: 'sale',
         receiptNo: receiptNumber,
         clientRef: tab.id,
+        // is_vip is what tells process_checkout to resolve vip_price.
+        customerDetails: { name: tab.name, phone: tab.customer_phone || null, is_vip: tab.is_vip === true },
       })
       const orderId = result.order?.id || null
       await closeBarTab(tab.id, orderId, user?.id)
@@ -211,7 +268,8 @@ export default function BarTabs() {
         const fdms = await submitFiscalReceipt({
           tenant, receiptNumber: result.receiptNo || receiptNumber,
           items: cartItems, subtotal: priced.subtotal, tax: priced.tax,
-          total: priced.total, paymentMethod: payMethod,
+          total: priced.total, paymentMethod: payments ? 'split' : payMethod,
+          payments, deposits: priced.deposits,
           vatEnabled: vatActive, vatRate, orderId,
         })
         if (fdms) {
@@ -232,7 +290,8 @@ export default function BarTabs() {
         items: cartItems,
         subtotal: priced.subtotal, tax: priced.tax, total: priced.total,
         discountAmount: 0,
-        paymentMethod: payMethod,
+        deposits: priced.deposits,
+        paymentMethod: payments ? 'split' : payMethod,
         date: new Date().toISOString(),
         cashier: user?.name || 'Cashier',
         fdmsQrUrl, fdmsGlobalNo,
@@ -326,7 +385,7 @@ export default function BarTabs() {
           <p className="text-sm text-slate-500">Tabs, door charge and happy-hour pricing.</p>
         </div>
         <div className="flex rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900">
-          {[['tabs', 'Tabs'], ['door', 'Door'], ['happy_hour', 'Happy Hour']].map(([key, label]) => (
+          {[['tabs', 'Tabs'], ['door', 'Door'], ['happy_hour', 'Happy Hour'], ['empties', 'Empties']].map(([key, label]) => (
             <button
               key={key}
               onClick={() => setSection(key)}
@@ -343,7 +402,7 @@ export default function BarTabs() {
       {/* ─── Tabs ─── */}
       {section === 'tabs' && (
         <>
-          <div className="mb-4 flex flex-wrap gap-2">
+          <div className="mb-4 flex flex-wrap items-center gap-2">
             <input
               value={newTabName}
               onChange={(e) => setNewTabName(e.target.value)}
@@ -356,10 +415,21 @@ export default function BarTabs() {
               placeholder="Table (optional)"
               className="w-32 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
+            <input
+              value={newTabPhone}
+              onChange={(e) => setNewTabPhone(e.target.value)}
+              placeholder="Phone (credit tab)"
+              className="w-40 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            />
+            <label className="flex items-center gap-1.5 text-sm font-semibold text-slate-600 dark:text-slate-300" title="Member price list applies at close">
+              <input type="checkbox" checked={newTabVip} onChange={(e) => setNewTabVip(e.target.checked)} className="h-4 w-4 rounded border-slate-300" />
+              <Crown className="h-4 w-4 text-amber-500" /> VIP
+            </label>
             <Button onClick={openTab} className="!bg-violet-600 hover:!bg-violet-700">
               <Plus className="h-4 w-4" /> Open Tab
             </Button>
           </div>
+          <p className="-mt-2 mb-4 text-xs text-slate-400">A phone number turns a tab into a named credit tab — it stays open across days and shows on the patron's customer record.</p>
 
           {tabs.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 py-16 text-center text-sm text-slate-400 dark:border-slate-700">
@@ -374,16 +444,41 @@ export default function BarTabs() {
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                   {groupTabs.map((tab) => {
                     const priced = tabTotals(tab)
+                    const ageDays = Math.floor((Date.now() - new Date(tab.created_at).getTime()) / 86400000)
                     return (
                       <div key={tab.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
                         <div className="mb-2 flex items-center justify-between">
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{tab.name}</p>
+                            <p className="flex items-center gap-1.5 truncate text-sm font-bold text-slate-900 dark:text-white">
+                              {tab.is_vip && <Crown className="h-3.5 w-3.5 flex-shrink-0 text-amber-500" />}
+                              {tab.name}
+                              <button
+                                onClick={async () => {
+                                  try { await updateBarTab(tab.id, { isVip: !tab.is_vip }); queryClient.invalidateQueries({ queryKey: ['barTabs'] }) }
+                                  catch (e) { toast.error(e.message || 'Could not update tab') }
+                                }}
+                                title={tab.is_vip ? 'Remove member pricing' : 'Apply member pricing'}
+                                className="flex-shrink-0 rounded p-0.5 text-slate-300 hover:text-amber-500"
+                              >
+                                <Crown className="h-3 w-3" />
+                              </button>
+                            </p>
                             <p className="text-xs text-slate-400">
                               opened {new Date(tab.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                              {ageDays > 0 && (
+                                <span className="ml-1 rounded bg-amber-100 px-1 py-0.5 font-bold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+                                  {ageDays}d open
+                                </span>
+                              )}
+                              {tab.customer_phone && <span className="ml-1">· {tab.customer_phone}</span>}
                             </p>
                           </div>
-                          <span className="text-base font-extrabold text-violet-600 dark:text-violet-400">{fmt(priced.total)}</span>
+                          <div className="text-right">
+                            <span className="text-base font-extrabold text-violet-600 dark:text-violet-400">{fmt(priced.total)}</span>
+                            {priced.deposits > 0 && (
+                              <p className="text-[10px] font-semibold text-slate-400">incl. {fmt(priced.deposits)} deposits</p>
+                            )}
+                          </div>
                         </div>
                         <div className="mb-3 max-h-36 space-y-1 overflow-y-auto">
                           {(tab.bar_tab_items || []).map((item) => {
@@ -406,7 +501,15 @@ export default function BarTabs() {
                           <Button size="sm" variant="secondary" onClick={() => { setAddPicker(tab); setPickerSearch('') }}>
                             <Plus className="h-3.5 w-3.5" /> Round
                           </Button>
-                          <Button size="sm" onClick={() => { setClosePicker(tab); setPayMethod('cash') }} className="!bg-violet-600 hover:!bg-violet-700">
+                          <button
+                            onClick={() => repeatRound(tab)}
+                            disabled={(tab.bar_tab_items || []).length === 0}
+                            title="Same again — doubles every line on the tab"
+                            className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:hover:bg-slate-800"
+                          >
+                            <Repeat className="h-3.5 w-3.5" />
+                          </button>
+                          <Button size="sm" onClick={() => { setClosePicker(tab); setPayMethod('cash'); setSplitLegs(null) }} className="!bg-violet-600 hover:!bg-violet-700">
                             <ReceiptText className="h-3.5 w-3.5" /> Close & Pay
                           </Button>
                           <button
@@ -490,6 +593,116 @@ export default function BarTabs() {
               Entry-fee covers sold since {new Date(tonightStart()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} —
               the count rolls over at noon, not midnight, so a night that crosses 12 stays one count.
             </p>
+          </div>
+        </div>
+      )}
+
+      {/* ─── Empties / Deposits ─── */}
+      {section === 'empties' && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="space-y-4">
+            <div className="grid grid-cols-3 gap-3">
+              {[
+                ['Charged', depositsHeldQuery.data?.charged],
+                ['Returned', depositsHeldQuery.data?.returned],
+                ['Held', depositsHeldQuery.data?.held],
+              ].map(([label, v]) => (
+                <div key={label} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
+                  <p className="mt-1 text-xl font-extrabold text-slate-900 dark:text-white">
+                    {depositsHeldQuery.isLoading ? '…' : fmt(v ?? 0)}
+                  </p>
+                </div>
+              ))}
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+              <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                <Recycle className="h-4 w-4 text-violet-600" /> Record an empties return
+              </h2>
+              {depositProducts.length === 0 ? (
+                <p className="text-sm text-slate-500">
+                  No products carry a deposit yet. In Inventory, set a
+                  <span className="font-semibold"> bottle/crate deposit</span> on a product — it's charged
+                  automatically at sale and refunded here on return.
+                </p>
+              ) : (
+                <>
+                  <label className="mb-1 block text-xs font-semibold text-slate-500">Product returned</label>
+                  <select
+                    value={retForm.productId}
+                    onChange={(e) => setRetForm((f) => ({ ...f, productId: e.target.value }))}
+                    className="mb-3 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  >
+                    <option value="">Choose…</option>
+                    {depositProducts.map((p) => (
+                      <option key={p.id} value={p.id}>{p.name} — {fmt(p.deposit_amount)}/unit</option>
+                    ))}
+                  </select>
+                  <label className="mb-1 block text-xs font-semibold text-slate-500">Units back</label>
+                  <div className="mb-3 flex items-center gap-3">
+                    <button onClick={() => setRetForm((f) => ({ ...f, qty: Math.max(1, f.qty - 1) }))} className="rounded-lg border border-slate-200 p-2 dark:border-slate-700"><Minus className="h-4 w-4" /></button>
+                    <span className="w-10 text-center text-lg font-extrabold text-slate-900 dark:text-white">{retForm.qty}</span>
+                    <button onClick={() => setRetForm((f) => ({ ...f, qty: f.qty + 1 }))} className="rounded-lg border border-slate-200 p-2 dark:border-slate-700"><Plus className="h-4 w-4" /></button>
+                    <span className="ml-auto text-sm font-bold text-slate-700 dark:text-slate-300">
+                      {(() => {
+                        const p = depositProducts.find((x) => x.id === retForm.productId)
+                        return p ? fmt(Number(p.deposit_amount) * retForm.qty) : ''
+                      })()}
+                    </span>
+                  </div>
+                  <input
+                    value={retForm.notes}
+                    onChange={(e) => setRetForm((f) => ({ ...f, notes: e.target.value }))}
+                    placeholder="Notes (optional — crate count, condition…)"
+                    className="mb-3 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  />
+                  <Button
+                    onClick={async () => {
+                      const p = depositProducts.find((x) => x.id === retForm.productId)
+                      if (!p) return toast.error('Pick the product being returned')
+                      if (retBusy) return
+                      setRetBusy(true)
+                      try {
+                        await recordEmptiesReturn(tenant.id, {
+                          branchId: branch?.id, productId: p.id, productName: p.name,
+                          qty: retForm.qty, unitDeposit: Number(p.deposit_amount),
+                          notes: retForm.notes.trim() || null, userId: user?.id,
+                        })
+                        toast.success(`${retForm.qty} × ${p.name} returned — hand back ${fmt(Number(p.deposit_amount) * retForm.qty)}`)
+                        setRetForm({ productId: '', qty: 1, notes: '' })
+                        queryClient.invalidateQueries({ queryKey: ['emptiesReturns'] })
+                        queryClient.invalidateQueries({ queryKey: ['depositsHeld'] })
+                      } catch (e) {
+                        toast.error(e.message || 'Could not record the return')
+                      } finally {
+                        setRetBusy(false)
+                      }
+                    }}
+                    disabled={retBusy}
+                    className="w-full !bg-violet-600 hover:!bg-violet-700"
+                  >
+                    {retBusy ? 'Saving…' : 'Refund deposit'}
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <h2 className="border-b border-slate-200 px-5 py-3 text-sm font-bold text-slate-900 dark:border-slate-800 dark:text-white">Recent returns</h2>
+            <div className="max-h-96 overflow-y-auto">
+              {(emptiesQuery.data || []).map((r) => (
+                <div key={r.id} className="flex items-center justify-between border-b border-slate-100 px-5 py-2.5 text-sm last:border-0 dark:border-slate-800">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-slate-800 dark:text-slate-200">{r.qty} × {r.product_name}</p>
+                    <p className="text-xs text-slate-400">{formatDateTime(r.created_at)}{r.users?.name ? ` · ${r.users.name}` : ''}{r.notes ? ` · ${r.notes}` : ''}</p>
+                  </div>
+                  <span className="ml-3 flex-shrink-0 font-bold text-red-600 dark:text-red-400">-{fmt(r.amount)}</span>
+                </div>
+              ))}
+              {(emptiesQuery.data || []).length === 0 && (
+                <p className="py-10 text-center text-sm text-slate-400">No returns recorded yet.</p>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -667,16 +880,40 @@ export default function BarTabs() {
       {closePicker && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => !closing && setClosePicker(null)}>
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
-            <h3 className="mb-1 text-sm font-bold text-slate-900 dark:text-white">Close tab — {closePicker.name}</h3>
-            <p className="mb-4 text-2xl font-extrabold text-violet-600 dark:text-violet-400">{fmt(tabTotals(closePicker).total)}</p>
-            <label className="mb-1 block text-xs font-semibold text-slate-500">Payment method</label>
-            <select
-              value={payMethod}
-              onChange={(e) => setPayMethod(e.target.value)}
-              className="mb-4 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-            >
-              {PAYMENT_METHODS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-            </select>
+            <h3 className="mb-1 flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-white">
+              {closePicker.is_vip && <Crown className="h-4 w-4 text-amber-500" />}
+              Close tab — {closePicker.name}
+            </h3>
+            <p className="mb-1 text-2xl font-extrabold text-violet-600 dark:text-violet-400">{fmt(tabTotals(closePicker).total)}</p>
+            {closePicker.is_vip && (
+              <p className="mb-1 text-xs font-semibold text-amber-600 dark:text-amber-400">Member (VIP) prices applied</p>
+            )}
+            {tabTotals(closePicker).deposits > 0 && (
+              <p className="mb-1 text-xs text-slate-500">includes {fmt(tabTotals(closePicker).deposits)} in returnable deposits</p>
+            )}
+            <div className="mb-4" />
+            <div className="mb-2 flex items-center justify-between">
+              <label className="text-xs font-semibold text-slate-500">Payment method</label>
+              <button
+                onClick={() => setSplitLegs(splitLegs ? null : [{ method: 'cash', amount: '' }, { method: 'ecocash', amount: '' }])}
+                className={`text-xs font-semibold ${splitLegs ? 'text-violet-600 dark:text-violet-400' : 'text-slate-500 hover:text-violet-600'}`}
+              >
+                {splitLegs ? 'Single payment' : 'Split the bill'}
+              </button>
+            </div>
+            {splitLegs ? (
+              <div className="mb-4">
+                <SplitTender legs={splitLegs} onChange={setSplitLegs} total={tabTotals(closePicker).total} fmt={fmt} />
+              </div>
+            ) : (
+              <select
+                value={payMethod}
+                onChange={(e) => setPayMethod(e.target.value)}
+                className="mb-4 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              >
+                {PAYMENT_METHODS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+              </select>
+            )}
             <div className="flex gap-2">
               <Button onClick={() => closeTab(closePicker)} disabled={closing} className="flex-1 !bg-violet-600 hover:!bg-violet-700">
                 {closing ? 'Processing…' : 'Charge & close'}

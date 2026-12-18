@@ -67,17 +67,26 @@ export function anyRuleActiveNow(now = new Date()) {
 }
 
 /** Price a tab's items for display/close — mirrors cart math, HH applied. */
-export function priceTabItems(tabItems, productsById, { vatEnabled = true, vatRate = 15.5, now = new Date(), branchId = null } = {}) {
+export function priceTabItems(tabItems, productsById, { vatEnabled = true, vatRate = 15.5, now = new Date(), branchId = null, vip = false } = {}) {
   const lines = tabItems.map((i) => {
     const product = productsById[i.product_id] || null
     const base = product ? Number(product.price) : 0
     const hh = product ? happyHourPrice(product, base, { now, branchId }) : null
-    const unitPrice = hh ?? base
+    let unitPrice = hh ?? base
+    // VIP/member list — mirrors the server's post-HH resolution: vip_price
+    // wins only when it undercuts every price resolved so far.
+    if (vip && product?.vip_price != null && Number(product.vip_price) < unitPrice) {
+      unitPrice = Number(product.vip_price)
+    }
+    const qty = Number(i.qty)
+    // Returnable deposit rides on top of the drink price — no VAT, no HH.
+    const deposit = product ? Number(product.deposit_amount) || 0 : 0
     const taxable = product ? (product.vat_treatment !== 'zero_rated' && product.vat_treatment !== 'exempt') : true
-    return { ...i, product, unitPrice, taxable, lineTotal: unitPrice * Number(i.qty) }
+    return { ...i, product, unitPrice, deposit, taxable, lineTotal: unitPrice * qty, depositTotal: deposit * qty }
   })
   const gross = lines.reduce((s, l) => s + l.lineTotal, 0)
+  const deposits = lines.reduce((s, l) => s + l.depositTotal, 0)
   const taxableGross = lines.reduce((s, l) => s + (l.taxable ? l.lineTotal : 0), 0)
   const tax = vatEnabled ? taxableGross * (vatRate / (100 + vatRate)) : 0
-  return { lines, total: gross, tax, subtotal: gross - tax }
+  return { lines, total: gross + deposits, deposits, tax, subtotal: gross + deposits - tax }
 }

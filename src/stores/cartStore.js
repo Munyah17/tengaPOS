@@ -20,9 +20,14 @@ export function tieredUnitPrice(basePrice, tiers, qty) {
 // the cart must mirror it exactly or the total-integrity check rejects the
 // sale. item carries the product's own fields (id, category_id) because cart
 // items are {...product} spreads.
-function effectiveUnitPrice(item, qty) {
+function effectiveUnitPrice(item, qty, vip = false) {
   const tiered = tieredUnitPrice(item.basePrice ?? item.price, item.price_tiers, qty)
-  return happyHourPrice(item, tiered) ?? tiered
+  let resolved = happyHourPrice(item, tiered) ?? tiered
+  // VIP/member price (Bar Mode): wins only when it undercuts everything
+  // resolved so far — mirrors the server's post-HH vip_price check.
+  const vipPrice = item.vip_price != null ? Number(item.vip_price) : null
+  if (vip && vipPrice != null && vipPrice < resolved) resolved = vipPrice
+  return resolved
 }
 
 export const useCartStore = create((set, get) => ({
@@ -46,13 +51,23 @@ export const useCartStore = create((set, get) => ({
   vatEnabled: true,
   vatRate: 15.5,
 
+  // Bar Mode member pricing for this sale — mirrors what the server does
+  // when customer_details.is_vip reaches process_checkout, so the cart
+  // total stays identical to the server's gross.
+  vipMode: false,
+
   setVatConfig: (enabled, rate) =>
     set({ vatEnabled: enabled !== false, vatRate: Number(rate) || 15.5 }),
 
   addItem: (product) =>
     set((state) => {
       const existing = state.items.find((i) => i.id === product.id)
-      const stock = product.stock ?? existing?.stock
+      // Service products hold no stock (stock_qty is 0 by convention) — the
+      // stock cap must not apply or they can never be rung up. Bar Mode
+      // recipe cocktails ride on this: the cocktail is the service, its
+      // product_recipes components carry the real stock.
+      const isService = product.is_service === true || existing?.is_service === true
+      const stock = isService ? null : (product.stock ?? existing?.stock)
       if (existing) {
         // Never let the cart exceed available stock
         if (stock != null && stock !== 999 && existing.quantity + 1 > stock) {
@@ -61,14 +76,14 @@ export const useCartStore = create((set, get) => ({
         const qty = existing.quantity + 1
         return {
           items: state.items.map((i) =>
-            i.id === product.id ? { ...i, quantity: qty, price: effectiveUnitPrice(i, qty) } : i
+            i.id === product.id ? { ...i, quantity: qty, price: effectiveUnitPrice(i, qty, state.vipMode) } : i
           ),
         }
       }
       if (stock != null && stock !== 999 && stock < 1) {
         return state
       }
-      return { items: [...state.items, { ...product, basePrice: product.price, quantity: 1, itemDiscount: 0, price: effectiveUnitPrice(product, 1) }] }
+      return { items: [...state.items, { ...product, basePrice: product.price, quantity: 1, itemDiscount: 0, price: effectiveUnitPrice(product, 1, state.vipMode) }] }
     }),
 
   removeItem: (productId) =>
@@ -83,10 +98,10 @@ export const useCartStore = create((set, get) => ({
       items: state.items.map((i) => {
         if (i.id !== productId) return i
         let q = Math.max(0, quantity)
-        // Cap at available stock
-        if (i.stock != null && i.stock !== 999 && q > i.stock) q = i.stock
+        // Cap at available stock (services hold none — see addItem)
+        if (!i.is_service && i.stock != null && i.stock !== 999 && q > i.stock) q = i.stock
         applied = q
-        return { ...i, quantity: q, price: effectiveUnitPrice(i, q) }
+        return { ...i, quantity: q, price: effectiveUnitPrice(i, q, state.vipMode) }
       }).filter((i) => i.quantity > 0),
     }))
     return applied
@@ -97,7 +112,15 @@ export const useCartStore = create((set, get) => ({
   // against "now"; nothing else re-derives price once an item sits in cart).
   repriceHappyHour: () =>
     set((state) => ({
-      items: state.items.map((i) => ({ ...i, price: effectiveUnitPrice(i, i.quantity) })),
+      items: state.items.map((i) => ({ ...i, price: effectiveUnitPrice(i, i.quantity, state.vipMode) })),
+    })),
+
+  // Toggle member pricing and reprice every line immediately — the flag
+  // itself is what saveCheckout sends as customer_details.is_vip.
+  setVipMode: (vipMode) =>
+    set((state) => ({
+      vipMode,
+      items: state.items.map((i) => ({ ...i, price: effectiveUnitPrice(i, i.quantity, vipMode) })),
     })),
 
   setItemDiscount: (productId, discount) =>
@@ -117,8 +140,11 @@ export const useCartStore = create((set, get) => ({
   setDiscountAuthId: (discountAuthId) => set({ discountAuthId }),
   setCustomerId: (customerId) => set({ customerId }),
 
-  // Total of shelf prices (VAT-inclusive), after discounts
-  getTotal: () => {
+  // Product lines only, after discounts — Bar Mode returnable-bottle
+  // deposits are deliberately EXCLUDED: a discount on a drink can never
+  // discount the deposit the patron gets back, and the deposit carries no
+  // VAT (it's a liability, not a sale). getTotal() adds them back on top.
+  getProductsTotal: () => {
     const { items, discount, discountType } = get()
     const gross = items.reduce(
       (sum, item) => sum + item.price * item.quantity * (1 - (item.itemDiscount || 0) / 100),
@@ -127,6 +153,16 @@ export const useCartStore = create((set, get) => ({
     if (discountType === 'fixed') return Math.max(0, gross - discount)
     return gross * (1 - discount / 100)
   },
+
+  // Returnable deposits held on this sale (products.deposit_amount flows
+  // through on the item's raw product row) — charged, refunded on return.
+  getDepositsTotal: () => {
+    const { items } = get()
+    return items.reduce((s, i) => s + (Number(i.deposit_amount) || 0) * i.quantity, 0)
+  },
+
+  // Total the customer pays: discounted products + untouched deposits.
+  getTotal: () => get().getProductsTotal() + get().getDepositsTotal(),
 
   // VAT portion INCLUDED in the total: total × r / (100 + r), but only for
   // the share of the cart that's actually standard-rated. Zero-rated and
@@ -149,9 +185,10 @@ export const useCartStore = create((set, get) => ({
 
     // A cart-level discount applies to the whole basket, prorate it across
     // the taxable and non-taxable shares by their portion of the gross total.
-    const totalAfterDiscount = get().getTotal()
+    // Deposits stay out of both sides — they're never taxed.
+    const productTotal = get().getProductsTotal()
     const taxableShare = grossTaxable / grossAll
-    const taxableAfterDiscount = totalAfterDiscount * taxableShare
+    const taxableAfterDiscount = productTotal * taxableShare
 
     return taxableAfterDiscount * (vatRate / (100 + vatRate))
   },
@@ -174,8 +211,8 @@ export const useCartStore = create((set, get) => ({
     const { items } = get()
     const gross = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
     if (gross <= 0) return 0
-    return Math.max(0, ((gross - get().getTotal()) / gross) * 100)
+    return Math.max(0, ((gross - get().getProductsTotal()) / gross) * 100)
   },
 
-  clearCart: () => set({ items: [], discount: 0, discountType: 'percent', discountAuthId: null, customerId: null, orderType: 'counter', sourceJobCardId: null }),
+  clearCart: () => set({ items: [], discount: 0, discountType: 'percent', discountAuthId: null, customerId: null, orderType: 'counter', sourceJobCardId: null, vipMode: false }),
 }))
