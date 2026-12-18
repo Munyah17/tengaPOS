@@ -721,6 +721,9 @@ export default function Settings() {
   const [backupRequests, setBackupRequests] = useState([])
   const [backupSnapshots, setBackupSnapshots] = useState([])
   const [backupExporting, setBackupExporting] = useState(false)
+  const [restoreTarget, setRestoreTarget] = useState(null)
+  const [restoreConfirm, setRestoreConfirm] = useState('')
+  const [restoring, setRestoring] = useState(false)
 
   const backupActive = tenant?.backup_expires_at && new Date(tenant.backup_expires_at) > new Date()
   const backupAmount = (backupPricing[backupTier] || 0) * backupMonths
@@ -787,6 +790,22 @@ export default function Settings() {
     })
     if (error || !data?.url) return toast.error(data?.error || error?.message || 'Could not get download link')
     window.open(data.url, '_blank')
+  }
+
+  const restoreSnapshot = async () => {
+    if (restoreConfirm !== 'RESTORE' || !restoreTarget) return
+    setRestoring(true)
+    const { data, error } = await supabase.functions.invoke('backup-export', {
+      body: { action: 'restore', tenant_id: tenant.id, path: restoreTarget.storage_path, confirm: 'RESTORE' },
+    })
+    setRestoring(false)
+    if (error || !data?.ok) return toast.error(data?.error || error?.message || 'Restore failed')
+    const failed = data.errors ? Object.keys(data.errors).length : 0
+    const tables = Object.keys(data.restored || {}).length
+    toast.success(`Restored ${tables} tables${failed ? `, ${failed} reported errors` : ''}. Reload to see your data.`)
+    setRestoreTarget(null)
+    setRestoreConfirm('')
+    loadBackupState()
   }
 
   // Paynow integration state
@@ -2573,12 +2592,17 @@ export default function Settings() {
                         {backupSnapshots.map((s) => (
                           <div key={s.id} className="flex items-center justify-between rounded-xl border border-slate-100 px-4 py-2.5 text-sm dark:border-slate-800">
                             <div>
-                              <span className="font-medium text-slate-900 dark:text-white capitalize">{s.kind} snapshot</span>
+                              <span className="font-medium text-slate-900 dark:text-white capitalize">{s.kind === 'pre_restore' ? 'pre-restore' : s.kind} snapshot</span>
                               <span className="text-slate-500"> · {(s.size_bytes / 1048576).toFixed(1)} MB · {s.rows} rows · {new Date(s.created_at).toLocaleString()}</span>
                             </div>
-                            <button onClick={() => downloadSnapshot(s)} className="text-xs font-bold text-indigo-600 hover:underline dark:text-indigo-400">
-                              Download
-                            </button>
+                            <div className="flex items-center gap-3">
+                              <button onClick={() => downloadSnapshot(s)} className="text-xs font-bold text-indigo-600 hover:underline dark:text-indigo-400">
+                                Download
+                              </button>
+                              <button onClick={() => { setRestoreTarget(s); setRestoreConfirm('') }} className="text-xs font-bold text-red-600 hover:underline dark:text-red-400">
+                                Restore
+                              </button>
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -2599,6 +2623,48 @@ export default function Settings() {
                         }`}>{r.status}</span>
                       </div>
                     ))}
+                  </div>
+                )}
+
+                {restoreTarget && (
+                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+                    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-900">
+                      <h4 className="text-lg font-bold text-red-600">Restore this snapshot?</h4>
+                      <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+                        This <strong>replaces all current business data</strong> with the snapshot from{' '}
+                        {new Date(restoreTarget.created_at).toLocaleString()} ({(restoreTarget.size_bytes / 1048576).toFixed(1)} MB, {restoreTarget.rows} rows).
+                        Sales, stock, customers and settings entered since then will be overwritten.
+                      </p>
+                      <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+                        A <strong>pre-restore safety snapshot</strong> of the current state is taken automatically,
+                        so this can be undone.
+                      </p>
+                      <label className="mt-4 block text-xs font-semibold text-slate-500">
+                        Type RESTORE to confirm
+                        <input
+                          value={restoreConfirm}
+                          onChange={(e) => setRestoreConfirm(e.target.value)}
+                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                          placeholder="RESTORE"
+                        />
+                      </label>
+                      <div className="mt-4 flex justify-end gap-2">
+                        <button
+                          onClick={() => { setRestoreTarget(null); setRestoreConfirm('') }}
+                          className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          onClick={restoreSnapshot}
+                          disabled={restoreConfirm !== 'RESTORE' || restoring}
+                          className="flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-50"
+                        >
+                          {restoring && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                          {restoring ? 'Restoring…' : 'Restore now'}
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 )}
               </div>

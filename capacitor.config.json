@@ -1,5 +1,9 @@
 {
   "appId": "zw.co.globalspaceweb.tengapos",
   "appName": "tengaPOS",
-  "webDir": "dist"
+  "webDir": "dist",
+  "server": {
+    "url": "https://tengapos.co.zw",
+    "cleartext": false
+  }
 }
