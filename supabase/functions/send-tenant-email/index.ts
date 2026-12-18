@@ -208,14 +208,15 @@ const SENDER_OVERRIDE: Record<string, string> = {
   abandoned_signup_offer: 'sales@tengapos.co.zw',
 }
 
-// Credentials resolve env first, then platform_secrets (the
-// Communications hub plug-and-play store, service-role only). Setting a
-// secret via the admin portal overrides env without a redeploy.
+// Credentials resolve platform_secrets first, then env (the
+// Communications hub plug-and-play store, service-role only). Portal
+// config wins: it is the authoritative place to fix "wrong
+// configuration" — a stale env secret must never shadow what the
+// admin typed in. Env remains the fallback for unconfigured fields.
 async function channelConfig(admin: ReturnType<typeof createClient>, envName: string) {
-  const env = Deno.env.get(envName)
-  if (env) return env
   const { data } = await admin.from('platform_secrets').select('value').eq('name', envName.toLowerCase()).maybeSingle()
-  return data?.value || null
+  if (data?.value) return data.value
+  return Deno.env.get(envName) || null
 }
 
 async function sendMail(to: string, subject: string, body: string, senderOverride?: string, admin?: ReturnType<typeof createClient>) {
@@ -226,8 +227,9 @@ async function sendMail(to: string, subject: string, body: string, senderOverrid
         user: await channelConfig(admin, 'SMTP_USER'),
         pass: await channelConfig(admin, 'SMTP_PASS'),
         from: await channelConfig(admin, 'SMTP_FROM'),
+        security: await channelConfig(admin, 'SMTP_SECURITY'),
       }
-    : { host: Deno.env.get('SMTP_HOST'), port: Deno.env.get('SMTP_PORT'), user: Deno.env.get('SMTP_USER'), pass: Deno.env.get('SMTP_PASS'), from: Deno.env.get('SMTP_FROM') }
+    : { host: Deno.env.get('SMTP_HOST'), port: Deno.env.get('SMTP_PORT'), user: Deno.env.get('SMTP_USER'), pass: Deno.env.get('SMTP_PASS'), from: Deno.env.get('SMTP_FROM'), security: Deno.env.get('SMTP_SECURITY') }
   const host = cfg.host
   const port = Number(cfg.port || 587)
   const user = senderOverride || cfg.user
@@ -235,8 +237,13 @@ async function sendMail(to: string, subject: string, body: string, senderOverrid
   const from = senderOverride || cfg.from || user
   if (!host || !user || !pass) throw new Error('SMTP not configured')
 
+  // smtp_security: 'ssl' forces implicit TLS, 'starttls' forces the
+  // port-587 upgrade path, anything else = auto (implicit on 465).
+  const sec = (cfg.security || 'auto').toLowerCase()
+  const tls = sec === 'ssl' || (sec === 'auto' && port === 465)
+
   const client = new SMTPClient({
-    connection: { hostname: host, port, tls: port === 465, auth: { username: user, password: pass } },
+    connection: { hostname: host, port, tls, auth: { username: user, password: pass } },
   })
   await client.send({ from: from!, to, subject, content: body })
   await client.close()
@@ -297,8 +304,18 @@ serve(async (req) => {
     // caller's own mailbox (or `to`), and surfaces the real failure
     // reason, this is the one place the error detail is the point.
     if (body.mode === 'smtp_test') {
-      const to = body.to || Deno.env.get('SMTP_FROM') || Deno.env.get('SMTP_USER')
-      if (!to) return json({ error: 'No test recipient' }, 400)
+      // Echo the resolved config (minus the password) so the hub shows
+      // exactly what would be used, wrong values are the usual failure.
+      const using = {
+        host: await channelConfig(admin, 'SMTP_HOST'),
+        port: Number((await channelConfig(admin, 'SMTP_PORT')) || 587),
+        user: await channelConfig(admin, 'SMTP_USER'),
+        from: await channelConfig(admin, 'SMTP_FROM'),
+        security: (await channelConfig(admin, 'SMTP_SECURITY')) || 'auto',
+        pass_set: !!(await channelConfig(admin, 'SMTP_PASS')),
+      }
+      const to = body.to || using.from || using.user
+      if (!to) return json({ error: 'No test recipient', using }, 400)
       try {
         await sendMail(
           to,
@@ -307,9 +324,9 @@ serve(async (req) => {
           undefined,
           admin,
         )
-        return json({ ok: true, to })
+        return json({ ok: true, to, using })
       } catch (err) {
-        return json({ ok: false, error: err instanceof Error ? err.message : String(err) })
+        return json({ ok: false, error: err instanceof Error ? err.message : String(err), using })
       }
     }
 

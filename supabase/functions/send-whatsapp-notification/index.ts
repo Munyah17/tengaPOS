@@ -90,14 +90,13 @@ serve(async (req) => {
     const templateEnvKey = TEMPLATE_ENV_KEYS[template]
     if (!templateEnvKey) return json({ error: `Unknown template ${template}` }, 400)
 
-    // Env first, then platform_secrets (Communications hub plug-and-play,
-    // service-role only) -- secrets set in the admin portal override env
-    // without a redeploy.
+    // platform_secrets first, then env (Communications hub plug-and-play,
+    // service-role only) -- portal-typed config is authoritative; a stale
+    // env secret must never shadow it. Env remains the fallback.
     const secret = async (envName: string) => {
-      const env = Deno.env.get(envName)
-      if (env) return env
       const { data } = await admin.from('platform_secrets').select('value').eq('name', envName.toLowerCase()).maybeSingle()
-      return data?.value || null
+      if (data?.value) return data.value
+      return Deno.env.get(envName) || null
     }
     const accessToken = await secret('WHATSAPP_ACCESS_TOKEN')
     const phoneNumberId = await secret('WHATSAPP_PHONE_NUMBER_ID')

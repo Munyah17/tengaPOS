@@ -38,10 +38,12 @@ serve(async (req) => {
   try {
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
 
-    let secret = Deno.env.get('INBOUND_EMAIL_SECRET')
-    if (!secret) {
+    // Portal-typed value wins over env, consistent with every other
+    // channel on the Communications hub.
+    let secret: string | null = null
+    {
       const { data } = await admin.from('platform_secrets').select('value').eq('name', 'inbound_email_secret').maybeSingle()
-      secret = data?.value || null
+      secret = data?.value || Deno.env.get('INBOUND_EMAIL_SECRET') || null
     }
     const key = new URL(req.url).searchParams.get('key')
     if (!secret || key !== secret) return json({ error: 'Unauthorized' }, 401)

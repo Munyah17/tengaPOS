@@ -12,15 +12,20 @@ import toast from 'react-hot-toast'
 // Values are write-only from the browser (set_platform_secret RPC);
 // configured state comes back as names only.
 const EMAIL_FIELDS = [
-  { name: 'smtp_host', label: 'SMTP host', placeholder: 'mail.tengapos.co.zw' },
+  { name: 'smtp_host', label: 'SMTP host (sending)', placeholder: 'mail.tengapos.co.zw' },
   { name: 'smtp_port', label: 'SMTP port', placeholder: '587' },
   { name: 'smtp_user', label: 'SMTP user', placeholder: 'noreply@tengapos.co.zw' },
   { name: 'smtp_pass', label: 'SMTP password', secret: true },
   { name: 'smtp_from', label: 'From address', placeholder: 'noreply@tengapos.co.zw' },
+  { name: 'smtp_security', label: 'SMTP security', placeholder: 'auto', hint: "auto = SSL on 465, STARTTLS otherwise · 'ssl' forces implicit TLS · 'starttls' forces the upgrade path" },
   { name: 'imap_host', label: 'IMAP host (receiving)', placeholder: 'mail.tengapos.co.zw' },
   { name: 'imap_port', label: 'IMAP port', placeholder: '993' },
   { name: 'imap_user', label: 'IMAP user', placeholder: 'support@tengapos.co.zw' },
   { name: 'imap_pass', label: 'IMAP password', secret: true },
+  { name: 'pop3_host', label: 'POP3 host (receiving, optional)', placeholder: 'mail.tengapos.co.zw', hint: 'Used INSTEAD of IMAP when set, for POP3-only mailboxes. User/pass fall back to the IMAP ones when left blank.' },
+  { name: 'pop3_port', label: 'POP3 port', placeholder: '995' },
+  { name: 'pop3_user', label: 'POP3 user (optional)', placeholder: 'support@tengapos.co.zw' },
+  { name: 'pop3_pass', label: 'POP3 password (optional)', secret: true },
   { name: 'inbound_email_secret', label: 'Webhook secret', secret: true, hint: 'For push providers: .../inbound-email?key=<secret>' },
 ]
 const WA_FIELDS = [
@@ -194,17 +199,24 @@ export default function AdminCommunications() {
     const { data, error } = await supabase.functions.invoke('email-inbox', { body: { action: 'list', limit: 50 } })
     setImapSyncing(false)
     if (error) return toast.error(error.message)
-    if (data?.skipped) return toast.error(`IMAP not configured — set it under Channels`)
+    if (data?.skipped) return toast.error(`${data.reason || 'Inbox not configured'} — set it under Channels`)
     if (data?.error) return toast.error(data.error)
-    toast.success(`${data.messages?.length || 0} message(s) synced`)
+    toast.success(`${data.messages?.length || 0} message(s) synced via ${(data.provider || 'imap').toUpperCase()}`)
     loadInbox()
   }
 
   const testImap = async () => {
-    const { data, error } = await supabase.functions.invoke('email-inbox', { body: { action: 'test' } })
+    const { data, error } = await supabase.functions.invoke('email-inbox', { body: { action: 'test', protocol: 'imap' } })
     if (error) return toast.error(error.message)
     if (data?.ok) return toast.success('IMAP connection works')
     toast.error(data?.error || data?.reason || 'IMAP test failed')
+  }
+
+  const testPop3 = async () => {
+    const { data, error } = await supabase.functions.invoke('email-inbox', { body: { action: 'test', protocol: 'pop3' } })
+    if (error) return toast.error(error.message)
+    if (data?.ok) return toast.success('POP3 connection works')
+    toast.error(data?.error || data?.reason || 'POP3 test failed')
   }
 
   const openMail = async (mail) => {
@@ -213,9 +225,11 @@ export default function AdminCommunications() {
       await supabase.from('inbound_emails').update({ read_at: new Date().toISOString() }).eq('id', mail.id)
       loadInbox()
     }
-    if (!mail.body_text && mail.provider === 'imap' && mail.message_id?.startsWith('uid:')) {
-      const uid = mail.message_id.slice(4)
-      const { data } = await supabase.functions.invoke('email-inbox', { body: { action: 'read', uid } })
+    const fetchId = mail.message_id?.startsWith('uid:') ? mail.message_id.slice(4)
+      : mail.message_id?.startsWith('pop3:') ? mail.message_id.slice(5)
+      : null
+    if (!mail.body_text && fetchId && (mail.provider === 'imap' || mail.provider === 'pop3')) {
+      const { data } = await supabase.functions.invoke('email-inbox', { body: { action: 'read', uid: fetchId } })
       if (data?.body) {
         await supabase.from('inbound_emails').update({ body_text: data.body }).eq('id', mail.id)
         setActiveMail((m) => ({ ...m, body_text: data.body }))
@@ -387,16 +401,17 @@ export default function AdminCommunications() {
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
             <ConfigCard
               icon={Mail}
-              title="Email (SMTP + IMAP)"
-              desc="Outbound + inbound mail on your own mailbox. Test sends to the ops mailbox."
+              title="Email (SMTP + IMAP / POP3)"
+              desc="Outbound + inbound mail on your own mailbox. Values typed here override server env config and take effect immediately. Test sends to the ops mailbox."
               fields={EMAIL_FIELDS}
               secretNames={secretNames}
               onSave={saveSecret}
               onDelete={deleteSecret}
               extra={
-                <div className="mt-4 flex gap-2">
+                <div className="mt-4 flex flex-wrap gap-2">
                   <Button size="sm" variant="secondary" onClick={testSmtp}><Radio size={14} /> Test SMTP</Button>
                   <Button size="sm" variant="secondary" onClick={testImap}><Radio size={14} /> Test IMAP</Button>
+                  <Button size="sm" variant="secondary" onClick={testPop3}><Radio size={14} /> Test POP3</Button>
                 </div>
               }
             />
