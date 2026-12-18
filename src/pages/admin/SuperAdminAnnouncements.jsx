@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Bell, Send, Trash2, Megaphone, Clock } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { refreshSessionOnce } from '@/lib/authRetry'
 import { useAuthStore } from '@/stores/authStore'
 import toast from 'react-hot-toast'
 
@@ -38,13 +39,22 @@ export default function SuperAdminAnnouncements() {
       return
     }
     setSending(true)
-    const { error } = await supabase.from('announcements').insert({
+    const doInsert = () => supabase.from('announcements').insert({
       title: title.trim(),
       body: body.trim(),
       audience,
       is_published: true,
       created_by: user?.id,
     })
+    let { error } = await doInsert()
+    // A session minted before a JWT signing-key rotation reaches PostgREST
+    // as ANONYMOUS — the token can't be verified at all, so a perfectly
+    // authorized super-admin insert comes back as an RLS violation instead
+    // of an auth error. Refresh once and retry before surfacing it
+    // (same incident class saveCheckout retries for, different symptom).
+    if (error && /row.level security|42501/i.test(error.message || '') && await refreshSessionOnce(supabase)) {
+      ({ error } = await doInsert())
+    }
     if (error) {
       toast.error(error.message)
     } else {
