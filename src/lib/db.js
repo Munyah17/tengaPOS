@@ -2458,6 +2458,7 @@ export async function submitReceiptConfig(config) {
     p_bank_details: config.bankDetails || null,
     p_com_port: config.comPort || null,
     p_printer_name: config.printerName || null,
+    p_auto_print: config.autoPrint === true,
   })
   if (error) throw error
   return data

@@ -1,4 +1,4 @@
-import { useRef, useState, useMemo } from 'react'
+import { useRef, useState, useMemo, useEffect } from 'react'
 import { Printer, X, CheckCircle, Usb, MessageCircle } from 'lucide-react'
 import { useFiscalStore } from '@/stores/fiscalStore'
 import { useReceiptConfigStore } from '@/stores/receiptConfigStore'
@@ -352,6 +352,16 @@ export default function ZimraReceipt({ receipt, onClose }) {
       setPosPrinting(false)
     }
   }
+
+  // Auto-print: once a printer/port is granted (a one-time Test Print or
+  // POS Printer click does that), the print needs no click or gesture at
+  // all -- the receipt fires the moment this modal opens.
+  const autoPrinted = useRef(false)
+  useEffect(() => {
+    if (autoPrinted.current || !receiptConfig.autoPrint || !showPosPrintButton) return
+    autoPrinted.current = true
+    handlePosPrint()
+  })
 
   const handleSendWhatsApp = async () => {
     if (!whatsappPhone.trim()) { toast.error('Enter a phone number'); return }

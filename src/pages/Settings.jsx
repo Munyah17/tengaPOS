@@ -195,7 +195,7 @@ export default function Settings() {
   const [receiptForm, setReceiptForm] = useState({
     templateMode: 'zimra_default', storeName: '', storeAddress: '', storeContacts: '',
     tin: '', vatNumber: '', footerMessage: '', paperWidthMm: 80, printerConnection: 'usb',
-    showPosPrint: true, headerMessage: '', customLines: [], logoUrl: '', bankDetails: '', comPort: '', printerName: '',
+    showPosPrint: true, autoPrint: false, headerMessage: '', customLines: [], logoUrl: '', bankDetails: '', comPort: '', printerName: '',
   })
   // What the local Print Agent can see on THIS device (installed printers,
   // Windows default, COM ports) -- feeds the printer-name picker + COM
@@ -248,6 +248,7 @@ export default function Settings() {
       paperWidthMm: existing?.paper_width_mm || 80,
       printerConnection: existing?.printer_connection || 'usb',
       showPosPrint: existing?.show_pos_print !== false,
+      autoPrint: existing?.auto_print === true,
       headerMessage: existing?.header_message || '',
       customLines: Array.isArray(existing?.custom_lines) ? existing.custom_lines : [],
       logoUrl: existing?.logo_url || '',
@@ -294,6 +295,7 @@ export default function Settings() {
           paper_width_mm: receiptForm.paperWidthMm,
           printer_connection: receiptForm.printerConnection,
           show_pos_print: receiptForm.showPosPrint,
+          auto_print: receiptForm.autoPrint,
           header_message: receiptForm.headerMessage,
           custom_lines: receiptForm.customLines,
           logo_url: receiptForm.logoUrl,
@@ -3163,6 +3165,22 @@ export default function Settings() {
                       type="checkbox"
                       checked={receiptForm.showPosPrint}
                       onChange={(e) => setReceiptForm((f) => ({ ...f, showPosPrint: e.target.checked }))}
+                      className="peer sr-only"
+                    />
+                    <div className="peer h-5 w-9 rounded-full bg-slate-300 after:absolute after:left-[2px] after:top-[2px] after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-all peer-checked:bg-brand-600 peer-checked:after:translate-x-full dark:bg-slate-600" />
+                  </label>
+                </div>
+
+                <div className="flex items-center justify-between rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+                  <div>
+                    <span className="text-sm font-semibold text-slate-900 dark:text-white">Auto-Print After Checkout</span>
+                    <p className="text-xs text-slate-500">Send every receipt to the thermal printer automatically when the receipt popup opens — no button click needed. Run Test Print once on each till so the browser knows which printer/port to use.</p>
+                  </div>
+                  <label className="relative inline-flex cursor-pointer items-center">
+                    <input
+                      type="checkbox"
+                      checked={receiptForm.autoPrint}
+                      onChange={(e) => setReceiptForm((f) => ({ ...f, autoPrint: e.target.checked }))}
                       className="peer sr-only"
                     />
                     <div className="peer h-5 w-9 rounded-full bg-slate-300 after:absolute after:left-[2px] after:top-[2px] after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-all peer-checked:bg-brand-600 peer-checked:after:translate-x-full dark:bg-slate-600" />
