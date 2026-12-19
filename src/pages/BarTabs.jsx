@@ -11,7 +11,7 @@
 //   display math here mirrors it via priceTabItems.
 import { useState, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Wine, Plus, Minus, X, DoorOpen, Clock, ReceiptText, Trash2, Users, Repeat, Crown, Recycle } from 'lucide-react'
+import { Wine, Plus, Minus, X, DoorOpen, Clock, ReceiptText, Trash2, Users, Repeat, Crown, Recycle, GitMerge, ArrowRightLeft } from 'lucide-react'
 import Button from '@/components/common/Button'
 import ZimraReceipt from '@/components/common/ZimraReceipt'
 import SplitTender from '@/components/common/SplitTender'
@@ -25,7 +25,9 @@ import {
   voidBarTab, closeBarTab, fetchHappyHourRules, saveHappyHourRule, deleteHappyHourRule,
   fetchEntryFeeProducts, fetchDoorHeadcount, findOrCreateCustomer,
   fetchEmptiesReturns, recordEmptiesReturn, fetchDepositsHeld,
+  mergeBarTabs,
 } from '@/lib/db'
+import { BottlesSection, KegsSection, CompsSection, CloakroomSection, IncidentsSection, VenueSection, CapacityBar, GuestListPanel } from '@/components/bar/BarOpsSections'
 import { submitFiscalReceipt } from '@/lib/fiscalSubmit'
 import { setHappyHourRules, priceTabItems, ruleActiveNow } from '@/lib/happyHour'
 import { generateUUID } from '@/lib/uuid'
@@ -48,11 +50,14 @@ export default function BarTabs() {
   const queryClient = useQueryClient()
   const canManageRules = MANAGER_ROLES.includes(role)
 
-  const [section, setSection] = useState('tabs') // 'tabs' | 'door' | 'happy_hour' | 'empties'
+  const [section, setSection] = useState('tabs') // 'tabs' | 'door' | 'bottles' | 'kegs' | 'comps' | 'cloakroom' | 'incidents' | 'happy_hour' | 'empties' | 'venue'
   const [newTabName, setNewTabName] = useState('')
   const [newTabTable, setNewTabTable] = useState('')
   const [newTabPhone, setNewTabPhone] = useState('')
   const [newTabVip, setNewTabVip] = useState(false)
+  const [newTabLimit, setNewTabLimit] = useState('')
+  const [mergePicker, setMergePicker] = useState(null) // tab to merge FROM
+  const [merging, setMerging] = useState(false)
   const [addPicker, setAddPicker] = useState(null) // tab object
   const [pickerSearch, setPickerSearch] = useState('')
   const [closePicker, setClosePicker] = useState(null) // tab object
@@ -168,9 +173,9 @@ export default function BarTabs() {
       const customerId = (phone || name) ? await findOrCreateCustomer(tenant.id, { name, phone }) : null
       await createBarTab(tenant.id, {
         branchId: branch?.id, name, tableNo: newTabTable.trim() || null, userId: user?.id,
-        customerId, customerPhone: phone, isVip: newTabVip,
+        customerId, customerPhone: phone, isVip: newTabVip, spendLimit: newTabLimit,
       })
-      setNewTabName(''); setNewTabTable(''); setNewTabPhone(''); setNewTabVip(false)
+      setNewTabName(''); setNewTabTable(''); setNewTabPhone(''); setNewTabVip(false); setNewTabLimit('')
       queryClient.invalidateQueries({ queryKey: ['barTabs'] })
     } catch (e) {
       toast.error(e.message || 'Could not open tab')
@@ -384,8 +389,8 @@ export default function BarTabs() {
           </h1>
           <p className="text-sm text-slate-500">Tabs, door charge and happy-hour pricing.</p>
         </div>
-        <div className="flex rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900">
-          {[['tabs', 'Tabs'], ['door', 'Door'], ['happy_hour', 'Happy Hour'], ['empties', 'Empties']].map(([key, label]) => (
+        <div className="flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900">
+          {[['tabs', 'Tabs'], ['door', 'Door'], ['bottles', 'Bottle Keep'], ['kegs', 'Kegs'], ['comps', 'Comps'], ['cloakroom', 'Cloakroom'], ['incidents', 'Incidents'], ['happy_hour', 'Happy Hour'], ['empties', 'Empties'], ['venue', 'Venue']].map(([key, label]) => (
             <button
               key={key}
               onClick={() => setSection(key)}
@@ -420,6 +425,14 @@ export default function BarTabs() {
               onChange={(e) => setNewTabPhone(e.target.value)}
               placeholder="Phone (credit tab)"
               className="w-40 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            />
+            <input
+              value={newTabLimit}
+              onChange={(e) => setNewTabLimit(e.target.value)}
+              type="number" min="0" step="0.01"
+              placeholder="Spend cap $"
+              title="Spend cap — card turns amber past 80%, red past the cap"
+              className="w-28 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
             <label className="flex items-center gap-1.5 text-sm font-semibold text-slate-600 dark:text-slate-300" title="Member price list applies at close">
               <input type="checkbox" checked={newTabVip} onChange={(e) => setNewTabVip(e.target.checked)} className="h-4 w-4 rounded border-slate-300" />
@@ -480,6 +493,23 @@ export default function BarTabs() {
                             )}
                           </div>
                         </div>
+                        {/* Spend cap: amber past 80%, red past the cap --
+                            a prompt to check in with the table before the
+                            next round, not a hard block. */}
+                        {Number(tab.spend_limit) > 0 && (
+                          <div className="mb-2">
+                            <div className="flex items-center justify-between text-[10px] font-semibold">
+                              <span className="text-slate-500">Cap {fmt(tab.spend_limit)}</span>
+                              <span className={priced.total >= tab.spend_limit ? 'text-red-500' : priced.total >= tab.spend_limit * 0.8 ? 'text-amber-500' : 'text-violet-600'}>
+                                {Math.round((priced.total / tab.spend_limit) * 100)}%
+                              </span>
+                            </div>
+                            <div className="mt-0.5 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800">
+                              <div className={`h-1.5 rounded-full ${priced.total >= tab.spend_limit ? 'bg-red-500' : priced.total >= tab.spend_limit * 0.8 ? 'bg-amber-500' : 'bg-violet-500'}`}
+                                style={{ width: `${Math.min(100, (priced.total / tab.spend_limit) * 100)}%` }} />
+                            </div>
+                          </div>
+                        )}
                         <div className="mb-3 max-h-36 space-y-1 overflow-y-auto">
                           {(tab.bar_tab_items || []).map((item) => {
                             const line = priced.lines.find((l) => l.id === item.id)
@@ -512,6 +542,25 @@ export default function BarTabs() {
                           <Button size="sm" onClick={() => { setClosePicker(tab); setPayMethod('cash'); setSplitLegs(null) }} className="!bg-violet-600 hover:!bg-violet-700">
                             <ReceiptText className="h-3.5 w-3.5" /> Close & Pay
                           </Button>
+                          <button
+                            onClick={() => setMergePicker(tab)}
+                            title="Merge this tab into another"
+                            className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+                          >
+                            <GitMerge className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            onClick={async () => {
+                              const t = window.prompt('Move tab to table:', tab.table_no || '')
+                              if (t === null) return
+                              try { await updateBarTab(tab.id, { tableNo: t.trim() || null }); queryClient.invalidateQueries({ queryKey: ['barTabs'] }) }
+                              catch (e) { toast.error(e.message || 'Could not move tab') }
+                            }}
+                            title="Move to another table"
+                            className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+                          >
+                            <ArrowRightLeft className="h-3.5 w-3.5" />
+                          </button>
                           <button
                             onClick={async () => {
                               if (!window.confirm(`Void tab "${tab.name}"? Items are discarded, nothing is charged.`)) return
@@ -593,9 +642,24 @@ export default function BarTabs() {
               Entry-fee covers sold since {new Date(tonightStart()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} —
               the count rolls over at noon, not midnight, so a night that crosses 12 stays one count.
             </p>
+            <CapacityBar tenant={tenant} headcount={headcountQuery.data} checkedInCount={0} />
           </div>
         </div>
       )}
+      {section === 'door' && (
+        <div className="mt-4">
+          <GuestListPanel tenant={tenant} branch={branch} user={user} />
+        </div>
+      )}
+
+      {/* ─── Nightclub ops: bottle keep, kegs, comps, cloakroom,
+            incidents, venue settings (BarOpsSections.jsx) ─── */}
+      {section === 'bottles' && <BottlesSection tenant={tenant} branch={branch} user={user} products={products} />}
+      {section === 'kegs' && <KegsSection products={products} refetchProducts={() => productsQuery.refetch()} />}
+      {section === 'comps' && <CompsSection tenant={tenant} branch={branch} user={user} products={products} fmt={fmt} />}
+      {section === 'cloakroom' && <CloakroomSection tenant={tenant} branch={branch} user={user} fmt={fmt} />}
+      {section === 'incidents' && <IncidentsSection tenant={tenant} branch={branch} user={user} />}
+      {section === 'venue' && <VenueSection tenant={tenant} />}
 
       {/* ─── Empties / Deposits ─── */}
       {section === 'empties' && (
@@ -845,6 +909,43 @@ export default function BarTabs() {
       )}
 
       {/* Add-round product picker */}
+      {/* Merge: fold this tab's items into another open tab, then void it */}
+      {mergePicker && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => !merging && setMergePicker(null)}>
+          <div className="w-full max-w-sm rounded-2xl bg-white p-4 dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">Merge "{mergePicker.name}" into…</h3>
+              <button onClick={() => setMergePicker(null)} className="rounded p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-4 w-4" /></button>
+            </div>
+            <div className="max-h-72 overflow-y-auto">
+              {tabs.filter((t) => t.id !== mergePicker.id).length === 0 ? (
+                <p className="py-6 text-center text-sm text-slate-400">No other open tabs.</p>
+              ) : tabs.filter((t) => t.id !== mergePicker.id).map((t) => (
+                <button
+                  key={t.id}
+                  disabled={merging}
+                  onClick={async () => {
+                    setMerging(true)
+                    try {
+                      await mergeBarTabs(mergePicker.id, t.id)
+                      queryClient.invalidateQueries({ queryKey: ['barTabs'] })
+                      setMergePicker(null)
+                      toast.success(`Merged into ${t.name}`)
+                    } catch (e) { toast.error(e.message || 'Merge failed') }
+                    finally { setMerging(false) }
+                  }}
+                  className="flex w-full items-center justify-between border-b border-slate-100 px-2 py-2.5 text-left text-sm last:border-0 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-800 dark:hover:bg-slate-800"
+                >
+                  <span className="font-medium text-slate-800 dark:text-slate-200">{t.name}</span>
+                  <span className="text-xs text-slate-400">{t.table_no ? `Table ${t.table_no}` : 'Counter'}</span>
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-slate-400">Every round on "{mergePicker.name}" moves across; the emptied tab is voided.</p>
+          </div>
+        </div>
+      )}
+
       {addPicker && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setAddPicker(null)}>
           <div className="w-full max-w-md rounded-2xl bg-white p-4 dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>

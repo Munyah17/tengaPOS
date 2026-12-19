@@ -21,6 +21,10 @@ export function tieredUnitPrice(basePrice, tiers, qty) {
 // sale. item carries the product's own fields (id, category_id) because cart
 // items are {...product} spreads.
 function effectiveUnitPrice(item, qty, vip = false) {
+  // Bar Mode pour-variant lines are their own SKU server-side: the variant
+  // price is resolved last in process_checkout and bypasses tier/happy-
+  // hour/VIP pricing entirely, so the cart must not reprice them either.
+  if (item.pourVariant) return item.basePrice ?? item.price
   const tiered = tieredUnitPrice(item.basePrice ?? item.price, item.price_tiers, qty)
   let resolved = happyHourPrice(item, tiered) ?? tiered
   // VIP/member price (Bar Mode): wins only when it undercuts everything
@@ -59,14 +63,21 @@ export const useCartStore = create((set, get) => ({
   setVatConfig: (enabled, rate) =>
     set({ vatEnabled: enabled !== false, vatRate: Number(rate) || 15.5 }),
 
-  addItem: (product) =>
+  // pourVariant (Bar Mode): one entry of the product's pour_variants, e.g.
+  // {label:'Tot', price:2, deplete_product_id, deplete_qty}. Variant lines
+  // of the same product stack separately — lineKey distinguishes them from
+  // the full-price line and from each other.
+  addItem: (product, pourVariant = null) =>
     set((state) => {
-      const existing = state.items.find((i) => i.id === product.id)
+      const lineKey = pourVariant ? `${product.id}::${pourVariant.label}` : product.id
+      const existing = state.items.find((i) => (i.lineKey ?? i.id) === lineKey)
       // Service products hold no stock (stock_qty is 0 by convention) — the
       // stock cap must not apply or they can never be rung up. Bar Mode
       // recipe cocktails ride on this: the cocktail is the service, its
-      // product_recipes components carry the real stock.
-      const isService = product.is_service === true || existing?.is_service === true
+      // product_recipes components carry the real stock. Pour variants are
+      // the same shape — the linked bottle/keg is drained server-side, so
+      // the placeholder's own stock can't gate the line.
+      const isService = pourVariant != null || product.is_service === true || existing?.is_service === true
       const stock = isService ? null : (product.stock ?? existing?.stock)
       if (existing) {
         // Never let the cart exceed available stock
@@ -76,18 +87,31 @@ export const useCartStore = create((set, get) => ({
         const qty = existing.quantity + 1
         return {
           items: state.items.map((i) =>
-            i.id === product.id ? { ...i, quantity: qty, price: effectiveUnitPrice(i, qty, state.vipMode) } : i
+            (i.lineKey ?? i.id) === lineKey ? { ...i, quantity: qty, price: effectiveUnitPrice(i, qty, state.vipMode) } : i
           ),
         }
       }
       if (stock != null && stock !== 999 && stock < 1) {
         return state
       }
-      return { items: [...state.items, { ...product, basePrice: product.price, quantity: 1, itemDiscount: 0, price: effectiveUnitPrice(product, 1, state.vipMode) }] }
+      const line = pourVariant
+        ? {
+            ...product,
+            lineKey,
+            pourVariant,
+            name: `${product.name} · ${pourVariant.label}`,
+            basePrice: Number(pourVariant.price) || 0,
+            quantity: 1,
+            itemDiscount: 0,
+            price: Number(pourVariant.price) || 0,
+          }
+        : { ...product, basePrice: product.price, quantity: 1, itemDiscount: 0, price: effectiveUnitPrice(product, 1, state.vipMode) }
+      return { items: [...state.items, line] }
     }),
 
+  // lineKey, not id — two pour-variant lines can share one product id.
   removeItem: (productId) =>
-    set((state) => ({ items: state.items.filter((i) => i.id !== productId) })),
+    set((state) => ({ items: state.items.filter((i) => (i.lineKey ?? i.id) !== productId) })),
 
   // Returns the quantity actually applied (may be less than requested if
   // capped by stock) so callers can tell the difference between "typing
@@ -96,10 +120,10 @@ export const useCartStore = create((set, get) => ({
     let applied = quantity
     set((state) => ({
       items: state.items.map((i) => {
-        if (i.id !== productId) return i
+        if ((i.lineKey ?? i.id) !== productId) return i
         let q = Math.max(0, quantity)
-        // Cap at available stock (services hold none — see addItem)
-        if (!i.is_service && i.stock != null && i.stock !== 999 && q > i.stock) q = i.stock
+        // Cap at available stock (services and pour variants hold none — see addItem)
+        if (!i.is_service && !i.pourVariant && i.stock != null && i.stock !== 999 && q > i.stock) q = i.stock
         applied = q
         return { ...i, quantity: q, price: effectiveUnitPrice(i, q, state.vipMode) }
       }).filter((i) => i.quantity > 0),
@@ -126,7 +150,7 @@ export const useCartStore = create((set, get) => ({
   setItemDiscount: (productId, discount) =>
     set((state) => ({
       items: state.items.map((i) =>
-        i.id === productId ? { ...i, itemDiscount: discount } : i
+        (i.lineKey ?? i.id) === productId ? { ...i, itemDiscount: discount } : i
       ),
       discountAuthId: null,
     })),
@@ -156,9 +180,11 @@ export const useCartStore = create((set, get) => ({
 
   // Returnable deposits held on this sale (products.deposit_amount flows
   // through on the item's raw product row) — charged, refunded on return.
+  // Pour-variant lines carry no deposit: a poured tot has no bottle to give
+  // back — the server zeroes it the same way.
   getDepositsTotal: () => {
     const { items } = get()
-    return items.reduce((s, i) => s + (Number(i.deposit_amount) || 0) * i.quantity, 0)
+    return items.reduce((s, i) => s + (i.pourVariant ? 0 : (Number(i.deposit_amount) || 0)) * i.quantity, 0)
   },
 
   // Total the customer pays: discounted products + untouched deposits.

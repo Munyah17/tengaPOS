@@ -36,7 +36,11 @@ const BLANK = {
   batchNo: '', expiryDate: '', storageLocation: '',
   // Bar Mode: returnable-bottle deposit, member price, cocktail recipe
   depositAmount: '', vipPrice: '', recipe: [],
+  // Bar Mode: draught keg and pour-size variants sold off this product
+  isKeg: false, kegCapacity: '', pourVariants: [],
 }
+
+const BLANK_POUR_VARIANT = { label: '', price: '', deplete_product_id: '', deplete_qty: '' }
 
 const BLANK_PRICE_TIER = { min_qty: '', price: '' }
 
@@ -424,6 +428,14 @@ export default function Inventory() {
       recipe: recipeRows
         .filter((r) => r.parent_product_id === p.id)
         .map((r) => ({ componentProductId: r.component_product_id, qty: String(r.qty) })),
+      isKeg: p.is_keg === true,
+      kegCapacity: p.keg_capacity ?? '',
+      pourVariants: (p.pour_variants || []).map((v) => ({
+        label: v.label || '',
+        price: v.price == null ? '' : String(v.price),
+        deplete_product_id: v.deplete_product_id || '',
+        deplete_qty: v.deplete_qty == null ? '' : String(v.deplete_qty),
+      })),
       unit: p.unit || 'each',
     })
     setOriginalBranchIds(branchIds)
@@ -1520,6 +1532,90 @@ export default function Inventory() {
                       <button
                         type="button"
                         onClick={() => setForm({ ...form, recipe: form.recipe.filter((_, idx) => idx !== i) })}
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="flex items-center gap-2 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={form.isKeg}
+                    onChange={(e) => setForm({ ...form, isKeg: e.target.checked })}
+                    className="h-4 w-4 rounded border-slate-300"
+                  />
+                  <span>
+                    <span className="font-medium text-slate-700 dark:text-slate-300">Draught keg</span>
+                    <span className="block text-xs text-slate-500">Stock count = pints/units left in the keg; tracked on the Bar Mode → Kegs tab.</span>
+                  </span>
+                </label>
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Keg capacity</label>
+                  <input
+                    type="number" min="0" step="0.01" value={form.kegCapacity}
+                    onChange={(e) => setForm({ ...form, kegCapacity: e.target.value })}
+                    placeholder="e.g. 88 pints"
+                    disabled={!form.isKeg}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  />
+                  <p className="mt-1 text-xs text-slate-400">A full keg holds this many units — drives the Kegs level bar.</p>
+                </div>
+              </div>
+              <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                <div className="mb-2 flex items-center justify-between">
+                  <div>
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Pour sizes</span>
+                    <span className="block text-xs text-slate-500">Sell by the measure — tot, double, glass. POS shows a size picker; each sale drains the linked bottle by the measured qty.</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, pourVariants: [...(form.pourVariants || []), { ...BLANK_POUR_VARIANT }] })}
+                    className="rounded-lg bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-700 hover:bg-violet-100 dark:bg-violet-950/40 dark:text-violet-300"
+                  >
+                    + Pour size
+                  </button>
+                </div>
+                {(form.pourVariants || []).length > 0 && !form.isService && (
+                  <p className="mb-2 rounded-lg bg-amber-50 px-2 py-1.5 text-xs text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+                    Poured lines drain the linked bottle below, not this product — mark it as a Service so it holds no stock of its own.
+                  </p>
+                )}
+                <div className="space-y-2">
+                  {(form.pourVariants || []).map((row, i) => (
+                    <div key={i} className="flex items-center gap-2">
+                      <input
+                        type="text" value={row.label} placeholder="Tot"
+                        onChange={(e) => setForm({ ...form, pourVariants: form.pourVariants.map((r, idx) => idx === i ? { ...r, label: e.target.value } : r) })}
+                        className="w-24 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      />
+                      <input
+                        type="number" min="0" step="0.01" value={row.price} placeholder="Price"
+                        onChange={(e) => setForm({ ...form, pourVariants: form.pourVariants.map((r, idx) => idx === i ? { ...r, price: e.target.value } : r) })}
+                        className="w-24 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-right text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      />
+                      <select
+                        value={row.deplete_product_id}
+                        onChange={(e) => setForm({ ...form, pourVariants: form.pourVariants.map((r, idx) => idx === i ? { ...r, deplete_product_id: e.target.value } : r) })}
+                        className="flex-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      >
+                        <option value="">Drains…</option>
+                        {products
+                          .filter((x) => x.id !== editTarget?.id)
+                          .map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                      </select>
+                      <input
+                        type="number" min="0" step="0.01" value={row.deplete_qty} placeholder="Qty"
+                        title="Units drained from the linked product per pour"
+                        onChange={(e) => setForm({ ...form, pourVariants: form.pourVariants.map((r, idx) => idx === i ? { ...r, deplete_qty: e.target.value } : r) })}
+                        className="w-20 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-right text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setForm({ ...form, pourVariants: form.pourVariants.filter((_, idx) => idx !== i) })}
                         className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
                       >
                         ×

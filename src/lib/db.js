@@ -115,6 +115,14 @@ export async function insertProduct(tenantId, product) {
       // drink price (never discounted/taxed), and the VIP/member price.
       deposit_amount: Number(product.depositAmount) || 0,
       vip_price: product.vipPrice === '' || product.vipPrice == null ? null : Number(product.vipPrice),
+      // Bar Mode: draught keg (stock_qty = pints/units left, keg_capacity =
+      // a full keg) and pour-size variants [{label, price,
+      // deplete_product_id, deplete_qty}] — checkout prices them
+      // server-side and drains the linked bottle/keg.
+      is_keg: product.isKeg === true,
+      keg_capacity: product.kegCapacity === '' || product.kegCapacity == null ? null : Number(product.kegCapacity),
+      pour_variants: (product.pourVariants || []).filter((v) => v.label && Number(v.price) >= 0)
+        .map((v) => ({ label: String(v.label), price: Number(v.price), deplete_product_id: v.deplete_product_id || null, deplete_qty: Number(v.deplete_qty) || 0 })),
       is_active: true,
       pos_visible: true,
     })
@@ -211,6 +219,10 @@ export async function updateProduct(id, updates) {
       is_entry_fee: updates.isEntryFee === true,
       deposit_amount: Number(updates.depositAmount) || 0,
       vip_price: updates.vipPrice === '' || updates.vipPrice == null ? null : Number(updates.vipPrice),
+      is_keg: updates.isKeg === true,
+      keg_capacity: updates.kegCapacity === '' || updates.kegCapacity == null ? null : Number(updates.kegCapacity),
+      pour_variants: (updates.pourVariants || []).filter((v) => v.label && Number(v.price) >= 0)
+        .map((v) => ({ label: String(v.label), price: Number(v.price), deplete_product_id: v.deplete_product_id || null, deplete_qty: Number(v.deplete_qty) || 0 })),
       updated_at: new Date().toISOString(),
     })
     .eq('id', id)
@@ -326,7 +338,7 @@ export async function saveCheckout({ tenantId, branchId, userId, cartItems, paym
   // Returnable deposits ride inside `total` but aren't product value — back
   // them out before deriving the discount or a deposit-heavy sale reads as
   // discounted (or hides a real one).
-  const depositsTotal = cartItems.reduce((sum, item) => sum + (Number(item.deposit_amount) || 0) * item.quantity, 0)
+  const depositsTotal = cartItems.reduce((sum, item) => sum + (item.pourVariant ? 0 : (Number(item.deposit_amount) || 0)) * item.quantity, 0)
   const discountAmount = Math.max(0, grossTotal - (total - depositsTotal))
 
   const isUUID = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v))
@@ -338,6 +350,9 @@ export async function saveCheckout({ tenantId, branchId, userId, cartItems, paym
     qty: item.quantity,
     unit_price: item.price,
     discount: item.itemDiscount || 0,
+    // Pour-variant label only — the server resolves price/bottle/measure
+    // from the product's own pour_variants (client can't invent prices).
+    pour_variant: item.pourVariant?.label || null,
     total: item.price * item.quantity * (1 - (item.itemDiscount || 0) / 100),
   }))
 
@@ -3498,7 +3513,7 @@ export async function fetchBarTabs(tenantId, branchId) {
   return data
 }
 
-export async function createBarTab(tenantId, { branchId, name, tableNo, userId, customerId, customerPhone, isVip }) {
+export async function createBarTab(tenantId, { branchId, name, tableNo, userId, customerId, customerPhone, isVip, spendLimit }) {
   const { data, error } = await supabase
     .from('bar_tabs')
     .insert({
@@ -3506,20 +3521,31 @@ export async function createBarTab(tenantId, { branchId, name, tableNo, userId, 
       opened_by: userId || null,
       customer_id: customerId || null, customer_phone: customerPhone || null,
       is_vip: isVip === true,
+      spend_limit: spendLimit ? parseFloat(spendLimit) : null,
     })
     .select().single()
   if (error) throw error
   return data
 }
 
-export async function updateBarTab(tabId, { customerId, customerPhone, isVip }) {
+export async function updateBarTab(tabId, { customerId, customerPhone, isVip, spendLimit, tableNo }) {
   const patch = {}
   if (customerId !== undefined) patch.customer_id = customerId || null
   if (customerPhone !== undefined) patch.customer_phone = customerPhone || null
   if (isVip !== undefined) patch.is_vip = isVip === true
+  if (spendLimit !== undefined) patch.spend_limit = spendLimit === null || spendLimit === '' ? null : parseFloat(spendLimit)
+  if (tableNo !== undefined) patch.table_no = tableNo || null
   if (Object.keys(patch).length === 0) return
-  const { error } = await supabase.from('bar_tabs').update(patch).eq('id', tabId)
+  const { error } = await supabase.from('bar_tabs').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', tabId)
   if (error) throw error
+}
+
+// Merge one tab into another (same table consolidating, or a patron
+// joining a round) — items move over, source is voided.
+export async function mergeBarTabs(sourceTabId, targetTabId) {
+  const { error } = await supabase.from('bar_tab_items').update({ tab_id: targetTabId }).eq('tab_id', sourceTabId)
+  if (error) throw error
+  await voidBarTab(sourceTabId)
 }
 
 export async function addBarTabItem(tenantId, { tabId, productId, name, qty, userId }) {
@@ -3716,4 +3742,186 @@ export async function fetchDepositsHeld(tenantId, branchId) {
   const returned = (returns || []).reduce((s, r) => s + Number(r.amount), 0)
 
   return { charged, returned, held: charged - returned }
+}
+
+// ─── Bar / nightclub ops (venue settings, bottle keep, door, comps, kegs,
+//     cloakroom, incidents) — 1798200000_bar_nightclub.sql ────────────────
+
+export async function fetchBarVenueSettings(tenantId) {
+  const { data, error } = await supabase
+    .from('bar_venue_settings').select('*').eq('tenant_id', tenantId).maybeSingle()
+  if (error) throw error
+  return data
+}
+
+export async function saveBarVenueSettings(tenantId, { venueCapacity, lastCall, cloakroomFee, pourDefaultMl }) {
+  const { data, error } = await supabase
+    .from('bar_venue_settings')
+    .upsert({
+      tenant_id: tenantId,
+      venue_capacity: venueCapacity ? parseInt(venueCapacity) : null,
+      last_call: lastCall || null,
+      cloakroom_fee: parseFloat(cloakroomFee) || 0,
+      pour_default_ml: parseInt(pourDefaultMl) || 25,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'tenant_id' })
+    .select().single()
+  if (error) throw error
+  return data
+}
+
+// VIP bottle keep: patron buys the bottle, bar stores it, pours drain
+// remaining_ml until finished/collected.
+export async function fetchBottleKeeps(tenantId, branchId) {
+  let q = supabase.from('bottle_keeps').select('*').eq('tenant_id', tenantId).order('created_at', { ascending: false })
+  if (branchId) q = q.eq('branch_id', branchId)
+  const { data, error } = await q
+  if (error) throw error
+  return data || []
+}
+
+export async function addBottleKeep(tenantId, { branchId, customerName, customerPhone, productId, productName, sizeMl, pourMl, orderId, notes, userId }) {
+  const size = parseInt(sizeMl)
+  const { error } = await supabase.from('bottle_keeps').insert({
+    tenant_id: tenantId, branch_id: branchId || null,
+    customer_name: customerName, customer_phone: customerPhone || null,
+    product_id: productId || null, product_name: productName,
+    size_ml: size, remaining_ml: size, pour_ml: parseInt(pourMl) || 50,
+    order_id: orderId || null, notes: notes || null, created_by: userId || null,
+  })
+  if (error) throw error
+}
+
+// Pour a measure off the kept bottle; finishes automatically at zero.
+export async function pourBottleKeep(keepId, ml) {
+  const { data: keep, error: fErr } = await supabase.from('bottle_keeps').select('remaining_ml, status').eq('id', keepId).single()
+  if (fErr) throw fErr
+  const pour = Math.min(parseInt(ml) || keep.remaining_ml, keep.remaining_ml)
+  if (pour <= 0) throw new Error('Bottle is empty')
+  const remaining = keep.remaining_ml - pour
+  const { error } = await supabase.from('bottle_keeps').update({
+    remaining_ml: remaining,
+    status: remaining <= 0 ? 'finished' : 'held',
+    updated_at: new Date().toISOString(),
+  }).eq('id', keepId)
+  if (error) throw error
+  return remaining
+}
+
+export async function updateBottleKeepStatus(keepId, status) {
+  const { error } = await supabase.from('bottle_keeps')
+    .update({ status, updated_at: new Date().toISOString() }).eq('id', keepId)
+  if (error) throw error
+}
+
+// Tonight's guest list + check-ins (feeds the capacity counter alongside
+// paid door entries).
+export async function fetchGuestList(tenantId, branchId, night) {
+  let q = supabase.from('bar_guest_list').select('*')
+    .eq('tenant_id', tenantId).eq('night', night).order('created_at')
+  if (branchId) q = q.eq('branch_id', branchId)
+  const { data, error } = await q
+  if (error) throw error
+  return data || []
+}
+
+export async function addGuest(tenantId, { branchId, night, name, phone, listType }) {
+  const { error } = await supabase.from('bar_guest_list').insert({
+    tenant_id: tenantId, branch_id: branchId || null,
+    night, name, phone: phone || null, list_type: listType || 'standard',
+  })
+  if (error) throw error
+}
+
+export async function checkInGuest(guestId, userId) {
+  const { error } = await supabase.from('bar_guest_list')
+    .update({ checked_in_at: new Date().toISOString(), checked_in_by: userId || null }).eq('id', guestId)
+  if (error) throw error
+}
+
+export async function removeGuest(guestId) {
+  const { error } = await supabase.from('bar_guest_list').delete().eq('id', guestId)
+  if (error) throw error
+}
+
+// Comp & wastage: reason-coded stock write-off (staff drink, spillage,
+// breakage, promo, manager comp). Liquor-license audit trail — the stock
+// decrement rides with the record.
+export async function fetchBarComps(tenantId, branchId) {
+  let q = supabase.from('bar_comps').select('*').eq('tenant_id', tenantId).order('created_at', { ascending: false }).limit(100)
+  if (branchId) q = q.eq('branch_id', branchId)
+  const { data, error } = await q
+  if (error) throw error
+  return data || []
+}
+
+export async function recordBarComp(tenantId, { branchId, productId, productName, qty, costPrice, reason, notes, userId }) {
+  const { error } = await supabase.from('bar_comps').insert({
+    tenant_id: tenantId, branch_id: branchId || null,
+    product_id: productId || null, product_name: productName,
+    qty: parseFloat(qty), cost_price: parseFloat(costPrice) || 0,
+    reason, notes: notes || null, created_by: userId || null,
+  })
+  if (error) throw error
+  if (productId) {
+    const { data: p } = await supabase.from('products').select('stock_qty').eq('id', productId).single()
+    if (p) {
+      await supabase.from('products')
+        .update({ stock_qty: Math.max(0, Number(p.stock_qty) - parseFloat(qty)), updated_at: new Date().toISOString() })
+        .eq('id', productId)
+    }
+  }
+}
+
+// Incident log: refusals/ejections/fake ID — the register liquor
+// inspectors ask for.
+export async function fetchBarIncidents(tenantId, branchId) {
+  let q = supabase.from('bar_incidents').select('*').eq('tenant_id', tenantId).order('created_at', { ascending: false }).limit(100)
+  if (branchId) q = q.eq('branch_id', branchId)
+  const { data, error } = await q
+  if (error) throw error
+  return data || []
+}
+
+export async function recordBarIncident(tenantId, { branchId, incidentType, personDesc, details, userId }) {
+  const { error } = await supabase.from('bar_incidents').insert({
+    tenant_id: tenantId, branch_id: branchId || null,
+    incident_type: incidentType, person_desc: personDesc || null,
+    details: details || null, reported_by: userId || null,
+  })
+  if (error) throw error
+}
+
+// Cloakroom: numbered ticket, fee charged at drop, collected on pickup.
+export async function fetchCloakroomTickets(tenantId, branchId, heldOnly = true) {
+  let q = supabase.from('cloakroom_tickets').select('*').eq('tenant_id', tenantId).order('ticket_no', { ascending: false }).limit(100)
+  if (branchId) q = q.eq('branch_id', branchId)
+  if (heldOnly) q = q.eq('status', 'held')
+  const { data, error } = await q
+  if (error) throw error
+  return data || []
+}
+
+export async function addCloakroomTicket(tenantId, { branchId, ticketNo, description, fee, userId }) {
+  const { error } = await supabase.from('cloakroom_tickets').insert({
+    tenant_id: tenantId, branch_id: branchId || null,
+    ticket_no: parseInt(ticketNo), description: description || null,
+    fee: parseFloat(fee) || 0, created_by: userId || null,
+  })
+  if (error) throw error
+}
+
+export async function collectCloakroomTicket(ticketId, userId) {
+  const { error } = await supabase.from('cloakroom_tickets').update({
+    status: 'collected', collected_at: new Date().toISOString(), collected_by: userId || null,
+  }).eq('id', ticketId)
+  if (error) throw error
+}
+
+// Keg watch: reset a drained keg to capacity after a change.
+export async function resetKeg(productId, capacity) {
+  const { error } = await supabase.from('products')
+    .update({ stock_qty: parseFloat(capacity), updated_at: new Date().toISOString() })
+    .eq('id', productId)
+  if (error) throw error
 }
