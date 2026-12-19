@@ -138,6 +138,14 @@ export default function PettyCashPage() {
   }, [txns])
   const monthSpend = monthSpendByCategory.reduce((s, [, v]) => s + v, 0)
 
+  // One-tap top-up: vendors add money to the float straight from the
+  // balance card instead of hunting for the toggle inside Record. The
+  // RLS policy (petty_cash_insert_topup) still enforces vendor-only.
+  const openTopUp = () => {
+    setForm({ ...BLANK, type: 'topup', branchId: branch?.id || '' })
+    setShowAdd(true)
+  }
+
   const save = async (e) => {
     e.preventDefault()
     const amount = Number(form.amount)
@@ -234,13 +242,23 @@ export default function PettyCashPage() {
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
           <ExportMenu data={exportRows} columns={exportColumns} title="Petty Cash & Expenses" filename="tengapos_petty_cash" />
-          <Button variant="primary" onClick={() => setShowAdd(true)}><Plus className="h-4 w-4" /> Record</Button>
+          <Button variant="primary" onClick={() => { setForm({ ...BLANK, branchId: branch?.id || '' }); setShowAdd(true) }}><Plus className="h-4 w-4" /> Record</Button>
         </div>
       </div>
 
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Float balance</p>
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Float balance</p>
+            {isVendor && (
+              <button
+                onClick={openTopUp}
+                className="flex items-center gap-1 rounded-lg bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100 dark:bg-brand-900/30 dark:text-brand-300 dark:hover:bg-brand-900/50"
+              >
+                <Plus className="h-3 w-3" /> Top up
+              </button>
+            )}
+          </div>
           <p className={`mt-1 text-2xl font-extrabold ${balance < 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-white'}`}>{fmt(balance)}</p>
           <p className="mt-1 text-xs text-slate-400">
             {balance < 0 ? 'Overdrawn — the business owes the float back' : 'Top-ups minus float expenses'}
@@ -331,7 +349,7 @@ export default function PettyCashPage() {
         )}
       </div>
 
-      <Modal isOpen={showAdd} onClose={() => setShowAdd(false)} title="Record">
+      <Modal isOpen={showAdd} onClose={() => setShowAdd(false)} title={form.type === 'topup' ? 'Top up float' : 'Record'}>
         <form onSubmit={save} className="space-y-4">
           <div className={`grid ${isVendor ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
             <button type="button" onClick={() => setForm((f) => ({ ...f, type: 'expense' }))}
@@ -411,7 +429,7 @@ export default function PettyCashPage() {
               </select>
             </div>
           )}
-          <Button type="submit" variant="primary" disabled={saving} className="w-full justify-center">{saving ? 'Saving…' : 'Save'}</Button>
+          <Button type="submit" variant="primary" disabled={saving} className="w-full justify-center">{saving ? 'Saving…' : form.type === 'topup' ? 'Top up float' : 'Save'}</Button>
         </form>
       </Modal>
     </div>
