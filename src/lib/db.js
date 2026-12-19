@@ -2323,17 +2323,28 @@ export async function fetchMyDashboardMetrics(tenantId, userId) {
 export async function fetchStaffPayroll(tenantId) {
   const { data, error } = await supabase
     .from('users')
-    .select('id, name, role, employment_type, pay_type, base_pay, is_active')
+    .select('id, name, role, employment_type, pay_type, base_pay, is_active, employee_no, job_title, national_id, date_of_joining, department, bank_name, bank_branch, bank_account_no')
     .eq('tenant_id', tenantId)
     .order('name')
   if (error) throw error
   return data
 }
 
-export async function updateStaffPay(userId, { employmentType, payType, basePay }) {
+export async function updateStaffPay(userId, { employmentType, payType, basePay, details }) {
+  const update = { employment_type: employmentType, pay_type: payType, base_pay: basePay, updated_at: new Date().toISOString() }
+  // Payslip identity block (Zim standard) -- bank account is where net
+  // pay lands, stored once on the staff record not per run.
+  if (details) {
+    update.national_id = details.national_id || null
+    update.date_of_joining = details.date_of_joining || null
+    update.department = details.department || null
+    update.bank_name = details.bank_name || null
+    update.bank_branch = details.bank_branch || null
+    update.bank_account_no = details.bank_account_no || null
+  }
   const { error } = await supabase
     .from('users')
-    .update({ employment_type: employmentType, pay_type: payType, base_pay: basePay, updated_at: new Date().toISOString() })
+    .update(update)
     .eq('id', userId)
   if (error) throw error
 }
@@ -2388,15 +2399,32 @@ export async function savePayrollRun(tenantId, userId, run, entries) {
   }
 
   const entryRows = entries.map(e => {
-    const gross = parseFloat(e.gross_pay) || 0
+    // Itemised payslip lines, when present, are the source of truth for
+    // the totals -- the canonical columns stay consistent with whatever
+    // the slip prints.
+    const earnings = Array.isArray(e.earnings) && e.earnings.length
+      ? e.earnings.filter(l => l.label && (parseFloat(l.amount) || 0) !== 0).map(l => ({ label: String(l.label), amount: parseFloat(l.amount) || 0 }))
+      : null
+    const deductions = Array.isArray(e.deductions) && e.deductions.length
+      ? e.deductions.filter(l => l.label && (parseFloat(l.amount) || 0) !== 0).map(l => ({ label: String(l.label), amount: parseFloat(l.amount) || 0 }))
+      : null
+    const gross = earnings ? earnings.reduce((s, l) => s + l.amount, 0) : (parseFloat(e.gross_pay) || 0)
     const paye = parseFloat(e.paye) || 0
     const nssa = parseFloat(e.nssa) || 0
-    const other = parseFloat(e.other_deductions) || 0
+    // An explicit-but-empty deductions list means zero extras -- gate on
+    // array presence, not contents, so clearing the panel can't leave a
+    // stale lump sum behind.
+    const other = Array.isArray(e.deductions)
+      ? (deductions || []).reduce((s, l) => s + l.amount, 0)
+      : (parseFloat(e.other_deductions) || 0)
     return {
       tenant_id: tenantId, run_id: runId, user_id: e.user_id || null,
       employee_name: e.employee_name, employment_type: e.employment_type, pay_type: e.pay_type,
       gross_pay: gross, paye, nssa, other_deductions: other,
       net_pay: Math.max(0, gross - paye - nssa - other), notes: e.notes || null,
+      // Itemised payslip lines (Zim standard); null keeps the run on the
+      // summary-line fallback in payslipPdf.
+      earnings, deductions,
     }
   })
   const { error: entryError } = await supabase.from('payroll_entries').insert(entryRows)

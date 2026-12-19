@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Fragment } from 'react'
 import { motion } from 'framer-motion'
-import { Users, DollarSign, Calendar, ChevronDown, ChevronUp, Edit2, Trash2, Download } from 'lucide-react'
+import { Users, DollarSign, Calendar, ChevronDown, ChevronUp, Edit2, Trash2, Download, FileText, Plus, X } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import DateInput from '@/components/common/DateInput'
 import { loadWithOfflineCache } from '@/lib/offlineCache'
@@ -10,6 +10,7 @@ import {
   savePayrollRun, deletePayrollRun, updatePayrollRunStatus,
 } from '@/lib/db'
 import { exportToCSV } from '@/utils/exportUtils'
+import { downloadPayslipPdf, downloadPayslipsPdf } from '@/utils/payslipPdf'
 import { formatCurrency, toLocalDateStr, stripLeadingZero } from '@/utils/formatters'
 import toast from 'react-hot-toast'
 
@@ -36,6 +37,12 @@ function PayRateRow({ member, onSaved }) {
     employment_type: member.employment_type || 'full_time',
     pay_type:        member.pay_type        || 'monthly',
     base_pay:        member.base_pay        || 0,
+    national_id:      member.national_id      || '',
+    date_of_joining:  member.date_of_joining  || '',
+    department:       member.department       || '',
+    bank_name:        member.bank_name        || '',
+    bank_branch:      member.bank_branch      || '',
+    bank_account_no:  member.bank_account_no  || '',
   })
 
   const sel = 'rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white'
@@ -47,6 +54,14 @@ function PayRateRow({ member, onSaved }) {
         employmentType: form.employment_type,
         payType: form.pay_type,
         basePay: parseFloat(form.base_pay) || 0,
+        details: {
+          national_id:     form.national_id.trim()     || null,
+          date_of_joining: form.date_of_joining        || null,
+          department:      form.department.trim()      || null,
+          bank_name:       form.bank_name.trim()       || null,
+          bank_branch:     form.bank_branch.trim()     || null,
+          bank_account_no: form.bank_account_no.trim() || null,
+        },
       })
       onSaved(member.id, form)
       setSaving_(false)
@@ -59,6 +74,7 @@ function PayRateRow({ member, onSaved }) {
   }
 
   return (
+    <>
     <tr className="border-b border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50">
       <td className="px-4 py-3">
         <div className="flex items-center gap-3">
@@ -100,7 +116,7 @@ function PayRateRow({ member, onSaved }) {
               className="rounded-lg bg-green-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-50">
               {saving ? '…' : 'Save'}
             </button>
-            <button onClick={() => { setSaving_(false); setForm({ employment_type: member.employment_type || 'full_time', pay_type: member.pay_type || 'monthly', base_pay: member.base_pay || 0 }) }}
+            <button onClick={() => { setSaving_(false); setForm({ employment_type: member.employment_type || 'full_time', pay_type: member.pay_type || 'monthly', base_pay: member.base_pay || 0, national_id: member.national_id || '', date_of_joining: member.date_of_joining || '', department: member.department || '', bank_name: member.bank_name || '', bank_branch: member.bank_branch || '', bank_account_no: member.bank_account_no || '' }) }}
               className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400">
               Cancel
             </button>
@@ -113,6 +129,33 @@ function PayRateRow({ member, onSaved }) {
         )}
       </td>
     </tr>
+    {/* Payslip identity block (Zim standard) -- lives on the staff
+        record so every payslip prints it; editable with the rate. */}
+    {editing && (
+      <tr className="border-b border-slate-100 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-800/30">
+        <td colSpan={6} className="px-4 py-3">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Payslip details</p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            {[
+              ['National ID', 'national_id', 'e.g. 63-123456-A-07'],
+              ['Joined', 'date_of_joining', 'YYYY-MM-DD'],
+              ['Department', 'department', 'e.g. Sales'],
+              ['Bank Name', 'bank_name', 'e.g. CBZ Bank'],
+              ['Bank Branch', 'bank_branch', 'e.g. Harare'],
+              ['Account No.', 'bank_account_no', 'e.g. 9070225806'],
+            ].map(([label, key, ph]) => (
+              <div key={key}>
+                <label className="mb-0.5 block text-[10px] font-medium text-slate-500">{label}</label>
+                <input type="text" value={form[key]} placeholder={ph}
+                  onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
+                  className={`${sel} w-full`} />
+              </div>
+            ))}
+          </div>
+        </td>
+      </tr>
+    )}
+    </>
   )
 }
 
@@ -143,6 +186,12 @@ export default function HR() {
   const [histLoading, setHistLoad]        = useState(false)
   const [expandedRun, setExpandedRun]     = useState(null)
   const [expandedEntries, setExpandedEnt] = useState([])
+  const [expandedEntry, setExpandedEntry] = useState(null) // run-editor row showing payslip breakdown
+
+  // Payslip inputs: staff detail block (bank/ID/etc, keyed by user_id)
+  // plus the employer header printed on every slip.
+  const staffById = Object.fromEntries(staff.map(m => [m.id, m]))
+  const business  = { name: tenant?.name, currency: tenant?.currency || 'USD' }
 
   const loadStaff = () => {
     if (!tenant?.id) return
@@ -189,17 +238,57 @@ export default function HR() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenant?.id])
 
+  // Itemised payslip lines drive the totals when present -- same rule
+  // as savePayrollRun, so what the slip prints is what gets stored.
+  const entryGross = (e) => Array.isArray(e.earnings) && e.earnings.length
+    ? e.earnings.reduce((s, l) => s + (parseFloat(l.amount) || 0), 0)
+    : (parseFloat(e.gross_pay) || 0)
+  const entryOther = (e) => Array.isArray(e.deductions)
+    ? e.deductions.reduce((s, l) => s + (parseFloat(l.amount) || 0), 0)
+    : (parseFloat(e.other_deductions) || 0)
+  const recalcEntry = (e) => {
+    const ded = (parseFloat(e.paye) || 0) + (parseFloat(e.nssa) || 0) + entryOther(e)
+    return { ...e, net_pay: Math.max(0, entryGross(e) - ded).toFixed(2) }
+  }
+
   const updateEntry = (idx, field, val) => {
     setEntries(prev => {
       const next = [...prev]
-      next[idx] = { ...next[idx], [field]: val }
-      const e    = next[idx]
-      const gross = parseFloat(e.gross_pay) || 0
-      const ded   = (parseFloat(e.paye) || 0) + (parseFloat(e.nssa) || 0) + (parseFloat(e.other_deductions) || 0)
-      next[idx].net_pay = Math.max(0, gross - ded).toFixed(2)
+      next[idx] = recalcEntry({ ...next[idx], [field]: val })
       return next
     })
   }
+
+  // Expanding a row seeds the itemised lines from the summary columns --
+  // Basic Salary carries the gross, extra deductions carry "Other".
+  const toggleEntryDetails = (idx) => {
+    setExpandedEntry(cur => cur === idx ? null : idx)
+    setEntries(prev => {
+      const next = [...prev]
+      const e = next[idx]
+      if (!Array.isArray(e.earnings)) {
+        next[idx] = { ...e,
+          earnings:   [{ label: 'Basic Salary', amount: e.gross_pay }],
+          deductions: (parseFloat(e.other_deductions) || 0) > 0
+            ? [{ label: 'Other Deductions', amount: e.other_deductions }]
+            : [],
+        }
+      }
+      return next
+    })
+  }
+
+  const updateEntryLine = (idx, kind, li, field, val) => {
+    setEntries(prev => {
+      const next = [...prev]
+      const lines = next[idx][kind].map((l, j) => j === li ? { ...l, [field]: val } : l)
+      next[idx] = recalcEntry({ ...next[idx], [kind]: lines })
+      return next
+    })
+  }
+  const addEntryLine = (idx, kind) => updateEntry(idx, kind, [...entries[idx][kind], { label: '', amount: '' }])
+  const removeEntryLine = (idx, kind, li) =>
+    updateEntry(idx, kind, entries[idx][kind].filter((_, j) => j !== li))
 
   const handleSaveRun = async (statusOverride) => {
     if (!run.period_label || !run.period_start || !run.period_end) {
@@ -266,7 +355,7 @@ export default function HR() {
       `payroll_${label.replace(/\s+/g, '_')}`
     )
 
-  const totalGross = entries.reduce((s, e) => s + (parseFloat(e.gross_pay) || 0), 0)
+  const totalGross = entries.reduce((s, e) => s + entryGross(e), 0)
   const totalNet   = entries.reduce((s, e) => s + (parseFloat(e.net_pay)   || 0), 0)
   const totalDed   = totalGross - totalNet
 
@@ -399,13 +488,30 @@ export default function HR() {
                   {entries.length === 0 ? (
                     <tr><td colSpan={8} className="py-16 text-center text-sm text-slate-400">No active staff, set pay rates in the Pay Rates tab first.</td></tr>
                   ) : entries.map((e, i) => (
-                    <tr key={e.user_id || i} className="border-b border-slate-100 dark:border-slate-800">
-                      <td className="px-3 py-2 text-sm font-medium text-slate-900 dark:text-white">{e.employee_name}</td>
+                    <Fragment key={e.user_id || i}>
+                    <tr className="border-b border-slate-100 dark:border-slate-800">
+                      <td className="px-3 py-2 text-sm font-medium text-slate-900 dark:text-white">
+                        <div className="flex items-center gap-1.5">
+                          <button onClick={() => toggleEntryDetails(i)} title="Payslip breakdown (earnings / deductions)"
+                            className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800">
+                            {expandedEntry === i ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                          </button>
+                          {e.employee_name}
+                        </div>
+                      </td>
                       <td className="px-3 py-2 text-xs text-slate-500">{ET_LABELS[e.employment_type] || e.employment_type}</td>
-                      <td className="px-3 py-2"><input type="number" value={e.gross_pay} step="0.01" min="0" className={cell} onChange={ev => updateEntry(i, 'gross_pay', stripLeadingZero(ev.target.value))} /></td>
+                      <td className="px-3 py-2">
+                        {Array.isArray(e.earnings) && e.earnings.length
+                          ? <span className="block px-2 py-1 text-right text-sm text-slate-700 dark:text-slate-300">{formatCurrency(entryGross(e))}</span>
+                          : <input type="number" value={e.gross_pay} step="0.01" min="0" className={cell} onChange={ev => updateEntry(i, 'gross_pay', stripLeadingZero(ev.target.value))} />}
+                      </td>
                       <td className="px-3 py-2"><input type="number" value={e.paye}      step="0.01" min="0" className={cell} onChange={ev => updateEntry(i, 'paye', stripLeadingZero(ev.target.value))} /></td>
                       <td className="px-3 py-2"><input type="number" value={e.nssa}      step="0.01" min="0" className={cell} onChange={ev => updateEntry(i, 'nssa', stripLeadingZero(ev.target.value))} /></td>
-                      <td className="px-3 py-2"><input type="number" value={e.other_deductions} step="0.01" min="0" className={cell} onChange={ev => updateEntry(i, 'other_deductions', stripLeadingZero(ev.target.value))} /></td>
+                      <td className="px-3 py-2">
+                        {Array.isArray(e.deductions)
+                          ? <span className="block px-2 py-1 text-right text-sm text-slate-700 dark:text-slate-300">{formatCurrency(entryOther(e))}</span>
+                          : <input type="number" value={e.other_deductions} step="0.01" min="0" className={cell} onChange={ev => updateEntry(i, 'other_deductions', stripLeadingZero(ev.target.value))} />}
+                      </td>
                       <td className="px-3 py-2 text-right text-sm font-bold text-green-700 dark:text-green-400">{formatCurrency(parseFloat(e.net_pay) || 0)}</td>
                       <td className="px-3 py-2">
                         <input type="text" value={e.notes} placeholder="-"
@@ -413,6 +519,46 @@ export default function HR() {
                           onChange={ev => updateEntry(i, 'notes', ev.target.value)} />
                       </td>
                     </tr>
+                    {expandedEntry === i && (
+                      <tr className="border-b border-slate-100 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-800/30">
+                        <td colSpan={8} className="px-5 py-4">
+                          <div className="grid gap-4 sm:grid-cols-2">
+                            {[['earnings', 'Earnings', 'Basic Salary'], ['deductions', 'Deductions (besides PAYE & NSSA)', 'e.g. Pension']].map(([kind, title, ph]) => (
+                              <div key={kind} className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
+                                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</p>
+                                <div className="space-y-1.5">
+                                  {e[kind].map((l, li) => (
+                                    <div key={li} className="flex items-center gap-2">
+                                      <input type="text" value={l.label} placeholder={ph}
+                                        onChange={ev => updateEntryLine(i, kind, li, 'label', ev.target.value)}
+                                        className="flex-1 rounded border border-slate-200 bg-transparent px-2 py-1 text-sm dark:border-slate-700 dark:text-white" />
+                                      <input type="number" value={l.amount} step="0.01" min="0" placeholder="0.00"
+                                        onChange={ev => updateEntryLine(i, kind, li, 'amount', stripLeadingZero(ev.target.value))}
+                                        className="w-28 rounded border border-slate-200 bg-transparent px-2 py-1 text-right text-sm dark:border-slate-700 dark:text-white" />
+                                      <button onClick={() => removeEntryLine(i, kind, li)} className="p-1 text-slate-400 hover:text-red-500"><X className="h-3.5 w-3.5" /></button>
+                                    </div>
+                                  ))}
+                                </div>
+                                <button onClick={() => addEntryLine(i, kind)}
+                                  className="mt-2 flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400">
+                                  <Plus className="h-3 w-3" /> Add {kind === 'earnings' ? 'earning' : 'deduction'} line
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="mt-3 flex items-center justify-between">
+                            <p className="text-xs text-slate-500">
+                              These lines print on the payslip exactly as entered — Gross and Other columns above show their totals.
+                            </p>
+                            <button onClick={() => downloadPayslipPdf(e, run, staffById[e.user_id] || {}, business)}
+                              className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400">
+                              <FileText className="h-3.5 w-3.5" /> Download payslip
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   ))}
                 </tbody>
                 {entries.length > 0 && (
@@ -436,6 +582,10 @@ export default function HR() {
               <button onClick={() => handleSaveRun('processed')} disabled={runSaving || entries.length === 0}
                 className="rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
                 {runSaving ? 'Processing…' : 'Process Payroll'}
+              </button>
+              <button onClick={() => downloadPayslipsPdf(entries, run, staffById, business)} disabled={entries.length === 0}
+                className="flex items-center gap-2 rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300">
+                <FileText className="h-4 w-4" /> Payslips PDF
               </button>
               <button onClick={() => exportEntries(entries, run.period_label)} disabled={entries.length === 0}
                 className="flex items-center gap-2 rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300">
@@ -507,7 +657,11 @@ export default function HR() {
 
               {expandedRun === r.id && (
                 <div className="border-t border-slate-200 dark:border-slate-800">
-                  <div className="flex justify-end px-5 pt-3">
+                  <div className="flex justify-end gap-2 px-5 pt-3">
+                    <button onClick={() => downloadPayslipsPdf(expandedEntries, r, staffById, business)}
+                      className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400">
+                      <FileText className="h-3 w-3" /> Payslips PDF
+                    </button>
                     <button onClick={() => exportEntries(expandedEntries, r.period_label)}
                       className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400">
                       <Download className="h-3 w-3" /> Export CSV
@@ -517,7 +671,7 @@ export default function HR() {
                     <table className="w-full text-sm">
                       <thead>
                         <tr className="border-b border-slate-200 dark:border-slate-700">
-                          {['Employee', 'Type', 'Gross', 'PAYE', 'NSSA', 'Other', 'Net Pay'].map(h => (
+                          {['Employee', 'Type', 'Gross', 'PAYE', 'NSSA', 'Other', 'Net Pay', ''].map(h => (
                             <th key={h} className={`pb-2 text-xs font-semibold text-slate-500 ${h === 'Employee' || h === 'Type' ? 'text-left pr-4' : 'text-right pl-4'}`}>{h}</th>
                           ))}
                         </tr>
@@ -532,6 +686,13 @@ export default function HR() {
                             <td className="py-2 pl-4 text-right text-slate-700 dark:text-slate-300">{formatCurrency(e.nssa)}</td>
                             <td className="py-2 pl-4 text-right text-slate-700 dark:text-slate-300">{formatCurrency(e.other_deductions)}</td>
                             <td className="py-2 pl-4 text-right font-bold text-green-700 dark:text-green-400">{formatCurrency(e.net_pay)}</td>
+                            <td className="py-2 pl-4 text-right">
+                              <button onClick={() => downloadPayslipPdf(e, r, staffById[e.user_id] || { name: e.employee_name }, business)}
+                                title="Download payslip"
+                                className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-brand-600 dark:hover:bg-slate-800">
+                                <FileText className="h-3.5 w-3.5" />
+                              </button>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
