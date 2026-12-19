@@ -18,6 +18,7 @@ import {
   fetchAllTenantData, fetchBranches, fetchReceiptConfigs,
   submitReceiptConfig, approveReceiptConfig, rejectReceiptConfig,
   submitConfigChange, fetchPendingConfigChanges, uploadDocumentLogo,
+  changeOwnPassword,
 } from '@/lib/db'
 import { loadWithOfflineCache } from '@/lib/offlineCache'
 import { INDUSTRIES } from '@/lib/whitelabelTheme'
@@ -68,7 +69,7 @@ const WA_FALLBACK = {
 export default function Settings() {
   const [activeSection, setActiveSection] = useState('general')
   const { posMode, setPosMode } = useThemeStore()
-  const { tenant, role, branch: homeBranch, initAuth } = useAuthStore()
+  const { tenant, role, branch: homeBranch, initAuth, user } = useAuthStore()
   const enabledModes = tenant?.enabled_modes?.length ? tenant.enabled_modes : [tenant?.pos_mode || 'retail']
   const fiscal = useFiscalStore()
   const visibleSections = role === 'shop_manager'
@@ -190,6 +191,8 @@ export default function Settings() {
     { key: 'fully_customized', label: 'Fully Customized Receipt', hint: 'Your own layout, hides the ZIMRA fiscal section even if fiscalisation is active.' },
   ]
   const [branches, setBranches] = useState([])
+  const [pwForm, setPwForm] = useState({ current: '', next: '', confirm: '' })
+  const [pwSaving, setPwSaving] = useState(false)
   const [receiptConfigs, setReceiptConfigs] = useState([])
   const [scopeBranchId, setScopeBranchId] = useState(role === 'shop_manager' ? (homeBranch?.id || '') : '')
   const [receiptForm, setReceiptForm] = useState({
@@ -1027,6 +1030,22 @@ export default function Settings() {
 
   // ─── Download all data ───
   const [downloadingData, setDownloadingData] = useState(false)
+  const handleChangePassword = async (e) => {
+    e.preventDefault()
+    if (pwForm.next.length < 8) { toast.error('New password must be at least 8 characters'); return }
+    if (pwForm.next !== pwForm.confirm) { toast.error("New passwords don't match"); return }
+    setPwSaving(true)
+    try {
+      await changeOwnPassword(user?.email, pwForm.current, pwForm.next)
+      setPwForm({ current: '', next: '', confirm: '' })
+      toast.success('Password changed')
+    } catch (err) {
+      toast.error(err.message || 'Could not change password')
+    } finally {
+      setPwSaving(false)
+    }
+  }
+
   const handleDownloadData = async () => {
     setDownloadingData(true)
     try {
@@ -3226,9 +3245,45 @@ export default function Settings() {
                 <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
                   <span className="text-sm font-semibold text-slate-900 dark:text-white">Password</span>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    Change your password from the sign-in screen using "Forgot password?", or ask an
-                    Admin/Shop Manager to reset it for you.
+                    Change your own sign-in password here. Staff can also use "Forgot password?" on the
+                    sign-in screen, or ask an Admin/Shop Manager to reset it from the Staff page.
                   </p>
+                  <form onSubmit={handleChangePassword} className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <input
+                      type="password"
+                      required
+                      autoComplete="current-password"
+                      placeholder="Current password"
+                      value={pwForm.current}
+                      onChange={(e) => setPwForm((f) => ({ ...f, current: e.target.value }))}
+                      className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                    <input
+                      type="password"
+                      required
+                      minLength={8}
+                      autoComplete="new-password"
+                      placeholder="New password (8+ chars)"
+                      value={pwForm.next}
+                      onChange={(e) => setPwForm((f) => ({ ...f, next: e.target.value }))}
+                      className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                    <input
+                      type="password"
+                      required
+                      autoComplete="new-password"
+                      placeholder="Confirm new password"
+                      value={pwForm.confirm}
+                      onChange={(e) => setPwForm((f) => ({ ...f, confirm: e.target.value }))}
+                      className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                    <div className="sm:col-span-3">
+                      <Button type="submit" disabled={pwSaving} className="px-4 py-2 text-sm">
+                        {pwSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+                        {pwSaving ? 'Changing…' : 'Change password'}
+                      </Button>
+                    </div>
+                  </form>
                 </div>
 
                 <div className="rounded-xl border-2 border-red-200 bg-red-50/50 p-4 dark:border-red-900/50 dark:bg-red-950/10">

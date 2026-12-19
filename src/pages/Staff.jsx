@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { Plus, RefreshCw, ToggleLeft, ToggleRight, Eye, EyeOff, Loader2, Pencil, Building2, Trash2, ShieldCheck } from 'lucide-react'
+import { Plus, RefreshCw, ToggleLeft, ToggleRight, Eye, EyeOff, Loader2, Pencil, Building2, Trash2, ShieldCheck, KeyRound } from 'lucide-react'
 import Button from '@/components/common/Button'
 import Modal from '@/components/common/Modal'
 import ExportMenu from '@/components/common/ExportMenu'
@@ -62,6 +62,8 @@ export default function Staff() {
   const [savingBranches, setSavingBranches] = useState(false)
   const [deletingId, setDeletingId] = useState(null)
   const [permsEdit, setPermsEdit] = useState(null) // staff member whose permissions are being edited
+  const [pwReset, setPwReset] = useState(null) // { id, name, email } member whose password is being reset
+  const [pwForm, setPwForm] = useState({ password: '', result: '', saving: false })
 
   const loadStaff = () => {
     if (!tenant?.id) return
@@ -111,6 +113,27 @@ export default function Staff() {
       toast.error(err.message || 'Failed to remove staff member')
     } finally {
       setDeletingId(null)
+    }
+  }
+
+  const openPwReset = (member) => {
+    setPwReset({ id: member.id, name: member.name, email: member.email })
+    setPwForm({ password: '', result: '', saving: false })
+  }
+
+  const handleResetPassword = async (e) => {
+    e.preventDefault()
+    if (pwForm.password && pwForm.password.length < 8) { toast.error('Password must be at least 8 characters'); return }
+    setPwForm((f) => ({ ...f, saving: true }))
+    try {
+      const res = await invokeEdgeFunction('tenant-reset-password', {
+        user_id: pwReset.id,
+        new_password: pwForm.password || undefined,
+      })
+      setPwForm((f) => ({ ...f, result: res.password, saving: false }))
+    } catch (err) {
+      toast.error(err.message || 'Failed to reset password')
+      setPwForm((f) => ({ ...f, saving: false }))
     }
   }
 
@@ -295,6 +318,18 @@ export default function Staff() {
                             title={Array.isArray(member.permissions) ? 'Custom permissions active — edit' : 'Assign custom permissions'}
                           >
                             <ShieldCheck className={`h-4 w-4 ${Array.isArray(member.permissions) ? 'text-brand-500' : ''}`} />
+                          </button>
+                        )}
+                        {/* Password reset -- vendor can reset any staff
+                            account; a shop_manager only the roles below
+                            them (server enforces the same split). */}
+                        {member.role !== 'vendor' && (role === 'vendor' || member.role !== 'shop_manager') && (
+                          <button
+                            onClick={() => openPwReset(member)}
+                            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
+                            title="Reset password"
+                          >
+                            <KeyRound className="h-4 w-4" />
                           </button>
                         )}
                         {member.role !== 'vendor' && (
@@ -493,6 +528,62 @@ export default function Staff() {
               </Button>
             </div>
           </form>
+        )}
+      </Modal>
+
+      {/* Reset a staff member's sign-in password */}
+      <Modal isOpen={!!pwReset} onClose={() => setPwReset(null)} title={`Reset password — ${pwReset?.name || ''}`}>
+        {pwReset && (
+          pwForm.result ? (
+            <div className="space-y-4">
+              <p className="text-sm text-slate-600 dark:text-slate-400">
+                {pwReset.name} signs in with this password now. Share it with them — it's also been emailed
+                to {pwReset.email}.
+              </p>
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 dark:border-brand-800 dark:bg-brand-950/40">
+                <code className="text-base font-bold tracking-wide text-brand-700 dark:text-brand-300">{pwForm.result}</code>
+                <Button
+                  variant="secondary"
+                  type="button"
+                  onClick={() => { navigator.clipboard?.writeText(pwForm.result); toast.success('Copied') }}
+                >
+                  Copy
+                </Button>
+              </div>
+              <p className="text-xs text-slate-500">
+                They should change it after signing in — Settings → Security &amp; Data → Password.
+              </p>
+              <div className="flex justify-end">
+                <Button type="button" onClick={() => setPwReset(null)}>Done</Button>
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={handleResetPassword} className="space-y-4">
+              <p className="text-sm text-slate-600 dark:text-slate-400">
+                Set a new sign-in password for {pwReset.name} ({pwReset.email}). Leave the field blank to
+                generate a temporary one.
+              </p>
+              <div>
+                <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">New password</label>
+                <input
+                  type="text"
+                  autoComplete="off"
+                  value={pwForm.password}
+                  onChange={(e) => setPwForm((f) => ({ ...f, password: e.target.value }))}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  placeholder="Blank = generate one"
+                />
+                <p className="mt-1 text-xs text-slate-500">At least 8 characters if you type your own.</p>
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button variant="secondary" type="button" onClick={() => setPwReset(null)}>Cancel</Button>
+                <Button type="submit" disabled={pwForm.saving}>
+                  {pwForm.saving && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {pwForm.saving ? 'Resetting…' : 'Reset password'}
+                </Button>
+              </div>
+            </form>
+          )
         )}
       </Modal>
 

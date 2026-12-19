@@ -424,6 +424,24 @@ export async function authorizeDiscountOverride(tenantId, branchId, requestedBy,
   return data
 }
 
+// Self-service password change. Re-authenticates with the current
+// password first (a signed-in till left unlocked shouldn't be enough to
+// take over the account), then updates it on the live session.
+export async function changeOwnPassword(email, currentPassword, newPassword) {
+  const verifyClient = createClient(
+    import.meta.env.VITE_SUPABASE_URL,
+    import.meta.env.VITE_SUPABASE_ANON_KEY,
+    { auth: { persistSession: false, autoRefreshToken: false } }
+  )
+  const { error: signInError } = await verifyClient.auth.signInWithPassword({
+    email, password: currentPassword,
+  })
+  if (signInError) throw new Error('Current password is incorrect')
+
+  const { error } = await supabase.auth.updateUser({ password: newPassword })
+  if (error) throw new Error(error.message || 'Could not update the password')
+}
+
 // ─── Payment Sessions (Paynow) ────────────────────────────────────────────────
 
 export async function fetchPaymentSessions(tenantId) {
