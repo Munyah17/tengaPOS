@@ -115,10 +115,13 @@ export default function Configurations() {
       ['branches', tenant.id],
       () => fetchBranches(tenant.id),
       {
-        onData: (rows) => {
-          setBranches(rows || [])
+        onData: (res) => {
+          // This key is shared with Branches.jsx which caches { rows, overview };
+          // this page caches a bare array. Accept both shapes.
+          const rows = Array.isArray(res) ? res : res?.rows || []
+          setBranches(rows)
           const drafts = {}
-          for (const b of rows || []) drafts[b.id] = { ...(b.settings || {}) }
+          for (const b of rows) drafts[b.id] = { ...(b.settings || {}) }
           setBranchDrafts(drafts)
         },
       },
