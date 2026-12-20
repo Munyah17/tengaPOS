@@ -506,9 +506,9 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm">
-      <div className="flex w-full max-w-2xl flex-col rounded-2xl border border-white/10 bg-white shadow-2xl dark:bg-slate-900" style={{ maxHeight: '90vh' }}>
+      <div className="flex w-full max-w-2xl flex-col rounded-2xl border border-slate-200 dark:border-white/10 bg-white shadow-2xl dark:bg-slate-900" style={{ maxHeight: '90vh' }}>
         {/* Header */}
-        <div className="flex flex-shrink-0 items-center gap-3 border-b border-white/10 p-5">
+        <div className="flex flex-shrink-0 items-center gap-3 border-b border-slate-200 dark:border-white/10 p-5">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/10 text-lg font-extrabold text-indigo-400">
             {tenant.name[0]}
           </div>
@@ -516,13 +516,13 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
             <p className="font-bold text-slate-900 dark:text-white truncate">{tenant.name}</p>
             <p className="text-xs font-mono text-slate-500">{tenant.slug}</p>
           </div>
-          <button onClick={onClose} className="flex-shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-white/10 hover:text-white">
+          <button onClick={onClose} className="flex-shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white">
             <XCircle className="h-5 w-5" />
           </button>
         </div>
 
         {/* Tabs, Super Admin has full control on every tab, regardless of plan */}
-        <div className="flex flex-shrink-0 gap-1 overflow-x-auto border-b border-white/10 px-4 pt-3">
+        <div className="flex flex-shrink-0 gap-1 overflow-x-auto border-b border-slate-200 dark:border-white/10 px-4 pt-3">
           {TABS.map((t) => {
             const premium = ['Branding', 'Backups', 'Team'].includes(t) && !currentIsHighTier
             return (
@@ -532,7 +532,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
                 className={`flex flex-shrink-0 items-center gap-1.5 rounded-t-lg px-4 py-2 text-sm font-semibold transition-colors ${
                   tab === t
                     ? 'border-b-2 border-indigo-500 text-indigo-400'
-                    : 'text-slate-500 hover:text-slate-300'
+                    : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
                 }`}
                 title={premium ? 'Normally a Business/Enterprise feature, you can still configure it' : undefined}
               >
@@ -578,7 +578,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
               {/* Editable business record -- fixes a typo'd name/address, or
                   updates it as the business itself changes, without needing
                   to go around the app. */}
-              <div className="grid grid-cols-1 gap-3 border-t border-white/10 pt-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 border-t border-slate-200 dark:border-white/10 pt-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">Business Name</label>
                   <input value={appForm.name} onChange={(e) => setApp('name', e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-white/10 dark:bg-white/5 dark:text-white" />
@@ -619,7 +619,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
                   workshop client who also wants retail-style counter
                   sales). Independent of plan tier -- any plan can run any
                   mode(s). */}
-              <p className="mb-2 text-sm font-semibold text-slate-300">Business Modes</p>
+              <p className="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-300">Business Modes</p>
               <div className="mb-2 grid grid-cols-3 gap-2">
                 {BUSINESS_MODES.map((m) => (
                   <button
@@ -638,7 +638,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
               </div>
               <div className="mb-4 flex flex-wrap gap-x-4 gap-y-1.5">
                 {BUSINESS_MODES.filter((m) => m.key !== posMode).map((m) => (
-                  <label key={m.key} className="flex items-center gap-1.5 text-xs text-slate-400">
+                  <label key={m.key} className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
                     <input
                       type="checkbox"
                       checked={enabledModes.includes(m.key)}
@@ -650,7 +650,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
                 ))}
               </div>
 
-              <p className="mb-4 text-sm font-semibold text-slate-300">Select Plan</p>
+              <p className="mb-4 text-sm font-semibold text-slate-700 dark:text-slate-300">Select Plan</p>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {Object.entries(PLANS).map(([key, meta]) => {
                   const Icon = meta.icon
@@ -665,7 +665,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
                     >
                       <Icon className={`mt-0.5 h-5 w-5 flex-shrink-0 ${active ? meta.color : 'text-slate-600'}`} />
                       <div>
-                        <p className={`text-sm font-bold ${active ? meta.color : 'text-slate-400'}`}>{meta.label}</p>
+                        <p className={`text-sm font-bold ${active ? meta.color : 'text-slate-600 dark:text-slate-400'}`}>{meta.label}</p>
                         <p className="mt-0.5 text-[11px] text-slate-500">{meta.desc}</p>
                       </div>
                     </button>
@@ -674,7 +674,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
               </div>
 
               {/* Renewal period info */}
-              <div className="mt-4 rounded-xl border border-slate-100 dark:border-white/5 bg-white/5 px-4 py-3 text-sm text-slate-400">
+              <div className="mt-4 rounded-xl border border-slate-100 dark:border-white/5 bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:bg-white/5 dark:text-slate-400">
                 Billing: <span className="font-semibold text-slate-900 dark:text-white">
                   {priceLabelFor(planType, { ...PLANS[planType], ...pricing[planType] })}
                 </span>
@@ -747,7 +747,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
               {/* Boolean toggles */}
               <div>
                 <p className="mb-3 text-xs font-bold uppercase tracking-widest text-slate-500">Module Access</p>
-                <div className="divide-y divide-white/5 rounded-xl border border-white/10">
+                <div className="divide-y divide-slate-100 dark:divide-white/5 rounded-xl border border-slate-200 dark:border-white/10">
                   {BOOL_FEATURES.map(({ key, label }) => (
                     <div key={key} className="flex items-center justify-between px-4 py-3">
                       <span className="text-sm text-slate-700 dark:text-slate-300">{label}</span>
@@ -771,13 +771,13 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
                       ? [{ key: 'max_users_per_branch', label: 'Users per Branch', hint: 'Staff under each vendor/branch' }]
                       : []),
                   ].map(({ key, label, hint }) => (
-                    <div key={key} className="rounded-xl border border-white/10 p-3">
-                      <label className="text-xs font-semibold text-slate-400">{label}</label>
+                    <div key={key} className="rounded-xl border border-slate-200 dark:border-white/10 p-3">
+                      <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">{label}</label>
                       <input
                         type="number"
                         value={features[key] ?? ''}
                         onChange={(e) => setFeature(key, Number(e.target.value))}
-                        className="mt-1 w-full rounded-lg border border-slate-200 bg-white dark:border-white/10 dark:bg-white/5 px-3 py-1.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                        className="mt-1 w-full rounded-lg border border-slate-200 bg-white dark:border-white/10 dark:bg-white/5 px-3 py-1.5 text-sm text-slate-900 dark:text-white focus:border-indigo-500 focus:outline-none"
                       />
                       <p className="mt-1 text-[10px] text-slate-600">{hint}</p>
                     </div>
@@ -796,7 +796,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
                       className={`rounded-xl border px-4 py-3 text-sm font-semibold capitalize transition-colors ${
                         features.reports === tier
                           ? 'border-indigo-500 bg-indigo-500/10 text-indigo-300'
-                          : 'border-white/10 text-slate-500 hover:border-white/20 hover:text-slate-300'
+                          : 'border-slate-200 text-slate-500 hover:border-slate-400 hover:text-slate-700 dark:border-white/10 dark:hover:border-white/20 dark:hover:text-slate-300'
                       }`}
                     >
                       {tier}
@@ -815,7 +815,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
                 Full white-label, the tenant's brand replaces tengaPOS branding in their portal.
               </div>
 
-              <div className="flex items-center justify-between rounded-xl border border-white/10 px-4 py-3">
+              <div className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-white/10 px-4 py-3">
                 <div>
                   <p className="text-sm font-semibold text-slate-900 dark:text-white">Enable White-Label</p>
                   <p className="text-xs text-slate-500">Client sees their own brand, not tengaPOS</p>
@@ -833,24 +833,24 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
                 { key: 'support_phone',  label: 'Support Phone (printed on receipts)', placeholder: '+263…', type: 'text' },
               ].map(({ key, label, placeholder, type }) => (
                 <div key={key}>
-                  <label className="text-xs font-semibold text-slate-400">{label}</label>
+                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">{label}</label>
                   <input
                     type={type}
                     value={whitelabel[key] || ''}
                     onChange={(e) => setWL(key, e.target.value)}
                     placeholder={placeholder}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/5 px-3 py-2 text-sm text-white placeholder-slate-400 dark:placeholder-slate-600 focus:border-indigo-500 focus:outline-none"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/5 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 dark:text-white dark:placeholder-slate-600 focus:border-indigo-500 focus:outline-none"
                   />
                 </div>
               ))}
 
               {/* Industry vertical, filtering today, per-vertical presets later */}
               <div>
-                <label className="text-xs font-semibold text-slate-400">Industry / Business Type</label>
+                <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">Industry / Business Type</label>
                 <select
                   value={whitelabel.industry || ''}
                   onChange={(e) => setWL('industry', e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/5 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none [&>option]:text-slate-900"
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/5 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-indigo-500 focus:outline-none [&>option]:text-slate-900"
                 >
                   <option value="">Not set</option>
                   {INDUSTRIES.map((i) => <option key={i.key} value={i.key}>{i.label}</option>)}
@@ -864,27 +864,27 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
                   { key: 'secondary_color', label: 'Accent Colour' },
                 ].map(({ key, label }) => (
                   <div key={key}>
-                    <label className="text-xs font-semibold text-slate-400">{label}</label>
+                    <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">{label}</label>
                     <div className="mt-1 flex items-center gap-2">
                       <input
                         type="color"
                         value={/^#[0-9a-fA-F]{6}$/.test(whitelabel[key] || '') ? whitelabel[key] : '#2563eb'}
                         onChange={(e) => setWL(key, e.target.value)}
-                        className="h-9 w-10 flex-shrink-0 cursor-pointer rounded-lg border border-white/10 bg-transparent p-0.5"
+                        className="h-9 w-10 flex-shrink-0 cursor-pointer rounded-lg border border-slate-200 dark:border-white/10 bg-transparent p-0.5"
                       />
                       <input
                         type="text"
                         value={whitelabel[key] || ''}
                         onChange={(e) => setWL(key, e.target.value)}
                         placeholder="#0066CC"
-                        className="w-full rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/5 px-3 py-2 text-sm text-white placeholder-slate-400 dark:placeholder-slate-600 focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/5 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 dark:text-white dark:placeholder-slate-600 focus:border-indigo-500 focus:outline-none"
                       />
                     </div>
                   </div>
                 ))}
               </div>
 
-              <div className="flex items-center justify-between rounded-xl border border-white/10 px-4 py-3">
+              <div className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-white/10 px-4 py-3">
                 <div>
                   <p className="text-sm font-semibold text-slate-900 dark:text-white">Hide "Powered by" line</p>
                   <p className="text-xs text-slate-500">Receipts show only the client's brand, no powered-by mention at all</p>
@@ -897,9 +897,9 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
                 const scale = buildShadeScale(whitelabel.primary_color)
                 if (!scale) return null
                 return (
-                  <div className="space-y-3 rounded-xl border border-white/10 p-4">
+                  <div className="space-y-3 rounded-xl border border-slate-200 dark:border-white/10 p-4">
                     <p className="text-xs font-bold uppercase tracking-widest text-slate-500">Theme preview</p>
-                    <div className="flex overflow-hidden rounded-lg border border-white/10">
+                    <div className="flex overflow-hidden rounded-lg border border-slate-200 dark:border-white/10">
                       {Object.entries(scale).map(([shade, hex]) => (
                         <div key={shade} className="h-8 flex-1" style={{ backgroundColor: hex }} title={`${shade}: ${hex}`} />
                       ))}
@@ -940,7 +940,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
                 Configure automated backup schedules for cloud and local storage.
               </div>
 
-              <div className="divide-y divide-white/5 rounded-xl border border-white/10">
+              <div className="divide-y divide-slate-100 dark:divide-white/5 rounded-xl border border-slate-200 dark:border-white/10">
                 {BACKUP_OPTIONS.map(({ key, label }) => (
                   <div key={key} className="flex items-center justify-between px-4 py-3">
                     <span className="text-sm text-slate-700 dark:text-slate-300">{label}</span>
@@ -953,24 +953,24 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-400">Backup Storage Path / Bucket</label>
+                <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">Backup Storage Path / Bucket</label>
                 <input
                   type="text"
                   value={backupConfig.storage_path || ''}
                   onChange={(e) => setBackup('storage_path', e.target.value)}
                   placeholder="s3://bucket/tenant-slug or /local/path"
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/5 px-3 py-2 text-sm text-white placeholder-slate-400 dark:placeholder-slate-600 focus:border-indigo-500 focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/5 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 dark:text-white dark:placeholder-slate-600 focus:border-indigo-500 focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-400">Retention (days)</label>
+                <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">Retention (days)</label>
                 <input
                   type="number"
                   value={backupConfig.retention_days || ''}
                   onChange={(e) => setBackup('retention_days', Number(e.target.value))}
                   placeholder="e.g. 90"
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/5 px-3 py-2 text-sm text-white placeholder-slate-400 dark:placeholder-slate-600 focus:border-indigo-500 focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/5 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 dark:text-white dark:placeholder-slate-600 focus:border-indigo-500 focus:outline-none"
                 />
               </div>
             </div>
@@ -1016,8 +1016,8 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
                     !technicianId ? 'border-indigo-500 bg-indigo-500/10' : 'border-slate-200 hover:border-slate-300 dark:border-white/10 dark:hover:border-white/20'
                   }`}
                 >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 dark:bg-slate-700 text-xs font-bold text-slate-400">-</span>
-                  <span className="text-sm text-slate-400">No dedicated technician</span>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 dark:bg-slate-700 text-xs font-bold text-slate-500 dark:text-slate-400">-</span>
+                  <span className="text-sm text-slate-500 dark:text-slate-400">No dedicated technician</span>
                 </button>
 
                 {technicians.length === 0 ? (
@@ -1054,13 +1054,13 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
         </div>
 
         {/* Footer actions */}
-        <div className="flex flex-shrink-0 flex-col gap-2 border-t border-white/10 p-5">
+        <div className="flex flex-shrink-0 flex-col gap-2 border-t border-slate-200 dark:border-white/10 p-5">
           {isPending || isStalled ? (
             <>
               <button
                 onClick={() => save('active')}
                 disabled={saving}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 py-3 text-sm font-bold text-slate-900 dark:text-white hover:bg-green-700 disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 py-3 text-sm font-bold text-white hover:bg-green-700 disabled:opacity-60"
               >
                 <CheckCircle className="h-4 w-4" />
                 {saving ? 'Saving…' : `Approve & Activate ${PLANS[planType]?.label}`}
@@ -1088,7 +1088,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
             <button
               onClick={() => save(null)}
               disabled={saving}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 py-3 text-sm font-bold text-slate-900 dark:text-white hover:bg-indigo-700 disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 py-3 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-60"
             >
               <Save className="h-4 w-4" />
               {saving ? 'Saving…' : 'Save Changes'}
@@ -1140,7 +1140,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
 
           {/* Danger zone, Super Admin only */}
           {isSuperAdminUser && tenant.status !== 'deleted' && (
-            <div className="mt-1 flex gap-2 border-t border-white/10 pt-3">
+            <div className="mt-1 flex gap-2 border-t border-slate-200 dark:border-white/10 pt-3">
               <button
                 onClick={() => { setDangerAction('terminate'); setDangerInput('') }}
                 className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-600/10 py-2 text-xs font-semibold text-amber-400 hover:bg-amber-600/20"
@@ -1165,7 +1165,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 px-4" onClick={() => !dangerBusy && setDangerAction(null)}>
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-2xl border border-white/10 bg-white p-5 shadow-2xl dark:bg-slate-900"
+            className="w-full max-w-sm rounded-2xl border border-slate-200 dark:border-white/10 bg-white p-5 shadow-2xl dark:bg-slate-900"
           >
             {dangerAction === 'terminate' ? (
               <>
@@ -1223,7 +1223,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 px-4" onClick={() => !decisionBusy && setDecisionAction(null)}>
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-2xl border border-white/10 bg-white p-5 shadow-2xl dark:bg-slate-900"
+            className="w-full max-w-sm rounded-2xl border border-slate-200 dark:border-white/10 bg-white p-5 shadow-2xl dark:bg-slate-900"
           >
             <h3 className="mb-1 font-bold text-slate-900 dark:text-white">
               {decisionAction === 'reject' ? `Reject ${tenant.name}` : `Put ${tenant.name} on hold`}
@@ -1307,13 +1307,13 @@ function CreateTenantModal({ onClose, onCreated }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm">
-      <div className="flex w-full max-w-lg flex-col rounded-2xl border border-white/10 bg-white shadow-2xl dark:bg-slate-900" style={{ maxHeight: '90vh' }}>
-        <div className="flex flex-shrink-0 items-center justify-between border-b border-white/10 p-5">
+      <div className="flex w-full max-w-lg flex-col rounded-2xl border border-slate-200 dark:border-white/10 bg-white shadow-2xl dark:bg-slate-900" style={{ maxHeight: '90vh' }}>
+        <div className="flex flex-shrink-0 items-center justify-between border-b border-slate-200 dark:border-white/10 p-5">
           <div>
             <p className="font-bold text-slate-900 dark:text-white">Create Tenant</p>
             <p className="text-xs text-slate-500">Sets up the business and its owner account immediately, no approval step needed.</p>
           </div>
-          <button onClick={onClose} className="flex-shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-white/10 hover:text-white">
+          <button onClick={onClose} className="flex-shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white">
             <XCircle className="h-5 w-5" />
           </button>
         </div>
@@ -1325,7 +1325,7 @@ function CreateTenantModal({ onClose, onCreated }) {
               value={form.businessName}
               onChange={(e) => set('businessName', e.target.value)}
               required
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </div>
 
@@ -1335,7 +1335,7 @@ function CreateTenantModal({ onClose, onCreated }) {
               <select
                 value={form.posMode}
                 onChange={(e) => set('posMode', e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               >
                 {BUSINESS_MODES.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
               </select>
@@ -1345,7 +1345,7 @@ function CreateTenantModal({ onClose, onCreated }) {
               <select
                 value={form.planType}
                 onChange={(e) => set('planType', e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               >
                 {Object.entries(PLANS).map(([key, p]) => <option key={key} value={key}>{p.label}</option>)}
               </select>
@@ -1361,7 +1361,7 @@ function CreateTenantModal({ onClose, onCreated }) {
                   value={form.ownerName}
                   onChange={(e) => set('ownerName', e.target.value)}
                   required
-                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
               <div>
@@ -1371,7 +1371,7 @@ function CreateTenantModal({ onClose, onCreated }) {
                   value={form.email}
                   onChange={(e) => set('email', e.target.value)}
                   required
-                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -1380,7 +1380,7 @@ function CreateTenantModal({ onClose, onCreated }) {
                   <input
                     value={form.phone}
                     onChange={(e) => set('phone', e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   />
                 </div>
                 <div>
@@ -1391,7 +1391,7 @@ function CreateTenantModal({ onClose, onCreated }) {
                     onChange={(e) => set('password', e.target.value)}
                     placeholder="Min. 8 characters"
                     required
-                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   />
                 </div>
               </div>
@@ -1482,8 +1482,8 @@ export default function AdminTenants() {
     <div className="p-6">
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold text-white">Tenants</h1>
-          <p className="mt-1 text-sm text-slate-400">{tenants.length} registered businesses</p>
+          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Tenants</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{tenants.length} registered businesses</p>
         </div>
         <div className="flex flex-1 items-center gap-3 sm:flex-none">
           <div className="relative max-w-xs flex-1 sm:flex-none">
@@ -1492,7 +1492,7 @@ export default function AdminTenants() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search tenants…"
-              className="w-full rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/5 py-2 pl-10 pr-4 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              className="w-full rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/5 py-2 pl-10 pr-4 text-sm text-slate-900 placeholder-slate-400 dark:text-white dark:placeholder-slate-600 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
             />
           </div>
           {isSuperAdmin && (
@@ -1512,14 +1512,14 @@ export default function AdminTenants() {
             key={t.id}
             onClick={() => setTab(t.id)}
             className={`flex flex-shrink-0 items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-              tab === t.id ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'
+              tab === t.id ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
             }`}
           >
             {t.label}
             <span className={`rounded-full px-1.5 py-0.5 text-xs font-bold ${
               tab === t.id ? 'bg-white/20 text-white'
-              : t.urgent && counts[t.id] > 0 ? 'bg-amber-500/20 text-amber-400'
-              : 'bg-white/10 text-slate-500'
+              : t.urgent && counts[t.id] > 0 ? 'bg-amber-500/20 text-amber-600 dark:text-amber-400'
+              : 'bg-slate-100 text-slate-500 dark:bg-white/10'
             }`}>
               {counts[t.id]}
             </span>
@@ -1535,7 +1535,7 @@ export default function AdminTenants() {
           <span className="text-sm">No {tab} tenants</span>
         </div>
       ) : tab === 'deleted' ? (
-        <div className="overflow-x-auto rounded-2xl border border-white/10">
+        <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-white/10">
           <table className="w-full min-w-[900px] text-left text-sm">
             <thead className="bg-slate-50 text-xs font-bold uppercase tracking-wide text-slate-500 dark:bg-white/5">
               <tr>
@@ -1548,7 +1548,7 @@ export default function AdminTenants() {
                 <th className="px-4 py-3">Reason</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-100 dark:divide-white/5">
               {filtered.map((tenant) => {
                 const fmt = (d) => d ? new Date(d).toLocaleDateString('en-ZW', { year: 'numeric', month: 'short', day: 'numeric' }) : '-'
                 return (
@@ -1567,7 +1567,7 @@ export default function AdminTenants() {
           </table>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-white/10">
+        <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10">
           {filtered.map((tenant, i) => {
             const status = STATUS_BADGE[tenant.status] || STATUS_BADGE.pending
             const StatusIcon = status.icon
@@ -1602,7 +1602,7 @@ export default function AdminTenants() {
                     <span className="font-mono">{tenant.slug}</span>
                     <span className="flex items-center gap-1"><Calendar className="h-3 w-3" />{date}</span>
                     {renewalDate && (
-                      <span className="text-indigo-400">Renews {renewalDate}</span>
+                      <span className="text-indigo-600 dark:text-indigo-400">Renews {renewalDate}</span>
                     )}
                   </div>
                   {tenant.owner && (
@@ -1618,7 +1618,7 @@ export default function AdminTenants() {
                     className={`flex flex-shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                       tenant.status === 'pending'
                         ? 'bg-amber-500/20 text-amber-400 hover:bg-amber-500/30'
-                        : 'bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white'
+                        : 'bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white'
                     }`}
                   >
                     {tenant.status === 'pending' ? 'Review' : 'Manage'}
