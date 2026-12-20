@@ -123,6 +123,11 @@ export async function insertProduct(tenantId, product) {
       keg_capacity: product.kegCapacity === '' || product.kegCapacity == null ? null : Number(product.kegCapacity),
       pour_variants: (product.pourVariants || []).filter((v) => v.label && Number(v.price) >= 0)
         .map((v) => ({ label: String(v.label), price: Number(v.price), deplete_product_id: v.deplete_product_id || null, deplete_qty: Number(v.deplete_qty) || 0 })),
+      // Wholesale Mode: sell by the pack — "1 case = 24 units at $X"; a
+      // blank pack_price falls back to price x pack_size at checkout.
+      pack_size: product.packSize === '' || product.packSize == null ? null : Number(product.packSize),
+      pack_price: product.packPrice === '' || product.packPrice == null ? null : Number(product.packPrice),
+      pack_label: product.packLabel || null,
       is_active: true,
       pos_visible: true,
     })
@@ -223,6 +228,9 @@ export async function updateProduct(id, updates) {
       keg_capacity: updates.kegCapacity === '' || updates.kegCapacity == null ? null : Number(updates.kegCapacity),
       pour_variants: (updates.pourVariants || []).filter((v) => v.label && Number(v.price) >= 0)
         .map((v) => ({ label: String(v.label), price: Number(v.price), deplete_product_id: v.deplete_product_id || null, deplete_qty: Number(v.deplete_qty) || 0 })),
+      pack_size: updates.packSize === '' || updates.packSize == null ? null : Number(updates.packSize),
+      pack_price: updates.packPrice === '' || updates.packPrice == null ? null : Number(updates.packPrice),
+      pack_label: updates.packLabel || null,
       updated_at: new Date().toISOString(),
     })
     .eq('id', id)
@@ -353,6 +361,9 @@ export async function saveCheckout({ tenantId, branchId, userId, cartItems, paym
     // Pour-variant label only — the server resolves price/bottle/measure
     // from the product's own pour_variants (client can't invent prices).
     pour_variant: item.pourVariant?.label || null,
+    // Wholesale pack line — server resolves size/label/price from the
+    // product's pack fields and drains qty x pack_size base units.
+    pack: item.pack ? true : null,
     total: item.price * item.quantity * (1 - (item.itemDiscount || 0) / 100),
   }))
 
@@ -2899,12 +2910,15 @@ export async function fetchCustomers(tenantId) {
   return data
 }
 
-export async function createCustomer(tenantId, { name, phone, email, address, notes, medicalAidProvider, medicalAidNumber, insurerId }) {
+export async function createCustomer(tenantId, { name, phone, email, address, notes, medicalAidProvider, medicalAidNumber, insurerId, priceListId, creditLimit }) {
   const { data, error } = await supabase
     .from('customers')
     .insert({
       tenant_id: tenantId, name, phone: phone || null, email: email || null, address: address || null, notes: notes || null,
       medical_aid_provider: medicalAidProvider || null, medical_aid_number: medicalAidNumber || null, insurer_id: insurerId || null,
+      // Wholesale Mode: trade price list + account credit ceiling.
+      price_list_id: priceListId || null,
+      credit_limit: creditLimit === '' || creditLimit == null ? null : Number(creditLimit),
     })
     .select()
     .single()
@@ -2912,12 +2926,14 @@ export async function createCustomer(tenantId, { name, phone, email, address, no
   return data
 }
 
-export async function updateCustomer(id, { name, phone, email, address, notes, medicalAidProvider, medicalAidNumber, insurerId }) {
+export async function updateCustomer(id, { name, phone, email, address, notes, medicalAidProvider, medicalAidNumber, insurerId, priceListId, creditLimit }) {
   const { data, error } = await supabase
     .from('customers')
     .update({
       name, phone: phone || null, email: email || null, address: address || null, notes: notes || null,
       medical_aid_provider: medicalAidProvider || null, medical_aid_number: medicalAidNumber || null, insurer_id: insurerId || null,
+      price_list_id: priceListId || null,
+      credit_limit: creditLimit === '' || creditLimit == null ? null : Number(creditLimit),
       updated_at: new Date().toISOString(),
     })
     .eq('id', id)
@@ -3924,4 +3940,111 @@ export async function resetKeg(productId, capacity) {
     .update({ stock_qty: parseFloat(capacity), updated_at: new Date().toISOString() })
     .eq('id', productId)
   if (error) throw error
+}
+
+// ─── Wholesale Mode ──────────────────────────────────────────────────────
+// Trade price lists: named price books ("Retailers", "Distributors") — a
+// customer assigned one pays list prices at the till. price and pack_price
+// are independently nullable per row so a list can override just the unit
+// or just the case price.
+export async function fetchPriceLists(tenantId) {
+  const { data, error } = await supabase
+    .from('price_lists')
+    .select('*, price_list_items(id, product_id, price, pack_price)')
+    .eq('tenant_id', tenantId)
+    .order('name')
+  if (error) throw error
+  return data
+}
+
+// Replace-write: the editor edits the whole book at once, so upsert the
+// header + items and delete items that were removed.
+export async function savePriceList(tenantId, { id, name, description, items }) {
+  let listId = id
+  if (listId) {
+    const { error } = await supabase.from('price_lists')
+      .update({ name, description: description || null, updated_at: new Date().toISOString() })
+      .eq('id', listId)
+    if (error) throw error
+  } else {
+    const { data, error } = await supabase.from('price_lists')
+      .insert({ tenant_id: tenantId, name, description: description || null })
+      .select().single()
+    if (error) throw error
+    listId = data.id
+  }
+  const clean = (items || []).filter((i) => i.product_id && (i.price != null || i.pack_price != null))
+    .map((i) => ({
+      tenant_id: tenantId,
+      price_list_id: listId,
+      product_id: i.product_id,
+      price: i.price === '' || i.price == null ? null : Number(i.price),
+      pack_price: i.pack_price === '' || i.pack_price == null ? null : Number(i.pack_price),
+    }))
+  const { error: delErr } = await supabase.from('price_list_items')
+    .delete().eq('price_list_id', listId)
+    .not('product_id', 'in', `(${clean.length ? clean.map((i) => `"${i.product_id}"`).join(',') : '""'})`)
+  if (delErr) throw delErr
+  if (clean.length) {
+    const { error } = await supabase.from('price_list_items')
+      .upsert(clean, { onConflict: 'price_list_id,product_id' })
+    if (error) throw error
+  }
+  return listId
+}
+
+export async function deletePriceList(id) {
+  const { error } = await supabase.from('price_lists').delete().eq('id', id)
+  if (error) throw error
+}
+
+// Trade accounts: every customer with their unpaid/partial orders and the
+// payments ledger — balances computed in JS, matching the codebase's usual
+// "aggregate client-side" style (same shape as fetchAllInvoicePaymentsForTenant).
+export async function fetchWholesaleAccounts(tenantId) {
+  const [customers, orders, payments] = await Promise.all([
+    fetchCustomers(tenantId),
+    supabase.from('orders')
+      .select('id, order_no, total, amount_paid, payment_status, created_at, customer_id')
+      .eq('tenant_id', tenantId)
+      .not('customer_id', 'is', null)
+      .neq('payment_status', 'paid')
+      .order('created_at'),
+    supabase.from('customer_payments')
+      .select('*, users!created_by(name), customers(name)')
+      .eq('tenant_id', tenantId)
+      .order('paid_at', { ascending: false }),
+  ])
+  if (orders.error) throw orders.error
+  if (payments.error) throw payments.error
+  const unpaidByCustomer = {}
+  for (const o of orders.data) {
+    (unpaidByCustomer[o.customer_id] = unpaidByCustomer[o.customer_id] || []).push(o)
+  }
+  const paidByCustomer = {}
+  for (const p of payments.data) {
+    paidByCustomer[p.customer_id] = (paidByCustomer[p.customer_id] || 0) + Number(p.amount)
+  }
+  return {
+    customers,
+    unpaidOrders: orders.data,
+    unpaidByCustomer,
+    payments: payments.data,
+    paidByCustomer,
+    // Balance = what orders still owe. Unallocated overpayments aren't
+    // subtracted — the record shows exactly which orders are open.
+    balanceOf: (customerId) =>
+      (unpaidByCustomer[customerId] || []).reduce((s, o) => s + Number(o.total) - Number(o.amount_paid), 0),
+  }
+}
+
+// Money in against a trade account — the RPC allocates oldest-first across
+// unpaid orders and flips payment_status atomically.
+export async function recordCustomerPayment(tenantId, customerId, { amount, method, note, branchId }) {
+  const { data, error } = await supabase.rpc('record_customer_payment', {
+    p_tenant_id: tenantId, p_customer_id: customerId, p_amount: Number(amount),
+    p_method: method || 'cash', p_note: note || null, p_branch_id: branchId || null,
+  })
+  if (error) throw error
+  return data
 }

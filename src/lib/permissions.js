@@ -98,6 +98,8 @@ export const PERMISSION_GROUPS = [
     perms: [
       { key: 'customers.view',      label: 'View customers',              nav: 'customers' },
       { key: 'customers.manage',    label: 'Edit customers' },
+      { key: 'wholesale.view',      label: 'Wholesale (price lists & trade accounts)', nav: 'wholesale' },
+      { key: 'wholesale.manage',    label: 'Manage price lists & record payments' },
       { key: 'statements.view',     label: 'Customer statements',         nav: 'statements' },
       { key: 'quotations.view',     label: 'Quotations',                  nav: 'quotations' },
       { key: 'invoicing.view',      label: 'Invoices',                    nav: 'invoicing' },

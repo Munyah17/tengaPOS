@@ -1498,7 +1498,7 @@ export default function Settings() {
                     </div>
                   ) : (
                     <p className="text-sm text-slate-500">
-                      Your account is set to {posMode === 'restaurant' ? 'Restaurant' : posMode === 'workshop' ? 'Workshop' : posMode === 'hardware' ? 'Hardware' : posMode === 'manufacturing' ? 'Manufacturing' : posMode === 'pharmacy' ? 'Pharmacy' : posMode === 'bar' ? 'Bar / Liquor Store' : 'Retail'} mode. Contact us if you need a different or additional mode enabled.
+                      Your account is set to {posMode === 'restaurant' ? 'Restaurant' : posMode === 'workshop' ? 'Workshop' : posMode === 'hardware' ? 'Hardware' : posMode === 'manufacturing' ? 'Manufacturing' : posMode === 'pharmacy' ? 'Pharmacy' : posMode === 'bar' ? 'Bar / Liquor Store' : posMode === 'wholesale' ? 'Wholesale / Distribution' : 'Retail'} mode. Contact us if you need a different or additional mode enabled.
                     </p>
                   )}
                 </div>

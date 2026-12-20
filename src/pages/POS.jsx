@@ -17,7 +17,7 @@ import { formatCurrency, formatUnitPrice, generateReceiptNumber, stripLeadingZer
 import { FRACTIONAL_UNITS, unitStep } from '@/lib/units'
 import { initiatePaynowCheckout } from '@/lib/paynow'
 import { fetchProducts, saveCheckout, fetchStaff, completeJobCard, recordPrescriptionDispense, recordAgeVerification } from '@/lib/dataLayer'
-import { authorizeDiscountOverride, fetchPrescriptions, logDrawerOpen, triggerSosAlert, findOrCreateCustomer, createVehicle, productVisibleAtBranch, fetchHappyHourRules, fetchBarVenueSettings } from '@/lib/db'
+import { authorizeDiscountOverride, fetchPrescriptions, logDrawerOpen, triggerSosAlert, findOrCreateCustomer, createVehicle, productVisibleAtBranch, fetchHappyHourRules, fetchBarVenueSettings, fetchPriceLists, fetchCustomers } from '@/lib/db'
 import { kickCashDrawer } from '@/lib/posPrinter'
 import { isDemoRoute } from '@/lib/demoMode'
 import { getOfflineProducts, queueOfflineSale } from '@/lib/offlineSync'
@@ -91,6 +91,7 @@ export default function POS() {
   const receiptConfig = useReceiptConfigStore()
   const isRestaurant = posMode === 'restaurant'
   const isBar = posMode === 'bar'
+  const isWholesale = posMode === 'wholesale'
   // VAT only actually applies when it's both activated as a plan feature
   // (tenant.features.vat -- a Super Admin-approved add-on) AND not switched
   // off by the tenant themselves. tenant.vat_enabled alone isn't enough --
@@ -171,6 +172,11 @@ export default function POS() {
   const [venueSettings, setVenueSettings] = useState(null)
   const [lastCallPrompt, setLastCallPrompt] = useState(null)
   const lastCallAckedRef = useRef(false)
+  // Wholesale Mode: pack-size picker + the tenant's trade customers and
+  // price lists (the select's list membership drives cart repricing).
+  const [packPicker, setPackPicker] = useState(null)
+  const [tradeCustomers, setTradeCustomers] = useState([])
+  const [tradePriceLists, setTradePriceLists] = useState([])
   const videoRef = useRef(null)
   const scanStreamRef = useRef(null)
   const fmt = (n) => formatCurrency(n, tenant?.currency)
@@ -253,6 +259,14 @@ export default function POS() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [posMode, tenant?.id])
 
+  // Wholesale: trade customers + price books, loaded once per session —
+  // the customer select drives cart repricing through their price list.
+  useEffect(() => {
+    if (posMode !== 'wholesale' || isDemoRoute() || !tenant?.id) return
+    fetchCustomers(tenant.id).then(setTradeCustomers).catch(() => {})
+    fetchPriceLists(tenant.id).then(setTradePriceLists).catch(() => {})
+  }, [posMode, tenant?.id])
+
   // ─── Camera barcode scanning (phone/tablet camera via BarcodeDetector) ───
   const stopScanner = () => {
     scanStreamRef.current?.getTracks().forEach((t) => t.stop())
@@ -275,20 +289,26 @@ export default function POS() {
     return cutoff < 720 ? (cur >= cutoff && cur < 720) : cur >= cutoff
   }
 
-  const tryAddToCart = (product, variant = null) => {
+  const tryAddToCart = (product, variant = null, pack = null) => {
     if (isBar && product.age_restricted && isPastLastCall() && !lastCallAckedRef.current) {
       setLastCallPrompt({ product, variant })
       return
     }
-    cart.addItem(product, variant)
+    cart.addItem(product, variant, pack)
   }
 
   // A product carrying pour_variants is a bar placeholder (e.g. "Gordons")
   // sold by the measure — tapping it picks the measure, not the product.
+  // Wholesale: a product with a pack_size sells by the case/carton — tap
+  // opens the unit-vs-pack picker, the server prices and drains base units.
   const addProduct = (product) => {
     const variants = Array.isArray(product?.pour_variants) ? product.pour_variants : []
     if (isBar && variants.length > 0) {
       setPourPicker(product)
+      return
+    }
+    if (isWholesale && Number(product.pack_size) > 1) {
+      setPackPicker(product)
       return
     }
     tryAddToCart(product)
@@ -390,7 +410,8 @@ export default function POS() {
   const PAYNOW_METHODS = ['ecocash', 'innbucks', 'omari', 'onemoney', 'zipit']
   const tenderedAmount = parseFloat(amountTendered) || 0
   const changeDue = Math.max(0, tenderedAmount - cart.getGrandTotal())
-  const cashShortfall = cart.paymentMethod === 'cash' && amountTendered !== '' && tenderedAmount < cart.getGrandTotal()
+  // Account sales take no tender — a leftover typed amount must not block them.
+  const cashShortfall = !cart.accountSale && cart.paymentMethod === 'cash' && amountTendered !== '' && tenderedAmount < cart.getGrandTotal()
 
   // Resolved only if the cashier actually opened the Salesperson section and
   // it has a name either way (picked from staff, or typed in). Left blank
@@ -441,6 +462,19 @@ export default function POS() {
     const filled = ['name', 'phone', 'email', 'vehicle', 'regNumber', 'companyName', 'jobDone'].some((k) => details[k])
       ? details
       : null
+    // Wholesale: the trade customer rides inside customer_details so the
+    // server resolves their price list, writes the customer ledger link,
+    // and — for account sales — marks the order unpaid + checks credit.
+    if (cart.tradeCustomer) {
+      return {
+        ...(filled || {}),
+        name: filled?.name || cart.tradeCustomer.name,
+        customer_id: cart.tradeCustomer.id,
+        price_list_id: cart.tradeCustomer.price_list_id || null,
+        sale_type: cart.accountSale ? 'account' : null,
+        ...(cart.vipMode ? { is_vip: true } : {}),
+      }
+    }
     if (cart.vipMode) return { ...(filled || {}), is_vip: true }
     return filled
   })()
@@ -533,7 +567,11 @@ export default function POS() {
       toast.error('Cart is empty')
       return
     }
-    if (PAYNOW_METHODS.includes(cart.paymentMethod)) {
+    if (cart.accountSale && !cart.tradeCustomer) {
+      toast.error('Pick a trade customer before selling on account')
+      return
+    }
+    if (!cart.accountSale && PAYNOW_METHODS.includes(cart.paymentMethod)) {
       // Redirect to Paynow, it completes the payment, our return page polls for 30s
       return handlePaynowCheckout()
     }
@@ -1230,8 +1268,57 @@ export default function POS() {
             </div>
           ))}
 
+          {/* Wholesale: pick the trade customer — their price list reprices
+              the cart, and On Account writes the sale to their ledger
+              instead of taking payment now. */}
+          {isWholesale && !isDemoRoute() && (
+            <div className="mb-3 rounded-xl border border-violet-200 p-2.5 dark:border-violet-900/60">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-semibold uppercase text-violet-600 dark:text-violet-400">Trade Customer</label>
+                {cart.tradeCustomer && (
+                  <button
+                    onClick={() => cart.setTradeCustomer(null)}
+                    className="text-xs font-semibold text-red-500 hover:underline"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+              <select
+                value={cart.tradeCustomer?.id || ''}
+                onChange={(e) => {
+                  const c = tradeCustomers.find((x) => x.id === e.target.value) || null
+                  const list = c?.price_list_id ? tradePriceLists.find((l) => l.id === c.price_list_id) : null
+                  cart.setTradeCustomer(c, list?.price_list_items || [])
+                }}
+                className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              >
+                <option value="">Walk-in / no account</option>
+                {tradeCustomers.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}{c.price_list_id ? ` · ${tradePriceLists.find((l) => l.id === c.price_list_id)?.name || 'price list'}` : ''}
+                  </option>
+                ))}
+              </select>
+              {cart.tradeCustomer && (
+                <label className="mt-2 flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={cart.accountSale}
+                    onChange={(e) => cart.setAccountSale(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-slate-300"
+                  />
+                  On Account — no payment now
+                  {cart.tradeCustomer.credit_limit != null && (
+                    <span className="ml-auto text-xs text-slate-400">limit {fmt(cart.tradeCustomer.credit_limit)}</span>
+                  )}
+                </label>
+              )}
+            </div>
+          )}
+
           <h4 className="mb-1.5 text-xs font-semibold uppercase text-slate-500">Payment Method</h4>
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className={`grid grid-cols-3 gap-1.5 ${cart.accountSale ? 'pointer-events-none opacity-40' : ''}`}>
             {PAYMENT_METHODS.slice(0, 6).map((method) => (
               <button
                 key={method.id}
@@ -1482,12 +1569,16 @@ export default function POS() {
             {checkingOut ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Receipt className="h-4 w-4" />}
             {checkingOut
               ? 'Processing…'
-              : PAYNOW_METHODS.includes(cart.paymentMethod)
-                ? 'Continue to Paynow'
-                : isRestaurant ? 'Place Order' : 'Complete Sale'}
+              : cart.accountSale
+                ? 'Charge to Account'
+                : PAYNOW_METHODS.includes(cart.paymentMethod)
+                  ? 'Continue to Paynow'
+                  : isRestaurant ? 'Place Order' : 'Complete Sale'}
           </Button>
 
           {/* Paynow hosted checkout, redirects to Paynow, returns to /payment/return */}
+          {!cart.accountSale && (
+          <>
           <button
             onClick={handlePaynowCheckout}
             disabled={cart.items.length === 0 || paynowLoading}
@@ -1501,6 +1592,8 @@ export default function POS() {
           <p className="mt-1 text-center text-[10px] text-slate-400">
             EcoCash · OneMoney · InnBucks · Omari and more
           </p>
+          </>
+          )}
         </div>
       </div>
 
@@ -1804,6 +1897,45 @@ export default function POS() {
             </div>
             <button
               onClick={() => setPourPicker(null)}
+              className="mt-4 w-full rounded-xl border border-slate-200 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Wholesale: pack-size picker — a product with pack_size sells by
+          the case/carton; the server resolves the pack price and drains
+          qty x pack_size base units of stock. */}
+      {packPicker && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 px-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-900">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">{packPicker.name}</h3>
+            <p className="mt-0.5 text-xs text-slate-500">Sell by the unit or by the {packPicker.pack_label || 'pack'}</p>
+            <div className="mt-4 space-y-2">
+              <button
+                onClick={() => { setPackPicker(null); tryAddToCart(packPicker) }}
+                className="flex w-full items-center justify-between rounded-xl border border-slate-200 px-4 py-3 text-left hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+              >
+                <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">Each</span>
+                <span className="text-sm font-bold text-slate-600 dark:text-slate-300">{fmtUnit(packPicker.price)}</span>
+              </button>
+              <button
+                onClick={() => { setPackPicker(null); tryAddToCart(packPicker, null, { size: Number(packPicker.pack_size), label: packPicker.pack_label || 'Pack' }) }}
+                className="flex w-full items-center justify-between rounded-xl border border-violet-200 px-4 py-3 text-left hover:bg-violet-50 dark:border-violet-900/60 dark:hover:bg-violet-950/40"
+              >
+                <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                  {packPicker.pack_label || 'Pack'} of {packPicker.pack_size}
+                  <span className="block text-xs font-normal text-slate-400">{fmtUnit(packPicker.price)} × {packPicker.pack_size} units</span>
+                </span>
+                <span className="text-sm font-bold text-violet-600 dark:text-violet-400">
+                  {fmtUnit(packPicker.pack_price != null ? Number(packPicker.pack_price) : Number(packPicker.price) * Number(packPicker.pack_size))}
+                </span>
+              </button>
+            </div>
+            <button
+              onClick={() => setPackPicker(null)}
               className="mt-4 w-full rounded-xl border border-slate-200 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               Cancel

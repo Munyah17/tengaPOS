@@ -38,6 +38,8 @@ const BLANK = {
   depositAmount: '', vipPrice: '', recipe: [],
   // Bar Mode: draught keg and pour-size variants sold off this product
   isKeg: false, kegCapacity: '', pourVariants: [],
+  // Wholesale Mode: sell by the pack — "1 case = 24 units", own price
+  packLabel: 'Case', packSize: '', packPrice: '',
 }
 
 const BLANK_POUR_VARIANT = { label: '', price: '', deplete_product_id: '', deplete_qty: '' }
@@ -65,6 +67,7 @@ export default function Inventory() {
   const isHardware = posMode === 'hardware'
   const isPharmacy = posMode === 'pharmacy'
   const isBar = posMode === 'bar'
+  const isWholesale = posMode === 'wholesale'
   const [search, setSearch] = useState('')
   const [branchFilter, setBranchFilter] = useState('all')
   const [showAdd, setShowAdd] = useState(false)
@@ -436,6 +439,9 @@ export default function Inventory() {
         deplete_product_id: v.deplete_product_id || '',
         deplete_qty: v.deplete_qty == null ? '' : String(v.deplete_qty),
       })),
+      packLabel: p.pack_label || 'Case',
+      packSize: p.pack_size ?? '',
+      packPrice: p.pack_price ?? '',
       unit: p.unit || 'each',
     })
     setOriginalBranchIds(branchIds)
@@ -1677,7 +1683,7 @@ export default function Inventory() {
               </div>
             )}
           </div>
-          {isHardware && (
+          {(isHardware || isWholesale) && (
             <div>
               <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Sold By</label>
               <select
@@ -1690,7 +1696,43 @@ export default function Inventory() {
               <p className="mt-1 text-xs text-slate-500">Weight/length/volume units let the POS take a decimal quantity (e.g. 2.5kg) instead of whole units only.</p>
             </div>
           )}
-          {isHardware && (
+          {isWholesale && (
+            <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+              <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Sell by the pack</span>
+              <span className="block text-xs text-slate-500">Case/carton/bale pricing — the POS offers unit-or-pack when this is set; stock drains in base units.</span>
+              <div className="mt-2 grid grid-cols-3 gap-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-500">Pack name</label>
+                  <select
+                    value={form.packLabel}
+                    onChange={(e) => setForm({ ...form, packLabel: e.target.value })}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  >
+                    {['Case', 'Carton', 'Box', 'Bale', 'Pallet', 'Dozen', 'Pack'].map((l) => <option key={l} value={l}>{l}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-500">Units per pack</label>
+                  <input
+                    type="number" min="2" step="1" value={form.packSize}
+                    onChange={(e) => setForm({ ...form, packSize: e.target.value })}
+                    placeholder="24"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-500">Pack price</label>
+                  <input
+                    type="number" min="0" step="0.01" value={form.packPrice}
+                    onChange={(e) => setForm({ ...form, packPrice: e.target.value })}
+                    placeholder="blank = unit × size"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+          {(isHardware || isWholesale) && (
             <div>
               <div className="mb-1.5 flex items-center justify-between">
                 <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Bulk Pricing</label>

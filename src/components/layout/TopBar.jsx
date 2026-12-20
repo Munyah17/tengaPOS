@@ -1,4 +1,4 @@
-import { Bell, Wifi, WifiOff, ShieldAlert, Menu, User, Settings, LogOut, ChevronDown, CheckCheck, BellOff, ShoppingBag, UtensilsCrossed, Wrench, Hammer, Factory, Pill, Wine, AlertTriangle, CloudUpload } from 'lucide-react'
+import { Bell, Wifi, WifiOff, ShieldAlert, Menu, User, Settings, LogOut, ChevronDown, CheckCheck, BellOff, ShoppingBag, UtensilsCrossed, Wrench, Hammer, Factory, Pill, Wine, AlertTriangle, CloudUpload, Boxes } from 'lucide-react'
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import ThemeToggle from '@/components/common/ThemeToggle'
@@ -24,6 +24,7 @@ const MODE_META = {
   manufacturing: { label: 'Manufacturing', icon: Factory, activeClass: 'bg-indigo-600 text-white', gradient: 'from-indigo-500 to-indigo-700' },
   pharmacy: { label: 'Pharmacy', icon: Pill, activeClass: 'bg-teal-600 text-white', gradient: 'from-teal-500 to-teal-700' },
   bar: { label: 'Bar / Liquor', icon: Wine, activeClass: 'bg-violet-600 text-white', gradient: 'from-violet-500 to-violet-700' },
+  wholesale: { label: 'Wholesale', icon: Boxes, activeClass: 'bg-sky-600 text-white', gradient: 'from-sky-500 to-sky-700' },
 }
 
 function useClickOutside(ref, handler) {

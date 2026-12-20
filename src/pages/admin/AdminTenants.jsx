@@ -57,6 +57,7 @@ const BUSINESS_MODES = [
   { key: 'manufacturing', label: 'Manufacturing' },
   { key: 'pharmacy', label: 'Pharmacy' },
   { key: 'bar', label: 'Bar / Liquor Store' },
+  { key: 'wholesale', label: 'Wholesale / Distribution' },
 ]
 
 const BACKUP_OPTIONS = [

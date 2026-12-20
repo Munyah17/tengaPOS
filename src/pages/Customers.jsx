@@ -6,18 +6,20 @@ import Button from '@/components/common/Button'
 import Modal from '@/components/common/Modal'
 import { useAuthStore } from '@/stores/authStore'
 import { useThemeStore } from '@/stores/themeStore'
-import { fetchCustomers, createCustomer, updateCustomer, deleteCustomer, fetchInsurers } from '@/lib/db'
+import { fetchCustomers, createCustomer, updateCustomer, deleteCustomer, fetchInsurers, fetchPriceLists } from '@/lib/db'
 import { loadWithOfflineCache } from '@/lib/offlineCache'
 import toast from 'react-hot-toast'
 
-const BLANK = { name: '', phone: '', email: '', address: '', notes: '', medicalAidProvider: '', medicalAidNumber: '', insurerId: '' }
+const BLANK = { name: '', phone: '', email: '', address: '', notes: '', medicalAidProvider: '', medicalAidNumber: '', insurerId: '', priceListId: '', creditLimit: '' }
 
 export default function Customers() {
   const { tenant } = useAuthStore()
   const { posMode } = useThemeStore()
   const isPharmacy = posMode === 'pharmacy'
+  const isWholesale = posMode === 'wholesale'
   const [customers, setCustomers] = useState([])
   const [insurers, setInsurers] = useState([])
+  const [priceLists, setPriceLists] = useState([])
   const [loading, setLoading] = useState(false)
   const [search, setSearch] = useState('')
   const [editing, setEditing] = useState(null) // customer row while editing, or {} for new
@@ -44,6 +46,7 @@ export default function Customers() {
   useEffect(() => {
     if (!tenant?.id || !isPharmacy) return
     fetchInsurers(tenant.id).then(setInsurers).catch((err) => console.warn('Failed to load insurers:', err))
+    fetchPriceLists(tenant.id).then(setPriceLists).catch(() => {})
   }, [tenant?.id, isPharmacy])
 
   useEffect(() => {
@@ -57,6 +60,7 @@ export default function Customers() {
     setForm({
       name: c.name || '', phone: c.phone || '', email: c.email || '', address: c.address || '', notes: c.notes || '',
       medicalAidProvider: c.medical_aid_provider || '', medicalAidNumber: c.medical_aid_number || '', insurerId: c.insurer_id || '',
+      priceListId: c.price_list_id || '', creditLimit: c.credit_limit ?? '',
     })
     setEditing(c)
   }
@@ -287,6 +291,34 @@ export default function Customers() {
                 <option value="">- No insurer linked -</option>
                 {insurers.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
               </select>
+            </div>
+          )}
+          {isWholesale && (
+            <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+              <p className="mb-2 text-xs font-semibold uppercase text-slate-500">Trade Account</p>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-500">Price list</label>
+                  <select
+                    value={form.priceListId}
+                    onChange={(e) => setForm((f) => ({ ...f, priceListId: e.target.value }))}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  >
+                    <option value="">Catalogue prices</option>
+                    {priceLists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-500">Credit limit <span className="font-normal text-slate-400">(blank = none)</span></label>
+                  <input
+                    type="number" min="0" step="0.01" value={form.creditLimit}
+                    onChange={(e) => setForm((f) => ({ ...f, creditLimit: e.target.value }))}
+                    placeholder="5000.00"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  />
+                </div>
+              </div>
+              <p className="mt-1.5 text-xs text-slate-400">Sales "On Account" at the POS refuse once the balance would pass the limit — enforced at checkout.</p>
             </div>
           )}
           <div>

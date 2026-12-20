@@ -6,7 +6,7 @@ import {
   Store, Receipt, Cpu, X, Sparkles, CreditCard, BriefcaseBusiness, FileText, Inbox, Calculator,
   Wrench, Car, HardHat, FileSignature, Factory, Pill, ShieldCheck, FileBarChart, Landmark, Hammer,
   ClipboardCheck, Wallet, ShieldAlert, PackagePlus, Stethoscope, Building2, CalendarClock, Glasses,
-  DoorOpen, Percent, Monitor, SlidersHorizontal, Wine, PiggyBank,
+  DoorOpen, Percent, Monitor, SlidersHorizontal, Wine, PiggyBank, Boxes,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useThemeStore } from '@/stores/themeStore'
@@ -42,6 +42,7 @@ const ALL_NAV_ITEMS = [
   { key: 'eye_prescriptions', icon: Glasses, label: 'Optometry', path: '/app/optometry', pharmacyOnly: true },
   { key: 'age_verifications', icon: ShieldCheck, label: 'Age Verifications', path: '/app/age-verifications', barOnly: true },
   { key: 'bar_tabs', icon: Wine, label: 'Bar Mode', path: '/app/bar-tabs', barOnly: true },
+  { key: 'wholesale', icon: Boxes, label: 'Wholesale', path: '/app/wholesale', wholesaleOnly: true },
   { key: 'transactions', icon: Receipt, label: 'Transactions', path: '/app/transactions' },
   { key: 'petty_cash', icon: PiggyBank, label: 'Petty Cash & Expenses', path: '/app/petty-cash' },
   { key: 'refund_audit', icon: ShieldAlert, label: 'Refund Auditing', path: '/app/refund-audit' },
@@ -82,6 +83,7 @@ export default function Sidebar({ open = false, onClose }) {
   const isPharmacy = posMode === 'pharmacy'
   const isBar = posMode === 'bar'
   const isHardware = posMode === 'hardware'
+  const isWholesale = posMode === 'wholesale'
 
   const allowedKeys = navKeysForUser(role, profile?.permissions)
   const visibleItems = ALL_NAV_ITEMS.map((item) => {
@@ -98,6 +100,7 @@ export default function Sidebar({ open = false, onClose }) {
     if (item.pharmacyOnly && !isPharmacy) return false
     if (item.barOnly && !isBar) return false
     if (item.hardwareOnly && !isHardware) return false
+    if (item.wholesaleOnly && !isWholesale) return false
     return true
   })
 

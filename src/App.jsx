@@ -38,6 +38,7 @@ const Appointments = lazy(() => import('@/pages/Appointments'))
 const EyePrescriptions = lazy(() => import('@/pages/EyePrescriptions'))
 const AgeVerifications = lazy(() => import('@/pages/AgeVerifications'))
 const BarTabs = lazy(() => import('@/pages/BarTabs'))
+const Wholesale = lazy(() => import('@/pages/Wholesale'))
 const PettyCashPage = lazy(() => import('@/pages/PettyCashPage'))
 const Kitchen = lazy(() => import('@/pages/Kitchen'))
 const JobCards = lazy(() => import('@/pages/JobCards'))
@@ -276,6 +277,7 @@ export default function App() {
             <Route path="optometry" element={<RequireNav navKey="eye_prescriptions"><EyePrescriptions /></RequireNav>} />
             <Route path="age-verifications" element={<RequireNav navKey="age_verifications"><AgeVerifications /></RequireNav>} />
             <Route path="bar-tabs" element={<RequireNav navKey="bar_tabs"><BarTabs /></RequireNav>} />
+            <Route path="wholesale" element={<RequireNav navKey="wholesale"><Wholesale /></RequireNav>} />
             <Route path="petty-cash" element={<RequireNav navKey="petty_cash"><PettyCashPage /></RequireNav>} />
             <Route path="kitchen" element={<RequireNav navKey="kitchen"><Kitchen /></RequireNav>} />
             <Route path="job-cards" element={<RequireNav navKey="job_cards"><JobCards /></RequireNav>} />
