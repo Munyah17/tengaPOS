@@ -117,8 +117,9 @@ export default function Configurations() {
       {
         onData: (res) => {
           // This key is shared with Branches.jsx which caches { rows, overview };
-          // this page caches a bare array. Accept both shapes.
-          const rows = Array.isArray(res) ? res : res?.rows || []
+          // this page caches a bare array. Accept either, and never let a
+          // malformed cached value become a non-array `branches` state.
+          const rows = Array.isArray(res) ? res : Array.isArray(res?.rows) ? res.rows : []
           setBranches(rows)
           const drafts = {}
           for (const b of rows) drafts[b.id] = { ...(b.settings || {}) }
@@ -132,7 +133,7 @@ export default function Configurations() {
   const loadPending = () => {
     if (!tenant?.id || !isVendor) return
     fetchPendingConfigChanges(tenant.id)
-      .then(setPendingChanges)
+      .then((d) => setPendingChanges(Array.isArray(d) ? d : []))
       .catch((err) => console.warn('Failed to load pending config changes:', err))
   }
   useEffect(loadPending, [tenant?.id, isVendor])
@@ -228,7 +229,7 @@ export default function Configurations() {
   const fieldVisible = (name) => matches(name)
 
   const generalFields = ['Business name', 'Currency']
-  const visibleBranches = branches.filter((b) =>
+  const visibleBranches = (Array.isArray(branches) ? branches : []).filter((b) =>
     matches(b.name) || BRANCH_CONFIG_FIELDS.some((f) => matches(f.label))
   )
 
