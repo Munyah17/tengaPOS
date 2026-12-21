@@ -4,6 +4,7 @@ import { useThemeStore } from '@/stores/themeStore'
 import { isDemoRoute } from '@/lib/demoMode'
 import { buildOnboardingSteps } from '@/lib/onboardingContent'
 import OnboardingTour from './OnboardingTour'
+import toast from 'react-hot-toast'
 
 // Per-user "has seen the tour" flag. localStorage (not the DB) on purpose:
 // the flag must work fully offline on first login, and re-showing the tour
@@ -52,6 +53,11 @@ export default function OnboardingGate() {
       onDone={() => {
         markOnboardingSeen(tenant.id, profile.id)
         setOpen(false)
+      }}
+      onSkip={() => {
+        markOnboardingSeen(tenant.id, profile.id)
+        setOpen(false)
+        toast('Tour skipped — replay it free any time from Onboarding Practice. Physical, in-person onboarding is a paid service ($30).', { duration: 6000 })
       }}
     />
   )

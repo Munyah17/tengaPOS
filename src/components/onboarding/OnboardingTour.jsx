@@ -1,16 +1,19 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { X, ChevronLeft, ChevronRight, Menu, Rocket } from 'lucide-react'
+import { X, ChevronLeft, ChevronRight, Menu, Rocket, Banknote } from 'lucide-react'
 
 // The stepper UI for both first-login onboarding and Onboarding Practice.
 // `steps` comes from buildOnboardingSteps() -- already scoped to the
-// caller's role, custom permissions and POS mode.
-export default function OnboardingTour({ steps, onDone }) {
+// caller's role, custom permissions and POS mode. `onSkip` fires for
+// early exits (X / Skip tour) so first-login can warn that the paid
+// alternative exists; defaults to onDone.
+export default function OnboardingTour({ steps, onDone, onSkip }) {
   const [index, setIndex] = useState(0)
   const step = steps[index]
   const total = steps.length
   const isLast = index === total - 1
 
+  const skip = onSkip || onDone
   const next = () => (isLast ? onDone() : setIndex((i) => i + 1))
   const back = () => setIndex((i) => Math.max(0, i - 1))
   const Icon = step.icon
@@ -28,7 +31,7 @@ export default function OnboardingTour({ steps, onDone }) {
             {step.isIntro ? 'Welcome' : step.isOutro ? 'All done' : `Feature ${index} of ${total - 2}`}
           </span>
           <button
-            onClick={onDone}
+            onClick={skip}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
             title="Close tour"
           >
@@ -54,6 +57,12 @@ export default function OnboardingTour({ steps, onDone }) {
             </div>
             <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">{step.title}</h2>
             <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{step.blurb}</p>
+            {step.note && (
+              <p className="mt-3 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                <Banknote className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
+                {step.note}
+              </p>
+            )}
             {step.menuLabel && (
               <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-400">
                 <Menu className="h-3.5 w-3.5" />
@@ -88,7 +97,7 @@ export default function OnboardingTour({ steps, onDone }) {
             Back
           </button>
           <button
-            onClick={onDone}
+            onClick={skip}
             className="px-3 py-2 text-sm font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
           >
             {step.isIntro ? 'Skip tour' : 'Close'}

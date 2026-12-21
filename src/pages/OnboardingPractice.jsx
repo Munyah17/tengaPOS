@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { GraduationCap, Play, ListChecks } from 'lucide-react'
+import { GraduationCap, Play, ListChecks, Banknote } from 'lucide-react'
 import { useAuthStore, ROLE_LABELS } from '@/stores/authStore'
 import { useThemeStore } from '@/stores/themeStore'
 import { buildOnboardingSteps } from '@/lib/onboardingContent'
@@ -34,6 +34,11 @@ export default function OnboardingPractice() {
           Replay the guided tour for your account. It covers every feature on your menu as a
           <span className="font-semibold text-slate-800 dark:text-slate-200"> {ROLE_LABELS[role] || role}</span> —
           one small step at a time, nothing else. Nothing you do here changes any real data.
+        </p>
+        <p className="mt-3 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+          <Banknote className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
+          This in-app tour is free and unlimited. If you'd rather have a person set you up in-store,
+          physical onboarding is a paid service ($30) — ask your vendor or our team.
         </p>
         <button
           onClick={() => setTouring(true)}

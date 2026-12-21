@@ -85,6 +85,7 @@ export function buildOnboardingSteps({ role, permissions, posMode, features, use
       key: '__welcome',
       title: `Welcome${userName ? `, ${userName.split(' ')[0]}` : ''}!`,
       blurb: `${ROLE_INTRO[role] || 'Here\'s what your account can do.'} This is a quick tour — one small step per feature, about a minute total.`,
+      note: 'This in-app tour is free and replayable. Prefer a person? Physical, in-person onboarding with our team is a paid service ($30).',
       isIntro: true,
       stepCount: featureSteps.length,
     },
@@ -92,7 +93,7 @@ export function buildOnboardingSteps({ role, permissions, posMode, features, use
     {
       key: '__done',
       title: "That's the whole toolkit",
-      blurb: 'Re-run this tour any time from Onboarding Practice at the bottom of the menu. Now — go make a sale.',
+      blurb: 'Re-run this tour any time from Onboarding Practice at the bottom of the menu — it\'s free. If you\'d rather have a person set you up in-store, physical onboarding is a paid service ($30), ask your vendor or our team.',
       isOutro: true,
     },
   ]
