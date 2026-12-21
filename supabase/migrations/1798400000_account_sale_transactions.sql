@@ -500,3 +500,26 @@ LEFT JOIN public.fiscal_receipts fr
     = (o.created_at   AT TIME ZONE 'Africa/Harare')::date
 WHERE o.status IS DISTINCT FROM 'cancelled'
   AND o.total - COALESCE(t.tendered, 0) > 0.005;
+
+-- ─── Old-overload delegation ─────────────────────────────────────────────
+-- The previous signature (no p_sold_at) still exists as a separate overload
+-- and still carries the NULL-guard bug. PostgREST picks the overload with
+-- the fewest unspecified params, so every client bundle cached before this
+-- deploy -- which by definition never sends p_sold_at -- resolves to the
+-- BUGGY one. Redirect it into the fixed function instead of leaving a live
+-- code path that keeps dropping sale transactions.
+CREATE OR REPLACE FUNCTION public.process_checkout(p_tenant_id uuid, p_branch_id uuid, p_user_id uuid, p_receipt_no text, p_status text, p_type text, p_pos_mode text, p_subtotal numeric, p_tax numeric, p_discount numeric, p_total numeric, p_payment_method text, p_items jsonb, p_salesperson_name text DEFAULT NULL::text, p_salesperson_employee_no text DEFAULT NULL::text, p_client_ref uuid DEFAULT NULL::uuid, p_discount_auth_id uuid DEFAULT NULL::uuid, p_customer_details jsonb DEFAULT NULL::jsonb, p_payments jsonb DEFAULT NULL::jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $$
+BEGIN
+  RETURN public.process_checkout(
+    p_tenant_id, p_branch_id, p_user_id, p_receipt_no, p_status, p_type, p_pos_mode,
+    p_subtotal, p_tax, p_discount, p_total, p_payment_method, p_items,
+    p_salesperson_name, p_salesperson_employee_no, p_client_ref, p_discount_auth_id,
+    p_customer_details, p_payments, NULL
+  );
+END;
+$$;
