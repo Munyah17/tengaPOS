@@ -43,11 +43,11 @@ export const NAV_PERMISSIONS = {
   super_admin: ['dashboard', 'pos', 'inventory', 'orders', 'kitchen', 'job_cards', 'vehicle_registry', 'mechanics', 'quotations', 'production', 'equipment_rental', 'prescriptions', 'doctors', 'insurers', 'controlled_substances', 'appointments', 'eye_prescriptions', 'age_verifications', 'bar_tabs', 'transactions', 'petty_cash', 'security', 'discount_reviews', 'reports', 'insights', 'staff', 'tasks', 'branches', 'fiscalisation', 'payments', 'settings'],
   admin: ['dashboard', 'pos', 'inventory', 'orders', 'job_cards', 'vehicle_registry', 'mechanics', 'quotations', 'production', 'equipment_rental', 'prescriptions', 'doctors', 'insurers', 'controlled_substances', 'appointments', 'eye_prescriptions', 'age_verifications', 'bar_tabs', 'transactions', 'petty_cash', 'security', 'discount_reviews', 'reports', 'insights', 'staff', 'tasks', 'branches', 'fiscalisation', 'payments', 'settings'],
   associate: ['dashboard', 'reports', 'branches'],
-  vendor: ['dashboard', 'requests', 'pos', 'inventory', 'stock_take', 'stock_writeoffs', 'reorder', 'orders', 'sales', 'kitchen', 'job_cards', 'vehicle_registry', 'mechanics', 'quotations', 'production', 'equipment_rental', 'prescriptions', 'doctors', 'insurers', 'controlled_substances', 'appointments', 'eye_prescriptions', 'age_verifications', 'bar_tabs', 'wholesale', 'warehouse', 'transactions', 'petty_cash', 'refund_audit', 'cash_up', 'security', 'discount_reviews', 'reports', 'insights', 'staff', 'tasks', 'branches', 'fiscalisation', 'payments', 'hr', 'invoicing', 'customers', 'statements', 'accounting', 'desktop', 'settings', 'configurations'],
+  vendor: ['dashboard', 'requests', 'pos', 'inventory', 'stock_take', 'stock_writeoffs', 'reorder', 'orders', 'sales', 'kitchen', 'job_cards', 'vehicle_registry', 'mechanics', 'quotations', 'production', 'equipment_rental', 'prescriptions', 'doctors', 'insurers', 'controlled_substances', 'appointments', 'eye_prescriptions', 'age_verifications', 'bar_tabs', 'wholesale', 'warehouse', 'wh_locations', 'wh_fleet', 'wh_drivers', 'wh_gate', 'wh_sheq', 'wh_timesheets', 'wh_issues', 'wh_units', 'transactions', 'petty_cash', 'refund_audit', 'cash_up', 'security', 'discount_reviews', 'reports', 'insights', 'staff', 'tasks', 'branches', 'fiscalisation', 'payments', 'hr', 'invoicing', 'customers', 'statements', 'accounting', 'desktop', 'settings', 'configurations'],
   // Shop managers run day-to-day operations for their own branch, payment
   // gateway management and ZIMRA fiscal device registration stay Vendor-only.
-  shop_manager: ['dashboard', 'pos', 'inventory', 'stock_take', 'stock_writeoffs', 'reorder', 'orders', 'sales', 'kitchen', 'job_cards', 'vehicle_registry', 'mechanics', 'quotations', 'production', 'equipment_rental', 'prescriptions', 'doctors', 'insurers', 'controlled_substances', 'appointments', 'eye_prescriptions', 'age_verifications', 'bar_tabs', 'wholesale', 'warehouse', 'transactions', 'petty_cash', 'refund_audit', 'cash_up', 'security', 'discount_reviews', 'reports', 'insights', 'staff', 'tasks', 'branches', 'hr', 'invoicing', 'customers', 'statements', 'accounting', 'settings', 'configurations'],
-  supervisor: ['dashboard', 'pos', 'inventory', 'stock_take', 'stock_writeoffs', 'reorder', 'orders', 'sales', 'job_cards', 'vehicle_registry', 'mechanics', 'quotations', 'production', 'equipment_rental', 'prescriptions', 'doctors', 'insurers', 'controlled_substances', 'appointments', 'eye_prescriptions', 'age_verifications', 'bar_tabs', 'wholesale', 'warehouse', 'transactions', 'petty_cash', 'refund_audit', 'cash_up', 'security', 'discount_reviews', 'reports', 'tasks', 'invoicing', 'customers', 'statements', 'accounting'],
+  shop_manager: ['dashboard', 'pos', 'inventory', 'stock_take', 'stock_writeoffs', 'reorder', 'orders', 'sales', 'kitchen', 'job_cards', 'vehicle_registry', 'mechanics', 'quotations', 'production', 'equipment_rental', 'prescriptions', 'doctors', 'insurers', 'controlled_substances', 'appointments', 'eye_prescriptions', 'age_verifications', 'bar_tabs', 'wholesale', 'warehouse', 'wh_locations', 'wh_fleet', 'wh_drivers', 'wh_gate', 'wh_sheq', 'wh_timesheets', 'wh_issues', 'wh_units', 'transactions', 'petty_cash', 'refund_audit', 'cash_up', 'security', 'discount_reviews', 'reports', 'insights', 'staff', 'tasks', 'branches', 'hr', 'invoicing', 'customers', 'statements', 'accounting', 'settings', 'configurations'],
+  supervisor: ['dashboard', 'pos', 'inventory', 'stock_take', 'stock_writeoffs', 'reorder', 'orders', 'sales', 'job_cards', 'vehicle_registry', 'mechanics', 'quotations', 'production', 'equipment_rental', 'prescriptions', 'doctors', 'insurers', 'controlled_substances', 'appointments', 'eye_prescriptions', 'age_verifications', 'bar_tabs', 'wholesale', 'warehouse', 'wh_locations', 'wh_fleet', 'wh_drivers', 'wh_gate', 'wh_sheq', 'wh_timesheets', 'wh_issues', 'wh_units', 'transactions', 'petty_cash', 'refund_audit', 'cash_up', 'security', 'discount_reviews', 'reports', 'tasks', 'invoicing', 'customers', 'statements', 'accounting'],
   // Dispensing happens at the till, so cashier/shop_assistant need the log
   // too, same reasoning as prescription_dispenses' RLS policy. Stock Take
   // counting and Cash-Up are both deliberately open to them too (see
@@ -97,6 +97,14 @@ export const NAV_KEY_TO_PATH = {
   bar_tabs: '/app/bar-tabs',
   wholesale: '/app/wholesale',
   warehouse: '/app/warehouse',
+  wh_locations: '/app/warehouse/locations',
+  wh_fleet: '/app/warehouse/fleet',
+  wh_drivers: '/app/warehouse/drivers',
+  wh_gate: '/app/warehouse/gate',
+  wh_sheq: '/app/warehouse/sheq',
+  wh_timesheets: '/app/warehouse/timesheets',
+  wh_issues: '/app/warehouse/issues',
+  wh_units: '/app/warehouse/units',
   transactions: '/app/transactions',
   refund_audit: '/app/refund-audit',
   security: '/app/security',

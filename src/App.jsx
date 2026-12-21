@@ -289,7 +289,8 @@ export default function App() {
             <Route path="age-verifications" element={<RequireNav navKey="age_verifications"><AgeVerifications /></RequireNav>} />
             <Route path="bar-tabs" element={<RequireNav navKey="bar_tabs"><BarTabs /></RequireNav>} />
             <Route path="wholesale" element={<RequireNav navKey="wholesale"><Wholesale /></RequireNav>} />
-            <Route path="warehouse" element={<RequireNav navKey="warehouse"><Warehouse /></RequireNav>} />
+            <Route path="warehouse" element={<RequireNav navKey="warehouse"><Navigate to="/app/warehouse/locations" replace /></RequireNav>} />
+            <Route path="warehouse/:section" element={<RequireNav navKey="warehouse"><Warehouse /></RequireNav>} />
             <Route path="petty-cash" element={<RequireNav navKey="petty_cash"><PettyCashPage /></RequireNav>} />
             <Route path="kitchen" element={<RequireNav navKey="kitchen"><Kitchen /></RequireNav>} />
             <Route path="job-cards" element={<RequireNav navKey="job_cards"><JobCards /></RequireNav>} />

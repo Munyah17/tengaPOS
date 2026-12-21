@@ -1,7 +1,7 @@
-import { useState } from 'react'
 import {
   MapPin, Truck, IdCard, DoorOpen, ShieldCheck, Clock, CupSoda, Layers,
 } from 'lucide-react'
+import { useParams, useNavigate } from 'react-router-dom'
 
 import Locations from '@/pages/warehouse/Locations'
 import Fleet from '@/pages/warehouse/Fleet'
@@ -24,8 +24,10 @@ const SECTIONS = [
 ]
 
 export default function Warehouse() {
-  const [active, setActive] = useState('locations')
-  const Active = SECTIONS.find(s => s.id === active)?.Component || Locations
+  const { section } = useParams()
+  const navigate = useNavigate()
+  const active = SECTIONS.some((s) => s.id === section) ? section : 'locations'
+  const Active = SECTIONS.find((s) => s.id === active)?.Component || Locations
 
   return (
     <div className="p-4 sm:p-6">
@@ -39,7 +41,7 @@ export default function Warehouse() {
 
       <div className="mb-6 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-800 dark:bg-slate-900">
         {SECTIONS.map(({ id, label, icon: Icon }) => (
-          <button key={id} onClick={() => setActive(id)}
+          <button key={id} onClick={() => navigate(`/app/warehouse/${id}`)}
             className={`flex flex-shrink-0 items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${active === id ? 'bg-white text-slate-900 shadow dark:bg-slate-800 dark:text-white' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}>
             <Icon className="h-4 w-4" />{label}
           </button>

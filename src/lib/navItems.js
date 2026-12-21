@@ -5,6 +5,7 @@ import {
   Wrench, Car, HardHat, FileSignature, Factory, Pill, ShieldCheck, FileBarChart, Landmark, Hammer,
   ClipboardCheck, Wallet, ShieldAlert, PackagePlus, PackageX, Stethoscope, Building2, CalendarClock, Glasses,
   DoorOpen, Percent, Monitor, SlidersHorizontal, Wine, PiggyBank, Boxes, BadgeDollarSign, Warehouse as WarehouseIcon,
+  MapPin, Truck, IdCard, Clock, CupSoda, Layers,
 } from 'lucide-react'
 import { navKeysForUser } from '@/lib/permissions'
 
@@ -44,7 +45,19 @@ export const ALL_NAV_ITEMS = [
   { key: 'age_verifications', icon: ShieldCheck, label: 'Age Verifications', path: '/app/age-verifications', barOnly: true },
   { key: 'bar_tabs', icon: Wine, label: 'Bar Mode', path: '/app/bar-tabs', barOnly: true },
   { key: 'wholesale', icon: Boxes, label: 'Wholesale', path: '/app/wholesale', wholesaleOnly: true },
-  { key: 'warehouse', icon: WarehouseIcon, label: 'Warehouse', path: '/app/warehouse', wholesaleOnly: true },
+  {
+    key: 'warehouse', icon: WarehouseIcon, label: 'Warehouse', wholesaleOnly: true,
+    children: [
+      { key: 'wh_locations', icon: MapPin, label: 'Bays & Locations', path: '/app/warehouse/locations', wholesaleOnly: true },
+      { key: 'wh_fleet', icon: Truck, label: 'Fleet & Forklifts', path: '/app/warehouse/fleet', wholesaleOnly: true },
+      { key: 'wh_drivers', icon: IdCard, label: 'Drivers', path: '/app/warehouse/drivers', wholesaleOnly: true },
+      { key: 'wh_gate', icon: DoorOpen, label: 'Gate Log', path: '/app/warehouse/gate', wholesaleOnly: true },
+      { key: 'wh_sheq', icon: ShieldCheck, label: 'SHEQ & Housekeeping', path: '/app/warehouse/sheq', wholesaleOnly: true },
+      { key: 'wh_timesheets', icon: Clock, label: 'Timesheets', path: '/app/warehouse/timesheets', wholesaleOnly: true },
+      { key: 'wh_issues', icon: CupSoda, label: 'Staff Issues', path: '/app/warehouse/issues', wholesaleOnly: true },
+      { key: 'wh_units', icon: Layers, label: 'Pallets & Crates', path: '/app/warehouse/units', wholesaleOnly: true },
+    ],
+  },
   { key: 'transactions', icon: Receipt, label: 'Transactions', path: '/app/transactions' },
   { key: 'petty_cash', icon: PiggyBank, label: 'Petty Cash & Expenses', path: '/app/petty-cash' },
   { key: 'refund_audit', icon: ShieldAlert, label: 'Refund Auditing', path: '/app/refund-audit' },
@@ -99,7 +112,14 @@ export function visibleNavItems(role, permissions, posMode) {
   const requiredFlag = MODE_FLAG[posMode]
   return ALL_NAV_ITEMS.map((item) => {
     if (!item.children) return item
-    const children = item.children.filter((c) => allowedKeys.includes(c.key))
+    // Children get the same role-permission AND mode gating as top-level
+    // items -- without the mode check a wholesale-gated child would leak
+    // into every mode's sidebar (the wh_* keys sit in role defaults).
+    const children = item.children.filter((c) => {
+      if (!allowedKeys.includes(c.key)) return false
+      const gate = MODE_GATED_FLAGS.find((f) => c[f])
+      return !gate || gate === requiredFlag
+    })
     return children.length ? { ...item, children } : null
   }).filter((item) => {
     if (!item) return false
