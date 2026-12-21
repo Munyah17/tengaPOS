@@ -1,4 +1,13 @@
--- Two related recording gaps, same table:
+-- Three related recording gaps, same table:
+--
+-- 0. REGRESSION from 1798300000: the single-tender insert was guarded by
+--    `ELSIF v_sale_type != 'account'`. v_sale_type is NULL for every
+--    ordinary sale (the client sends 'account' or nothing), and
+--    NULL != 'account' is NULL -- falsy -- so EVERY ordinary sale since the
+--    wholesale deploy wrote an order but no transaction. Confirmed live:
+--    Fresh Frost order FFWA-261220-0756-48, a paid $856 normal sale, has
+--    tx_count 0. Fixed with IS DISTINCT FROM; the backfill below restores
+--    the missing legs.
 --
 -- 1. On-account wholesale sales wrote an order but NO transactions row, so
 --    every transactions-based surface (dashboard weekly graph, Today's
@@ -419,7 +428,11 @@ BEGIN
     SELECT p_tenant_id, new_order_id, p_branch_id, p_user_id, 'sale',
            COALESCE(NULLIF(leg->>'method', ''), 'cash'), (leg->>'amount')::NUMERIC, v_order_no, 'completed', v_sold_at
     FROM jsonb_array_elements(p_payments) AS leg;
-  ELSIF v_sale_type != 'account' THEN
+  -- IS DISTINCT FROM, not != : v_sale_type is NULL for every ordinary sale
+  -- (the client only ever sends 'account' or nothing), and NULL != 'account'
+  -- is NULL -- falsy -- which silently skipped this insert and left orders
+  -- with no transactions row at all. Live incident, Dec 2026.
+  ELSIF v_sale_type IS DISTINCT FROM 'account' THEN
     INSERT INTO public.transactions (
       tenant_id, order_id, branch_id, processed_by, type, method, amount, reference, status, created_at
     ) VALUES (
@@ -445,22 +458,45 @@ END;
 $function$;
 
 -- ─── Backfill ────────────────────────────────────────────────────────────
--- Existing orders whose value no 'sale' transaction covers get the missing
--- 'account' leg dated at the ORDER's own created_at, so the days they were
--- actually rung up show the activity. Voided orders are included so their
--- already-written -total reversals net out; cancelled orders are not sales.
--- The NOT EXISTS guard makes a re-run a no-op.
+-- Two populations are missing transaction coverage:
+--   1. on-account balances (never written by design before this migration)
+--   2. EVERY ordinary single-tender sale since 1798300000 shipped -- its
+--      ELSIF v_sale_type != 'account' is NULL-falsy when sale_type is NULL.
+-- Each uncovered remainder gets one 'sale' leg dated at the ORDER's own
+-- created_at, so the day it was actually rung up shows the activity.
+-- Method: 'account' for account balances; for ordinary sales the tender
+-- method is recovered from the FDMS receipt (fiscal_receipts.invoice_no =
+-- order_no), reverse-mapped from moneyTypeCode; 'cash' when no fiscal row
+-- exists (unfiscalised tenant or receipt never submitted).
+-- Voided orders are included so their already-written -total reversals net
+-- out; cancelled orders are not sales. The remainder guard makes a re-run a
+-- no-op: once legs cover the total, the order no longer qualifies.
 INSERT INTO public.transactions (tenant_id, order_id, branch_id, processed_by, type, method, amount, reference, status, created_at, notes)
-SELECT o.tenant_id, o.id, o.branch_id, o.served_by, 'sale', 'account',
+SELECT o.tenant_id, o.id, o.branch_id, o.served_by, 'sale',
+       CASE
+         WHEN o.customer_details->>'sale_type' = 'account' THEN 'account'
+         ELSE COALESCE(
+           CASE fr.receipt_payments->0->>'moneyTypeCode'
+             WHEN 'Cash'         THEN 'cash'
+             WHEN 'Card'         THEN 'card'
+             WHEN 'MobileWallet' THEN 'ecocash'
+             WHEN 'BankTransfer' THEN 'zipit'
+             WHEN 'Credit'       THEN 'account'
+           END,
+           'cash')
+       END,
        o.total - COALESCE(t.tendered, 0), o.order_no, 'completed', o.created_at,
-       'Backfilled on-account balance'
+       CASE WHEN o.customer_details->>'sale_type' = 'account'
+            THEN 'Backfilled on-account balance'
+            ELSE 'Backfilled missing sale record' END
 FROM public.orders o
 LEFT JOIN (
   SELECT order_id, SUM(amount) AS tendered
   FROM public.transactions WHERE type = 'sale' GROUP BY order_id
 ) t ON t.order_id = o.id
+LEFT JOIN public.fiscal_receipts fr
+  ON fr.tenant_id = o.tenant_id AND fr.invoice_no = o.order_no
+  AND (fr.receipt_date AT TIME ZONE 'Africa/Harare')::date
+    = (o.created_at   AT TIME ZONE 'Africa/Harare')::date
 WHERE o.status IS DISTINCT FROM 'cancelled'
-  AND o.total - COALESCE(t.tendered, 0) > 0.005
-  AND NOT EXISTS (
-    SELECT 1 FROM public.transactions x WHERE x.order_id = o.id AND x.method = 'account'
-  );
+  AND o.total - COALESCE(t.tendered, 0) > 0.005;
