@@ -1009,7 +1009,7 @@ export default function Inventory() {
             </div>
             {(() => {
               const exp = Number(receiveForm.expectedQty)
-              const short = exp - (qty || 0) - (Number(receiveForm.damagedQty) || 0)
+              const short = exp - (Number(receiveForm.qty) || 0) - (Number(receiveForm.damagedQty) || 0)
               return exp > 0 && short > 0.0009 ? (
                 <p className="mt-2 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-400">
                   Shortage of {short} unit(s) — will be logged in Stock Write-Offs as a supplier claim.
