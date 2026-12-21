@@ -442,6 +442,13 @@ export const useAuthStore = create(
         // scope would revoke whatever session actually IS loaded, which
         // could be a completely different, legitimately active one.
         await supabase.auth.signOut({ scope: 'local' })
+        // Impersonation is scoped to the session it started in -- leaving
+        // these behind let a later login in the same tab keep writing under
+        // the isolated impersonation storage key and keep the stale
+        // "Viewing as X" banner on someone else's account.
+        for (const k of ['tengapos_impersonation_mode', 'tengapos_impersonating_tenant', 'tengapos_admin_return_session', 'tengapos_session_handoff']) {
+          sessionStorage.removeItem(k)
+        }
         set({
           user: null,
           session: null,

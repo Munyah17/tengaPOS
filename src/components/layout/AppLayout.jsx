@@ -44,7 +44,12 @@ export default function AppLayout() {
 
   // "View as Tenant" (AdminTenants.jsx) stashes the admin's own session here
   // before switching to the tenant's -- this banner is the only way back.
-  const impersonatingTenant = sessionStorage.getItem('tengapos_impersonating_tenant')
+  // Both flags required -- the tenant label alone outlived the session it
+  // belonged to (logout never cleared it), showing a stale "Viewing as X"
+  // on a normal account in the same tab.
+  const impersonatingTenant = sessionStorage.getItem('tengapos_impersonation_mode')
+    ? sessionStorage.getItem('tengapos_impersonating_tenant')
+    : null
   const exitImpersonation = () => {
     const saved = sessionStorage.getItem('tengapos_admin_return_session')
     sessionStorage.removeItem('tengapos_admin_return_session')

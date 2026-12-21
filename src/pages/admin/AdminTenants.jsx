@@ -250,6 +250,15 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
         toast('Pop-up blocked, opening here instead. Allow pop-ups for tengapos.co.zw to keep your Super Admin panel open in its own tab next time.', { icon: '⚠️', duration: 6000 })
         window.location.href = '/app/dashboard'
       } else {
+        // The new tab already got its own copy of sessionStorage at
+        // window.open() time -- leaving the flags in THIS tab flipped it
+        // into impersonation mode on its next reload (isolated storage
+        // key, stale banner, no session) and let any later login in it
+        // run under impersonation state.
+        sessionStorage.removeItem('tengapos_impersonating_tenant')
+        sessionStorage.removeItem('tengapos_impersonation_mode')
+        sessionStorage.removeItem('tengapos_session_handoff')
+        sessionStorage.removeItem('tengapos_admin_return_session')
         setImpersonating(false)
       }
     } catch (err) {

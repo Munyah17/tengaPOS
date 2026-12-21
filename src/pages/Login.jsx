@@ -8,6 +8,24 @@ import { supabase } from '@/lib/supabase'
 import toast from 'react-hot-toast'
 
 export default function Login() {
+  // A tab that ran a "View as Tenant" impersonation keeps its flags in
+  // sessionStorage for the tab's whole life -- including across a later
+  // logout/login (exitImpersonation is the only path that cleared them).
+  // Logging in under those flags would persist the new session to the
+  // isolated impersonation storage key and leave the stale "Viewing as X"
+  // banner up, mislabelling which tenant the user is actually on. Clear
+  // them and reload once so supabase.js re-initialises against the main
+  // storage key before any login can happen in this tab.
+  const [resetImpersonation] = useState(() => {
+    if (sessionStorage.getItem('tengapos_impersonation_mode') || sessionStorage.getItem('tengapos_impersonating_tenant')) {
+      for (const k of ['tengapos_impersonation_mode', 'tengapos_impersonating_tenant', 'tengapos_admin_return_session', 'tengapos_session_handoff']) {
+        sessionStorage.removeItem(k)
+      }
+      window.location.reload()
+      return true
+    }
+    return false
+  })
   const [email, setEmail] = useState('')
   const [usernameEmail, setUsernameEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -19,6 +37,7 @@ export default function Login() {
   const [resetLoading, setResetLoading] = useState(false)
   const navigate = useNavigate()
   const { signIn, clearAuth } = useAuthStore()
+  if (resetImpersonation) return null
 
   const handleResetPassword = async (e) => {
     e.preventDefault()
