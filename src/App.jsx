@@ -31,6 +31,7 @@ const Security = lazy(() => import('@/pages/Security'))
 const DiscountReviews = lazy(() => import('@/pages/DiscountReviews'))
 const Orders = lazy(() => import('@/pages/Orders'))
 const Sales = lazy(() => import('@/pages/Sales'))
+const OnboardingPractice = lazy(() => import('@/pages/OnboardingPractice'))
 const Prescriptions = lazy(() => import('@/pages/Prescriptions'))
 const Doctors = lazy(() => import('@/pages/Doctors'))
 const Insurers = lazy(() => import('@/pages/Insurers'))
@@ -306,6 +307,10 @@ export default function App() {
             <Route path="statements" element={<RequireNav navKey="statements"><Statements /></RequireNav>} />
             <Route path="accounting" element={<RequireNav navKey="accounting"><Accounting /></RequireNav>} />
             <Route path="notifications" element={<Notifications />} />
+            {/* Onboarding Practice is deliberately NOT RequireNav-gated --
+                every user can replay their own tour regardless of the
+                permissions a vendor configured for them. */}
+            <Route path="onboarding" element={<OnboardingPractice />} />
             <Route path="requests" element={<RequireNav navKey="requests"><Requests /></RequireNav>} />
             <Route path="desktop" element={<RequireNav navKey="desktop"><DesktopApp /></RequireNav>} />
             <Route path="settings" element={<RequireNav navKey="settings"><Settings /></RequireNav>} />

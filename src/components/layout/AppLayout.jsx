@@ -18,6 +18,7 @@ import { supabase } from '@/lib/supabase'
 import { isDemoRoute } from '@/lib/demoMode'
 import { switchDemoRole, exitDemoMode, firstAllowedDemoPath } from '@/lib/demoAuth'
 import ErrorBoundary from '@/components/common/ErrorBoundary'
+import OnboardingGate from '@/components/onboarding/OnboardingGate'
 import toast from 'react-hot-toast'
 
 const DEMO_SWITCHABLE_ROLES = ['vendor', 'shop_manager', 'supervisor', 'cashier', 'shop_assistant']
@@ -335,6 +336,9 @@ export default function AppLayout() {
         </main>
       </div>
       <BottomNav />
+      {/* First-login feature tour -- self-gates on a per-user flag, so
+          mounting it here costs nothing for returning users. */}
+      <OnboardingGate />
     </div>
   )
 }
