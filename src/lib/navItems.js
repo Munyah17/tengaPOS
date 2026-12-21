@@ -97,6 +97,69 @@ const MODE_FLAG = {
 const MODE_GATED_FLAGS = Object.values(MODE_FLAG)
 const FLAG_TO_MODE = Object.fromEntries(Object.entries(MODE_FLAG).map(([m, f]) => [f, m]))
 
+// Per-mode sidebar layouts: a bar and a pharmacy aren't retail shops with
+// extra pages -- their nav should read like their own product. Each layout
+// reorders + groups the SAME item objects after role/permission/mode
+// filtering, so gating is untouched; anything a layout doesn't mention is
+// appended at the end instead of silently vanishing. Entries are item keys,
+// { key, label } relabels, or { label, icon, children: [keys] } groups
+// (rendered as collapsible parents, same shape as accounting_erp).
+// Add-on-gated items (insights/fiscalisation/accounting_erp) must stay
+// top-level in a layout -- the locked ADD-ON state only renders there.
+const MODE_NAV_LAYOUTS = {
+  pharmacy: [
+    'dashboard',
+    'pos',
+    { label: 'Dispensary', icon: Pill, children: ['prescriptions', 'controlled_substances', 'eye_prescriptions', 'appointments'] },
+    { label: 'Doctors & Insurers', icon: Stethoscope, children: ['doctors', 'insurers'] },
+    { label: 'Stock', icon: Package, children: ['inventory', 'stock_take', 'stock_writeoffs', 'reorder'] },
+    { label: 'Sales & Money', icon: BadgeDollarSign, children: ['orders', 'sales', 'transactions', 'cash_up', 'petty_cash', 'invoicing'] },
+    'requests',
+    'reports',
+    'insights',
+    'fiscalisation',
+    'payments',
+    { label: 'Oversight', icon: ShieldAlert, children: ['refund_audit', 'discount_reviews', 'security'] },
+    'accounting_erp',
+    { label: 'Administration', icon: SlidersHorizontal, children: ['staff', 'tasks', 'branches', 'desktop', 'settings', 'configurations'] },
+  ],
+  // Bottle store / bar / nightclub / liquor store: the door and the tabs
+  // are the job, stock follows, then the money trail.
+  bar: [
+    'dashboard',
+    'pos',
+    { key: 'bar_tabs', label: 'Tabs' },
+    'age_verifications',
+    { label: 'Stock', icon: Package, children: ['inventory', 'stock_take', 'stock_writeoffs', 'reorder'] },
+    { label: 'Sales & Money', icon: BadgeDollarSign, children: ['orders', 'sales', 'transactions', 'cash_up', 'petty_cash', 'invoicing'] },
+    'requests',
+    'reports',
+    'insights',
+    'fiscalisation',
+    'payments',
+    { label: 'Oversight', icon: ShieldAlert, children: ['refund_audit', 'discount_reviews', 'security'] },
+    'accounting_erp',
+    { label: 'Administration', icon: SlidersHorizontal, children: ['staff', 'tasks', 'branches', 'desktop', 'settings', 'configurations'] },
+  ],
+  // Wholesale: trade accounts first, then the yard, then stock and money.
+  wholesale: [
+    'dashboard',
+    'pos',
+    'wholesale',
+    'warehouse',
+    { label: 'Stock', icon: Package, children: ['inventory', 'stock_take', 'stock_writeoffs', 'reorder'] },
+    { label: 'Sales & Money', icon: BadgeDollarSign, children: ['orders', 'sales', 'transactions', 'cash_up', 'petty_cash', 'invoicing'] },
+    'requests',
+    'reports',
+    'insights',
+    'fiscalisation',
+    'payments',
+    { label: 'Oversight', icon: ShieldAlert, children: ['refund_audit', 'discount_reviews', 'security'] },
+    'accounting_erp',
+    { label: 'Administration', icon: SlidersHorizontal, children: ['staff', 'tasks', 'branches', 'desktop', 'settings', 'configurations'] },
+  ],
+}
+
 // The mode a nav key requires, if it's mode-gated at all -- used by
 // RequireNav so a direct URL can't open a mode page the sidebar hides.
 export function navRequiredMode(navKey) {
@@ -110,7 +173,7 @@ export function navRequiredMode(navKey) {
 export function visibleNavItems(role, permissions, posMode) {
   const allowedKeys = navKeysForUser(role, permissions)
   const requiredFlag = MODE_FLAG[posMode]
-  return ALL_NAV_ITEMS.map((item) => {
+  const visible = ALL_NAV_ITEMS.map((item) => {
     if (!item.children) return item
     // Children get the same role-permission AND mode gating as top-level
     // items -- without the mode check a wholesale-gated child would leak
@@ -128,6 +191,46 @@ export function visibleNavItems(role, permissions, posMode) {
     const gate = MODE_GATED_FLAGS.find((f) => item[f])
     return !gate || gate === requiredFlag
   })
+
+  const layout = MODE_NAV_LAYOUTS[posMode]
+  if (!layout) return visible
+
+  const byKey = new Map()
+  for (const item of visible) {
+    byKey.set(item.key, item)
+    if (item.children) for (const c of item.children) byKey.set(c.key, c)
+  }
+  const placed = new Set()
+  const markPlaced = (item) => {
+    placed.add(item.key)
+    if (item.children) item.children.forEach((c) => placed.add(c.key))
+  }
+  const take = (key) => {
+    const it = byKey.get(key)
+    if (it && !placed.has(key)) { markPlaced(it); return it }
+    return null
+  }
+
+  const out = []
+  for (const entry of layout) {
+    if (typeof entry === 'string') {
+      const it = take(entry)
+      if (it) out.push(it)
+    } else if (entry.key) {
+      const it = take(entry.key)
+      if (it) out.push(entry.label ? { ...it, label: entry.label } : it)
+    } else {
+      const kids = entry.children.map(take).filter(Boolean)
+      if (kids.length) {
+        out.push({ key: `grp_${entry.label.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`, icon: entry.icon, label: entry.label, children: kids })
+      }
+    }
+  }
+  // Safety net: anything the layout forgot keeps its slot at the end.
+  for (const item of visible) {
+    if (!placed.has(item.key)) { out.push(item); markPlaced(item) }
+  }
+  return out
 }
 
 // The same list flattened to the order a user reads the sidebar: a group's
