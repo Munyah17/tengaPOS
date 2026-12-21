@@ -141,21 +141,25 @@ const MODE_NAV_LAYOUTS = {
     'accounting_erp',
     { label: 'Administration', icon: SlidersHorizontal, children: ['staff', 'tasks', 'branches', 'desktop', 'settings', 'configurations'] },
   ],
-  // Wholesale: trade accounts first, then the yard, then stock and money.
+  // Wholesale is a different business, not retail with packs: lead with
+  // the trade pipeline (accounts -> counter -> orders -> sales), the
+  // warehouse is the operational core, stock and the money trail follow.
+  // 'requests' (approvals inbox) lives in Oversight here.
   wholesale: [
     'dashboard',
-    'pos',
-    'wholesale',
+    { key: 'wholesale', label: 'Trade Accounts' },
+    { key: 'pos', label: 'Trade Counter' },
+    'orders',
+    'sales',
     'warehouse',
     { label: 'Stock', icon: Package, children: ['inventory', 'stock_take', 'stock_writeoffs', 'reorder'] },
-    { label: 'Sales & Money', icon: BadgeDollarSign, children: ['orders', 'sales', 'transactions', 'cash_up', 'petty_cash', 'invoicing'] },
-    'requests',
+    { label: 'Money', icon: BadgeDollarSign, children: ['transactions', 'cash_up', 'petty_cash', 'invoicing'] },
     'reports',
     'insights',
+    'accounting_erp',
     'fiscalisation',
     'payments',
-    { label: 'Oversight', icon: ShieldAlert, children: ['refund_audit', 'discount_reviews', 'security'] },
-    'accounting_erp',
+    { label: 'Oversight', icon: ShieldAlert, children: ['requests', 'refund_audit', 'discount_reviews', 'security'] },
     { label: 'Administration', icon: SlidersHorizontal, children: ['staff', 'tasks', 'branches', 'desktop', 'settings', 'configurations'] },
   ],
 }
