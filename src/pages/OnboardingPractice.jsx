@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { GraduationCap, Play, ListChecks, Banknote } from 'lucide-react'
+import { GraduationCap, Play, ListChecks, Banknote, ChevronRight } from 'lucide-react'
 import { useAuthStore, ROLE_LABELS } from '@/stores/authStore'
 import { useThemeStore } from '@/stores/themeStore'
 import { buildOnboardingSteps } from '@/lib/onboardingContent'
@@ -12,6 +12,7 @@ export default function OnboardingPractice() {
   const { tenant, role, profile } = useAuthStore()
   const { posMode } = useThemeStore()
   const [touring, setTouring] = useState(false)
+  const [singleStep, setSingleStep] = useState(null)
 
   const steps = useMemo(() => buildOnboardingSteps({
     role,
@@ -54,17 +55,24 @@ export default function OnboardingPractice() {
           <ListChecks className="h-4 w-4" />
           What the tour covers ({featureSteps.length} features)
         </h2>
+        <p className="mb-3 text-xs text-slate-400">Only want to learn one thing? Click it to practice just that feature.</p>
         <div className="grid gap-1.5 sm:grid-cols-2">
           {featureSteps.map((s) => (
-            <div key={s.key} className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800/50">
+            <button
+              key={s.key}
+              onClick={() => setSingleStep(s)}
+              className="group flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-sm text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800/50"
+            >
               <s.icon className="h-4 w-4 flex-shrink-0 text-slate-400" />
               <span className="truncate">{s.title}</span>
-            </div>
+              <ChevronRight className="ml-auto h-3.5 w-3.5 flex-shrink-0 text-slate-300 opacity-0 transition-opacity group-hover:opacity-100 dark:text-slate-600" />
+            </button>
           ))}
         </div>
       </div>
 
       {touring && <OnboardingTour steps={steps} onDone={() => setTouring(false)} />}
+      {singleStep && <OnboardingTour steps={[singleStep]} onDone={() => setSingleStep(null)} />}
     </div>
   )
 }

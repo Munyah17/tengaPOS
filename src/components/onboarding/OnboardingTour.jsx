@@ -12,6 +12,11 @@ export default function OnboardingTour({ steps, onDone, onSkip }) {
   const step = steps[index]
   const total = steps.length
   const isLast = index === total - 1
+  // Feature counter derived from the steps themselves, so a tour opened on
+  // one feature alone (Onboarding Practice "learn one thing") reads
+  // 'Feature 1 of 1' instead of assuming intro+outro bookends exist.
+  const featureCount = steps.filter((s) => !s.isIntro && !s.isOutro).length
+  const featureIndex = steps.slice(0, index + 1).filter((s) => !s.isIntro && !s.isOutro).length
 
   const skip = onSkip || onDone
   const next = () => (isLast ? onDone() : setIndex((i) => i + 1))
@@ -28,7 +33,7 @@ export default function OnboardingTour({ steps, onDone, onSkip }) {
         {/* Header: step counter + skip */}
         <div className="mb-4 flex items-center justify-between">
           <span className="text-xs font-bold uppercase tracking-wide text-brand-600 dark:text-brand-400">
-            {step.isIntro ? 'Welcome' : step.isOutro ? 'All done' : `Feature ${index} of ${total - 2}`}
+            {step.isIntro ? 'Welcome' : step.isOutro ? 'All done' : `Feature ${featureIndex} of ${featureCount}`}
           </span>
           <button
             onClick={skip}
