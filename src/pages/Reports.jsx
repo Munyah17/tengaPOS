@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
-import { BarChart3, TrendingUp, DollarSign, Package, RefreshCw, Calendar, Download, ChevronDown } from 'lucide-react'
+import { BarChart3, TrendingUp, DollarSign, Package, RefreshCw, Calendar, Download, ChevronDown, ShieldCheck, AlertTriangle } from 'lucide-react'
 import {
   BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip,
   ResponsiveContainer, CartesianGrid,
@@ -9,7 +9,7 @@ import {
 import { useThemeStore } from '@/stores/themeStore'
 import { useAuthStore } from '@/stores/authStore'
 import DateInput, { TimeField } from '@/components/common/DateInput'
-import { fetchReportMetrics, fetchTransactionsInRange } from '@/lib/dataLayer'
+import { fetchReportMetrics, fetchTransactionsInRange, auditSalesLedger, repairSalesLedger } from '@/lib/dataLayer'
 import { withOfflineCache, seedFromOfflineCache } from '@/lib/offlineCache'
 import { formatCurrency } from '@/utils/formatters'
 import { DATE_PRESETS, getPresetRange, combineDateAndTime } from '@/utils/dateRanges'
@@ -31,7 +31,7 @@ const TRANSACTION_COLUMNS = [
 
 export default function Reports() {
   const { posMode } = useThemeStore()
-  const { tenant } = useAuthStore()
+  const { tenant, profile } = useAuthStore()
   const accent = posMode === 'restaurant' ? '#22c55e' : '#3b82f6'
 
   const queryClient = useQueryClient()
@@ -151,6 +151,43 @@ export default function Reports() {
   const branchData  = metrics?.branchData  ?? []
   const hasData = metrics && metrics.mtdOrders > 0
   const periodLabel = DATE_PRESETS.find((p) => p.key === reportPreset)?.label || 'Selected Period'
+
+  // Ledger integrity (vendor only): scan for duplicate/double transaction
+  // legs — an order whose completed 'sale' legs don't match its total
+  // inflates every report until flagged 'corrected' server-side.
+  const [ledgerIssues, setLedgerIssues] = useState(null)
+  const [ledgerChecking, setLedgerChecking] = useState(false)
+  const [ledgerRepairing, setLedgerRepairing] = useState(false)
+
+  const runLedgerAudit = async () => {
+    setLedgerChecking(true)
+    try {
+      const res = await auditSalesLedger(tenant.id)
+      setLedgerIssues(res?.issues || [])
+    } catch (err) {
+      toast.error(err.message || 'Ledger check failed')
+    } finally {
+      setLedgerChecking(false)
+    }
+  }
+
+  const runLedgerRepair = async () => {
+    setLedgerRepairing(true)
+    try {
+      const res = await repairSalesLedger(tenant.id)
+      toast.success(res?.orders_repaired > 0
+        ? `Fixed ${res.orders_repaired} order${res.orders_repaired !== 1 ? 's' : ''} (${res.legs_flagged} duplicate ${res.legs_flagged !== 1 ? 'legs' : 'leg'} flagged)`
+        : 'Nothing to repair')
+      setLedgerIssues(null)
+      await runLedgerAudit()
+      queryClient.invalidateQueries({ queryKey: ['reportMetrics'] })
+    } catch (err) {
+      toast.error(err.message || 'Repair failed')
+    } finally {
+      setLedgerRepairing(false)
+    }
+  }
+  const fixableIssues = (ledgerIssues || []).filter((i) => i.kind === 'over_tendered')
 
   const summaryCards = [
     { label: `Total Revenue (${periodLabel})`, value: formatCurrency(metrics?.mtdRevenue ?? 0), icon: DollarSign },
@@ -363,7 +400,19 @@ export default function Reports() {
       </div>
 
       {/* Charts */}
-      {!hasData ? (
+      {metricsQuery.isError ? (
+        <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-red-200 py-24 dark:border-red-900/50">
+          <AlertTriangle className="mb-3 h-12 w-12 text-red-300 dark:text-red-800" />
+          <p className="text-sm font-medium text-red-500">Couldn't load report data</p>
+          <p className="mt-1 text-xs text-slate-400">{metricsQuery.error?.message || 'Check your connection and try again'}</p>
+          <button
+            onClick={() => metricsQuery.refetch()}
+            className="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white dark:bg-white dark:text-slate-900"
+          >
+            Retry
+          </button>
+        </div>
+      ) : !hasData ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 py-24 dark:border-slate-700">
           <BarChart3 className="mb-3 h-12 w-12 text-slate-300 dark:text-slate-700" />
           <p className="text-sm font-medium text-slate-500">No sales data yet</p>
@@ -408,6 +457,64 @@ export default function Reports() {
             </ResponsiveContainer>
           </motion.div>
         </div>
+      )}
+
+      {/* Ledger integrity — vendor only: duplicate sale legs inflate every
+          figure on this page until flagged 'corrected' by the repair RPC */}
+      {profile?.role === 'vendor' && (
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="h-5 w-5 text-slate-400" />
+              <h3 className="font-bold text-slate-900 dark:text-white">Ledger integrity</h3>
+            </div>
+            <div className="flex items-center gap-2">
+              {fixableIssues.length > 0 && (
+                <button
+                  onClick={runLedgerRepair}
+                  disabled={ledgerRepairing}
+                  className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                >
+                  {ledgerRepairing ? 'Repairing…' : `Fix ${fixableIssues.length} duplicate${fixableIssues.length !== 1 ? 's' : ''}`}
+                </button>
+              )}
+              <button
+                onClick={runLedgerAudit}
+                disabled={ledgerChecking}
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300 disabled:opacity-50"
+              >
+                {ledgerChecking ? 'Checking…' : ledgerIssues === null ? 'Check for duplicates' : 'Re-check'}
+              </button>
+            </div>
+          </div>
+          {ledgerIssues !== null && (
+            ledgerIssues.length === 0 ? (
+              <p className="mt-3 text-xs text-emerald-600 dark:text-emerald-400">No duplicates — every order's transaction records match its total.</p>
+            ) : (
+              <div className="mt-3 space-y-2">
+                {ledgerIssues.map((i) => (
+                  <div key={i.order_id} className="flex items-center justify-between rounded-lg bg-amber-50 px-3 py-2 text-xs dark:bg-amber-950/30">
+                    <div>
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">{i.order_no}</span>
+                      <span className="ml-2 text-slate-500">
+                        {i.kind === 'over_tendered'
+                          ? `recorded ${formatCurrency(i.tendered)} against a ${formatCurrency(i.total)} order`
+                          : `only ${formatCurrency(i.tendered)} recorded for a ${formatCurrency(i.total)} order`}
+                      </span>
+                    </div>
+                    <span className={`font-semibold ${i.kind === 'over_tendered' ? 'text-amber-600' : 'text-slate-400'}`}>
+                      {i.kind === 'over_tendered' ? `+${formatCurrency(i.excess)}` : 'review'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )
+          )}
+        </motion.div>
       )}
     </div>
   )

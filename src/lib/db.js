@@ -606,6 +606,23 @@ export async function clearVoidedTransactions() {
   return data
 }
 
+// Ledger integrity (migration 1798500000): scan orders for completed 'sale'
+// legs that don't match the order total — over-tendered (duplicate legs,
+// repairable) or under-tendered (detection only, business decision).
+export async function auditSalesLedger(tenantId) {
+  const { data, error } = await supabase.rpc('audit_sales_ledger', { p_tenant_id: tenantId })
+  if (error) throw error
+  return data
+}
+
+// Vendor-only: surplus legs become status='corrected' — kept for audit,
+// excluded from every 'completed' sum. Returns {orders_repaired, legs_flagged}.
+export async function repairSalesLedger(tenantId) {
+  const { data, error } = await supabase.rpc('repair_sales_ledger', { p_tenant_id: tenantId })
+  if (error) throw error
+  return data
+}
+
 // ─── Hardware Mode: Equipment Rentals ──────────────────────────────────────
 
 export async function fetchEquipmentRentals(tenantId) {

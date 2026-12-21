@@ -123,6 +123,13 @@ export async function clearVoidedTransactions() {
   store().clearVoidedTransactionsRows()
 }
 
+export async function auditSalesLedger() {
+  return { issues: [] }
+}
+export async function repairSalesLedger() {
+  return { orders_repaired: 0, legs_flagged: 0, orders_needing_review: 0 }
+}
+
 export async function fetchVoids() {
   return store().voids
 }
