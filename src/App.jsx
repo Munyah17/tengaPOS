@@ -5,6 +5,7 @@ import { useEffect, lazy, Suspense } from 'react'
 import { useThemeStore } from '@/stores/themeStore'
 import { useAuthStore, firstAllowedPath } from '@/stores/authStore'
 import { navKeysForUser } from '@/lib/permissions'
+import { navRequiredMode } from '@/lib/navItems'
 import AppLayout from '@/components/layout/AppLayout'
 import AdminLayout from '@/components/admin/AdminLayout'
 
@@ -24,6 +25,7 @@ const MyDashboard = lazy(() => import('@/pages/MyDashboard'))
 const POS = lazy(() => import('@/pages/POS'))
 const Inventory = lazy(() => import('@/pages/Inventory'))
 const StockTake = lazy(() => import('@/pages/StockTake'))
+const StockWriteOffs = lazy(() => import('@/pages/StockWriteOffs'))
 const Reorder = lazy(() => import('@/pages/Reorder'))
 const CashUp = lazy(() => import('@/pages/CashUp'))
 const RefundAudit = lazy(() => import('@/pages/RefundAudit'))
@@ -183,8 +185,12 @@ function DashboardGate() {
 // URL bar must not reach it just because ProtectedRoute passed.
 function RequireNav({ navKey, children }) {
   const { role, profile } = useAuthStore()
+  const { posMode } = useThemeStore()
   const allowed = navKeysForUser(role, profile?.permissions)
-  if (!allowed.includes(navKey)) {
+  // Mode-gated pages enforce the same rule the sidebar applies: a
+  // retail cashier pasting /app/wholesale gets bounced, not a page
+  // full of features their tenant never enabled.
+  if (!allowed.includes(navKey) || navRequiredMode(navKey) && navRequiredMode(navKey) !== posMode) {
     return <Navigate to={firstAllowedPath(role, profile?.permissions)} replace />
   }
   return children
@@ -268,6 +274,7 @@ export default function App() {
             <Route path="pos" element={<RequireNav navKey="pos"><POS /></RequireNav>} />
             <Route path="inventory" element={<RequireNav navKey="inventory"><Inventory /></RequireNav>} />
             <Route path="stock-take" element={<RequireNav navKey="stock_take"><StockTake /></RequireNav>} />
+            <Route path="write-offs" element={<RequireNav navKey="stock_writeoffs"><StockWriteOffs /></RequireNav>} />
             <Route path="reorder" element={<RequireNav navKey="reorder"><Reorder /></RequireNav>} />
             <Route path="cash-up" element={<RequireNav navKey="cash_up"><CashUp /></RequireNav>} />
             <Route path="orders" element={<RequireNav navKey="orders"><Orders /></RequireNav>} />

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import {
   Truck, Receipt, Wallet, Banknote, ClipboardList, ArrowDownUp, Users,
-  FileMinus, Landmark, Ruler, PackageCheck, Scale, BookOpen, TrendingUp, Building2,
+  FileMinus, Landmark, Ruler, PackageCheck, Scale, BookOpen, TrendingUp, Building2, DollarSign,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 
@@ -20,9 +20,13 @@ import Reconciliation from '@/pages/accounting/Reconciliation'
 import Ledger from '@/pages/accounting/Ledger'
 import FinancialReports from '@/pages/accounting/FinancialReports'
 import BalanceSheet from '@/pages/accounting/BalanceSheet'
+import ProfitAndLoss from '@/pages/accounting/ProfitAndLoss'
+import Liabilities from '@/pages/accounting/Liabilities'
+import Litigation from '@/pages/accounting/Litigation'
 
 const SECTIONS = [
   { id: 'financial_reports', label: 'Financial Reports', icon: TrendingUp, Component: FinancialReports },
+  { id: 'profit_loss', label: 'Profit & Loss', icon: DollarSign, Component: ProfitAndLoss },
   { id: 'ledger', label: 'Ledger', icon: BookOpen, Component: Ledger },
   { id: 'balance_sheet', label: 'Balance Sheet / SOFP', icon: Scale, Component: BalanceSheet },
   { id: 'expenses', label: 'Expenses', icon: Receipt, Component: Expenses },
@@ -31,9 +35,11 @@ const SECTIONS = [
   { id: 'requisitions', label: 'Requisitions', icon: ClipboardList, Component: Requisitions },
   { id: 'creditors', label: 'Creditors', icon: ArrowDownUp, Component: Creditors },
   { id: 'debtors', label: 'Debtors', icon: Users, Component: Debtors },
+  { id: 'liabilities', label: 'Liabilities', icon: Landmark, Component: Liabilities },
+  { id: 'litigation', label: 'Litigation', icon: Scale, Component: Litigation },
   { id: 'credit_debit_notes', label: 'Credit / Debit Notes', icon: FileMinus, Component: CreditDebitNotes },
   { id: 'suppliers', label: 'Suppliers', icon: Truck, Component: Suppliers },
-  { id: 'fixed_assets', label: 'Assets & Depreciation', icon: Building2, Component: FixedAssets },
+  { id: 'fixed_assets', label: 'Asset Management', icon: Building2, Component: FixedAssets },
   { id: 'boq', label: 'Bill of Quantities', icon: Ruler, Component: Boq },
   { id: 'release_notes', label: 'Release Notes', icon: PackageCheck, Component: ReleaseNotes },
   { id: 'reconciliation', label: 'Bank Reconciliation', icon: Landmark, Component: Reconciliation },

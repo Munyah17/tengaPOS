@@ -1,13 +1,15 @@
 import { useState, useEffect, Fragment } from 'react'
 import { motion } from 'framer-motion'
-import { Users, DollarSign, Calendar, ChevronDown, ChevronUp, Edit2, Trash2, Download, FileText, Plus, X } from 'lucide-react'
+import { Users, DollarSign, Calendar, ChevronDown, ChevronUp, Edit2, Trash2, Download, FileText, Plus, X, SlidersHorizontal, Banknote } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import DateInput from '@/components/common/DateInput'
 import { loadWithOfflineCache } from '@/lib/offlineCache'
 import {
-  fetchStaffPayroll, updateStaffPay,
+  fetchStaffPayroll, updateStaffPay, saveStaffAllowances,
   fetchPayrollRuns, fetchPayrollEntries,
   savePayrollRun, deletePayrollRun, updatePayrollRunStatus,
+  fetchPayrollSettings, savePayrollSettings, PAYROLL_FEATURE_DEFAULTS,
+  fetchPayrollAdvances, createPayrollAdvance, repayPayrollAdvance, cancelPayrollAdvance,
 } from '@/lib/db'
 import { exportToCSV } from '@/utils/exportUtils'
 import { downloadPayslipPdf, downloadPayslipsPdf } from '@/utils/payslipPdf'
@@ -25,12 +27,43 @@ const STATUS_CFG = {
   paid:      { label: 'Paid',      cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
 }
 
+// Vendor-managed pay elements -- which quick-adds show in the run
+// editor, keyed to payroll_settings.features.
+const EARNING_PRESETS = [
+  { key: 'overtime', label: 'Overtime' },
+  { key: 'bonus',    label: 'Bonus' },
+  { key: 'per_diem', label: 'Per Diem' },
+  { key: 'claims',   label: 'Claim Reimbursement' },
+]
+const DEDUCTION_PRESETS = [
+  { key: 'pension',  label: 'Pension' },
+]
+const ALLOWANCE_PRESETS = ['Housing', 'Food', 'Transport', 'Welfare']
+
+const FEATURE_LABELS = {
+  overtime:   { label: 'Overtime',          desc: 'Extra-hours earning lines' },
+  bonus:      { label: 'Bonuses',           desc: 'One-off bonus earning lines' },
+  allowances: { label: 'Allowances',        desc: 'Recurring housing / food / transport / welfare per employee' },
+  per_diem:   { label: 'Per Diems',         desc: 'Daily subsistence earning lines' },
+  claims:     { label: 'Claims',            desc: 'Expense claim reimbursements' },
+  hourly:     { label: 'Hourly Wage',       desc: 'Hours × rate for hourly-paid staff' },
+  advances:   { label: 'Salary Advances',   desc: 'Advance register + recovery deductions' },
+  ewa:        { label: 'Earned Wage Access', desc: 'Let staff draw earned pay early, recovered from payroll' },
+  pension:    { label: 'Pension',           desc: 'Additional pension deduction beyond NSSA' },
+}
+
+const ADV_STATUS = {
+  outstanding: { label: 'Outstanding', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+  repaid:      { label: 'Repaid',      cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+  cancelled:   { label: 'Cancelled',   cls: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' },
+}
+
 const today          = toLocalDateStr()
 const firstOfMonth   = toLocalDateStr(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
 const currentMonthLabel = new Date().toLocaleString('default', { month: 'long', year: 'numeric' })
 
 // ── Pay Rate Row ───────────────────────────────────────────────────────────────
-function PayRateRow({ member, onSaved }) {
+function PayRateRow({ member, onSaved, features, tenantId }) {
   const [editing, setSaving_] = useState(false)
   const [saving, setSaving]   = useState(false)
   const [form, setForm] = useState({
@@ -43,7 +76,13 @@ function PayRateRow({ member, onSaved }) {
     bank_name:        member.bank_name        || '',
     bank_branch:      member.bank_branch      || '',
     bank_account_no:  member.bank_account_no  || '',
+    phone:            member.phone            || '',
   })
+  // Recurring pay elements (housing/food/transport/welfare/custom) --
+  // seeded into every payroll run's earnings lines for this employee.
+  const [allowances, setAllowances] = useState(
+    (member.staff_allowances || []).map(a => ({ ...a, amount: String(a.amount) }))
+  )
 
   const sel = 'rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white'
 
@@ -61,9 +100,13 @@ function PayRateRow({ member, onSaved }) {
           bank_name:       form.bank_name.trim()       || null,
           bank_branch:     form.bank_branch.trim()     || null,
           bank_account_no: form.bank_account_no.trim() || null,
+          phone:           form.phone.trim()           || null,
         },
       })
-      onSaved(member.id, form)
+      if (features?.allowances !== false) {
+        await saveStaffAllowances(tenantId, member.id, allowances)
+      }
+      onSaved(member.id, { ...form, staff_allowances: allowances })
       setSaving_(false)
       toast.success(`Updated pay for ${member.name}`)
     } catch {
@@ -84,6 +127,7 @@ function PayRateRow({ member, onSaved }) {
           <div>
             <p className="text-sm font-semibold text-slate-900 dark:text-white">{member.name}</p>
             <p className="text-xs capitalize text-slate-500">{(member.role || '').replace('_', ' ')}</p>
+            <p className="text-xs text-slate-400">{[member.email, member.phone].filter(Boolean).join(' · ')}</p>
           </div>
         </div>
       </td>
@@ -116,7 +160,7 @@ function PayRateRow({ member, onSaved }) {
               className="rounded-lg bg-green-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-50">
               {saving ? '…' : 'Save'}
             </button>
-            <button onClick={() => { setSaving_(false); setForm({ employment_type: member.employment_type || 'full_time', pay_type: member.pay_type || 'monthly', base_pay: member.base_pay || 0, national_id: member.national_id || '', date_of_joining: member.date_of_joining || '', department: member.department || '', bank_name: member.bank_name || '', bank_branch: member.bank_branch || '', bank_account_no: member.bank_account_no || '' }) }}
+            <button onClick={() => { setSaving_(false); setForm({ employment_type: member.employment_type || 'full_time', pay_type: member.pay_type || 'monthly', base_pay: member.base_pay || 0, national_id: member.national_id || '', date_of_joining: member.date_of_joining || '', department: member.department || '', bank_name: member.bank_name || '', bank_branch: member.bank_branch || '', bank_account_no: member.bank_account_no || '', phone: member.phone || '' }); setAllowances((member.staff_allowances || []).map(a => ({ ...a, amount: String(a.amount) }))) }}
               className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400">
               Cancel
             </button>
@@ -143,6 +187,7 @@ function PayRateRow({ member, onSaved }) {
               ['Bank Name', 'bank_name', 'e.g. CBZ Bank'],
               ['Bank Branch', 'bank_branch', 'e.g. Harare'],
               ['Account No.', 'bank_account_no', 'e.g. 9070225806'],
+              ['Phone', 'phone', 'e.g. 0772 123 456'],
             ].map(([label, key, ph]) => (
               <div key={key}>
                 <label className="mb-0.5 block text-[10px] font-medium text-slate-500">{label}</label>
@@ -152,6 +197,40 @@ function PayRateRow({ member, onSaved }) {
               </div>
             ))}
           </div>
+          {features?.allowances !== false && (
+            <div className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-700">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Recurring allowances</p>
+              <div className="space-y-1.5">
+                {allowances.map((a, ai) => (
+                  <div key={ai} className="flex items-center gap-2">
+                    <input type="text" value={a.label} placeholder="e.g. Housing"
+                      list={`allowance-presets-${member.id}`}
+                      onChange={e => setAllowances(prev => prev.map((x, j) => j === ai ? { ...x, label: e.target.value } : x))}
+                      className={`${sel} w-44`} />
+                    <input type="number" value={a.amount} step="0.01" min="0" placeholder="0.00"
+                      onChange={e => setAllowances(prev => prev.map((x, j) => j === ai ? { ...x, amount: stripLeadingZero(e.target.value) } : x))}
+                      className={`${sel} w-28`} />
+                    <label className="flex items-center gap-1 text-xs text-slate-500">
+                      <input type="checkbox" checked={a.is_active !== false}
+                        onChange={e => setAllowances(prev => prev.map((x, j) => j === ai ? { ...x, is_active: e.target.checked } : x))}
+                        className="h-3.5 w-3.5 rounded border-slate-300" />
+                      active
+                    </label>
+                    <button onClick={() => setAllowances(prev => prev.filter((_, j) => j !== ai))}
+                      className="p-1 text-slate-400 hover:text-red-500"><X className="h-3.5 w-3.5" /></button>
+                  </div>
+                ))}
+                <datalist id={`allowance-presets-${member.id}`}>
+                  {ALLOWANCE_PRESETS.map(p => <option key={p} value={p} />)}
+                </datalist>
+              </div>
+              <button onClick={() => setAllowances(prev => [...prev, { label: '', amount: '', is_active: true }])}
+                className="mt-2 flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400">
+                <Plus className="h-3 w-3" /> Add allowance
+              </button>
+              <p className="mt-1 text-[11px] text-slate-400">Active allowances are added to every payroll run automatically.</p>
+            </div>
+          )}
         </td>
       </tr>
     )}
@@ -188,6 +267,13 @@ export default function HR() {
   const [expandedEntries, setExpandedEnt] = useState([])
   const [expandedEntry, setExpandedEntry] = useState(null) // run-editor row showing payslip breakdown
 
+  // ── settings + advances
+  const [features, setFeatures]   = useState(PAYROLL_FEATURE_DEFAULTS)
+  const [featSaving, setFeatSave] = useState(false)
+  const [advances, setAdvances]   = useState([])
+  const [advLoading, setAdvLoad]  = useState(false)
+  const [advForm, setAdvForm]     = useState({ user_id: '', kind: 'advance', amount: '', given_date: today, reason: '' })
+
   // Payslip inputs: staff detail block (bank/ID/etc, keyed by user_id)
   // plus the employer header printed on every slip.
   const staffById = Object.fromEntries(staff.map(m => [m.id, m]))
@@ -201,18 +287,31 @@ export default function HR() {
         setEntries(
           data
             .filter(m => m.is_active !== false)
-            .map(m => ({
-              user_id:          m.id,
-              employee_name:    m.name,
-              employment_type:  m.employment_type || 'full_time',
-              pay_type:         m.pay_type        || 'monthly',
-              gross_pay:        parseFloat(m.base_pay || 0).toFixed(2),
-              paye:             '0.00',
-              nssa:             '0.00',
-              other_deductions: '0.00',
-              net_pay:          parseFloat(m.base_pay || 0).toFixed(2),
-              notes:            '',
-            }))
+            .map(m => {
+              const hourly = (m.pay_type || 'monthly') === 'hourly'
+              // Active allowances fold straight into gross -- the
+              // payslip keeps its standard summary format unless the
+              // vendor expands the row to itemise.
+              const alTotal = (m.staff_allowances || [])
+                .filter(a => a.is_active !== false)
+                .reduce((s, a) => s + (parseFloat(a.amount) || 0), 0)
+              const gross = hourly && features.hourly !== false
+                ? 0
+                : (parseFloat(m.base_pay || 0) + alTotal)
+              return {
+                user_id:          m.id,
+                employee_name:    m.name,
+                employment_type:  m.employment_type || 'full_time',
+                pay_type:         m.pay_type        || 'monthly',
+                gross_pay:        gross.toFixed(2),
+                paye:             '0.00',
+                nssa:             '0.00',
+                other_deductions: '0.00',
+                net_pay:          gross.toFixed(2),
+                notes:            '',
+                hours:            hourly ? '' : null,
+              }
+            })
         )
       },
       onError: () => toast.error('Failed to load staff'),
@@ -229,10 +328,24 @@ export default function HR() {
     })
   }
 
-  useEffect(() => { loadStaff(); loadHistory() }, [tenant?.id])
+  const loadSettings = () => {
+    if (!tenant?.id) return
+    fetchPayrollSettings(tenant.id).then(setFeatures).catch(() => {})
+  }
+
+  const loadAdvances = () => {
+    if (!tenant?.id) return
+    loadWithOfflineCache(['payrollAdvances', tenant.id], () => fetchPayrollAdvances(tenant.id), {
+      onData: setAdvances,
+      onError: () => {},
+      onLoadingChange: setAdvLoad,
+    })
+  }
+
+  useEffect(() => { loadStaff(); loadHistory(); loadSettings(); loadAdvances() }, [tenant?.id])
 
   useEffect(() => {
-    const handler = () => { loadStaff(); loadHistory() }
+    const handler = () => { loadStaff(); loadHistory(); loadSettings(); loadAdvances() }
     window.addEventListener('tengapos:force-refresh', handler)
     return () => window.removeEventListener('tengapos:force-refresh', handler)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -254,21 +367,46 @@ export default function HR() {
   const updateEntry = (idx, field, val) => {
     setEntries(prev => {
       const next = [...prev]
-      next[idx] = recalcEntry({ ...next[idx], [field]: val })
+      const e = { ...next[idx], [field]: val }
+      // Hours drive the hourly wage: straight into gross when the row
+      // is in summary mode, or the 'Hourly Wage' line once itemised.
+      if (field === 'hours' && e.pay_type === 'hourly') {
+        const m = staffById[e.user_id]
+        const rate = parseFloat(m?.base_pay) || 0
+        const wage = (parseFloat(val) || 0) * rate
+        if (Array.isArray(e.earnings) && e.earnings.length) {
+          e.earnings = e.earnings.map((l, i) => i === 0 ? { ...l, amount: wage.toFixed(2) } : l)
+        } else {
+          const alTotal = (m?.staff_allowances || [])
+            .filter(a => a.is_active !== false)
+            .reduce((s, a) => s + (parseFloat(a.amount) || 0), 0)
+          e.gross_pay = (wage + alTotal).toFixed(2)
+        }
+      }
+      next[idx] = recalcEntry(e)
       return next
     })
   }
 
   // Expanding a row seeds the itemised lines from the summary columns --
-  // Basic Salary carries the gross, extra deductions carry "Other".
+  // active allowances get their own lines, the wage keeps the residual
+  // (so Basic Salary isn't silently padded with allowance money), and
+  // extra deductions carry "Other".
   const toggleEntryDetails = (idx) => {
     setExpandedEntry(cur => cur === idx ? null : idx)
     setEntries(prev => {
       const next = [...prev]
       const e = next[idx]
       if (!Array.isArray(e.earnings)) {
+        const m = staffById[e.user_id]
+        const als = (m?.staff_allowances || []).filter(a => a.is_active !== false)
+        const alTotal = als.reduce((s, a) => s + (parseFloat(a.amount) || 0), 0)
+        const residual = Math.max(0, (parseFloat(e.gross_pay) || 0) - alTotal)
         next[idx] = { ...e,
-          earnings:   [{ label: 'Basic Salary', amount: e.gross_pay }],
+          earnings:   [
+            { label: e.pay_type === 'hourly' ? 'Hourly Wage' : 'Basic Salary', amount: residual.toFixed(2) },
+            ...als.map(a => ({ label: a.label, amount: (parseFloat(a.amount) || 0).toFixed(2) })),
+          ],
           deductions: (parseFloat(e.other_deductions) || 0) > 0
             ? [{ label: 'Other Deductions', amount: e.other_deductions }]
             : [],
@@ -340,6 +478,66 @@ export default function HR() {
     }
   }
 
+  const handleSaveFeatures = async () => {
+    setFeatSave(true)
+    try {
+      await savePayrollSettings(tenant.id, user.id, features)
+      toast.success('Payroll settings saved')
+    } catch {
+      toast.error('Failed to save settings — is the migration applied?')
+    } finally {
+      setFeatSave(false)
+    }
+  }
+
+  const handleCreateAdvance = async () => {
+    if (!advForm.user_id || !(parseFloat(advForm.amount) > 0)) {
+      toast.error('Pick an employee and enter an amount'); return
+    }
+    // If only EWA is enabled the select hides 'advance' -- coerce so a
+    // stale form value can't sneak a disabled kind through.
+    const kind = features.advances === false && features.ewa ? 'ewa' : advForm.kind
+    try {
+      await createPayrollAdvance(tenant.id, user.id, { ...advForm, kind })
+      toast.success(kind === 'ewa' ? 'EWA draw recorded' : 'Advance recorded')
+      setAdvForm({ user_id: '', kind: 'advance', amount: '', given_date: today, reason: '' })
+      loadAdvances()
+    } catch (err) {
+      toast.error(err.message || 'Failed to record advance')
+    }
+  }
+
+  const handleRepayAdvance = async (adv) => {
+    const val = window.prompt(`Recover how much from ${adv.employee_name}? (outstanding ${formatCurrency(adv.outstanding)})`, adv.outstanding.toFixed(2))
+    if (val === null) return
+    const amt = parseFloat(val)
+    if (!(amt > 0)) { toast.error('Enter a valid amount'); return }
+    try {
+      await repayPayrollAdvance(adv.id, amt)
+      toast.success('Repayment recorded')
+      loadAdvances()
+    } catch {
+      toast.error('Failed to record repayment')
+    }
+  }
+
+  const handleCancelAdvance = async (adv) => {
+    if (!window.confirm(`Cancel this ${adv.kind === 'ewa' ? 'EWA draw' : 'advance'} for ${adv.employee_name}?`)) return
+    try {
+      await cancelPayrollAdvance(adv.id)
+      toast.success('Cancelled')
+      loadAdvances()
+    } catch {
+      toast.error('Failed to cancel')
+    }
+  }
+
+  // Outstanding advances/EWA per employee, for the run editor's
+  // recovery hint + one-click deduction line.
+  const outstandingByUser = advances
+    .filter(a => a.status === 'outstanding')
+    .reduce((m, a) => { m[a.user_id] = (m[a.user_id] || 0) + a.outstanding; return m }, {})
+
   const exportEntries = (ents, label) =>
     exportToCSV(
       ents.map(e => ({
@@ -392,9 +590,11 @@ export default function HR() {
           this the History tab could be unreachable on mobile) */}
       <div className="mb-6 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-800 dark:bg-slate-900">
         {[
-          { key: 'rates',   label: 'Pay Rates',    Icon: Users },
-          { key: 'run',     label: 'Run Payroll',  Icon: DollarSign },
-          { key: 'history', label: 'History',       Icon: Calendar },
+          { key: 'rates',    label: 'Pay Rates',    Icon: Users },
+          { key: 'run',      label: 'Run Payroll',  Icon: DollarSign },
+          { key: 'history',  label: 'History',       Icon: Calendar },
+          ...(features.advances || features.ewa ? [{ key: 'advances', label: 'Advances & EWA', Icon: Banknote }] : []),
+          { key: 'settings', label: 'Settings',      Icon: SlidersHorizontal },
         ].map(({ key, label, Icon }) => (
           <button key={key} onClick={() => setTab(key)}
             className={`flex flex-shrink-0 items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${tab === key ? 'bg-white text-slate-900 shadow dark:bg-slate-800 dark:text-white' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}>
@@ -426,7 +626,7 @@ export default function HR() {
                 ) : staff.length === 0 ? (
                   <tr><td colSpan={6} className="py-16 text-center text-sm text-slate-400">No staff found, add staff in Staff Management first.</td></tr>
                 ) : staff.map(m => (
-                  <PayRateRow key={m.id} member={m}
+                  <PayRateRow key={m.id} member={m} features={features} tenantId={tenant.id}
                     onSaved={(id, form) => setStaff(s => s.map(x => x.id === id ? { ...x, ...form } : x))} />
                 ))}
               </tbody>
@@ -501,7 +701,14 @@ export default function HR() {
                       </td>
                       <td className="px-3 py-2 text-xs text-slate-500">{ET_LABELS[e.employment_type] || e.employment_type}</td>
                       <td className="px-3 py-2">
-                        {Array.isArray(e.earnings) && e.earnings.length
+                        {e.pay_type === 'hourly' && features.hourly !== false ? (
+                          <div className="flex items-center justify-end gap-1.5">
+                            <input type="number" value={e.hours || ''} step="0.5" min="0" placeholder="hrs" title="Hours worked this period"
+                              className={`${cell} !w-16`} onChange={ev => updateEntry(i, 'hours', stripLeadingZero(ev.target.value))} />
+                            <span className="text-xs text-slate-400">h</span>
+                            <span className="px-1 text-right text-sm text-slate-700 dark:text-slate-300">{formatCurrency(entryGross(e))}</span>
+                          </div>
+                        ) : Array.isArray(e.earnings) && e.earnings.length
                           ? <span className="block px-2 py-1 text-right text-sm text-slate-700 dark:text-slate-300">{formatCurrency(entryGross(e))}</span>
                           : <input type="number" value={e.gross_pay} step="0.01" min="0" className={cell} onChange={ev => updateEntry(i, 'gross_pay', stripLeadingZero(ev.target.value))} />}
                       </td>
@@ -543,9 +750,34 @@ export default function HR() {
                                   className="mt-2 flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400">
                                   <Plus className="h-3 w-3" /> Add {kind === 'earnings' ? 'earning' : 'deduction'} line
                                 </button>
+                                {/* Vendor-enabled pay elements, one tap
+                                    adds a labelled line */}
+                                <div className="mt-2 flex flex-wrap gap-1.5">
+                                  {(kind === 'earnings' ? EARNING_PRESETS : DEDUCTION_PRESETS)
+                                    .filter(p => features[p.key] !== false)
+                                    .map(p => (
+                                      <button key={p.key}
+                                        onClick={() => updateEntry(i, kind, [...(e[kind] || []), { label: p.label, amount: '' }])}
+                                        className="rounded-full border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-500 hover:border-brand-300 hover:text-brand-600 dark:border-slate-700 dark:text-slate-400">
+                                        + {p.label}
+                                      </button>
+                                    ))}
+                                  {kind === 'deductions' && outstandingByUser[e.user_id] > 0 && (features.advances !== false || features.ewa) && (
+                                    <button
+                                      onClick={() => updateEntry(i, 'deductions', [...(e.deductions || []), { label: 'Advance Recovery', amount: outstandingByUser[e.user_id].toFixed(2) }])}
+                                      className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-400">
+                                      + Advance Recovery ({formatCurrency(outstandingByUser[e.user_id])} due)
+                                    </button>
+                                  )}
+                                </div>
                               </div>
                             ))}
                           </div>
+                          {outstandingByUser[e.user_id] > 0 && (features.advances !== false || features.ewa) && (
+                            <p className="mt-2 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-400">
+                              {e.employee_name} has {formatCurrency(outstandingByUser[e.user_id])} in outstanding advances/EWA — recover it via a deduction line, then record the repayment in the Advances tab.
+                            </p>
+                          )}
                           <div className="mt-3 flex items-center justify-between">
                             <p className="text-xs text-slate-500">
                               These lines print on the payslip exactly as entered — Gross and Other columns above show their totals.
@@ -702,6 +934,117 @@ export default function HR() {
               )}
             </motion.div>
           ))}
+        </div>
+      )}
+
+      {/* ── Advances & Earned Wage Access ────────────────────────── */}
+      {tab === 'advances' && (features.advances !== false || features.ewa) && (
+        <div className="space-y-5">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+            <h2 className="mb-1 font-bold text-slate-900 dark:text-white">Record advance / EWA draw</h2>
+            <p className="mb-4 text-xs text-slate-500">
+              Money given to an employee before payday. Recover it through a deduction line in the payroll run, then mark the repayment here.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <select value={advForm.user_id} onChange={e => setAdvForm(f => ({ ...f, user_id: e.target.value }))} className={inp}>
+                <option value="">Employee…</option>
+                {staff.filter(m => m.is_active !== false).map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+              <select value={advForm.kind} onChange={e => setAdvForm(f => ({ ...f, kind: e.target.value }))} className={inp}>
+                {features.advances !== false && <option value="advance">Salary Advance</option>}
+                {features.ewa && <option value="ewa">Earned Wage Access</option>}
+              </select>
+              <input type="number" value={advForm.amount} step="0.01" min="0" placeholder="Amount"
+                onChange={e => setAdvForm(f => ({ ...f, amount: stripLeadingZero(e.target.value) }))} className={inp} />
+              <DateInput value={advForm.given_date} onChange={e => setAdvForm(f => ({ ...f, given_date: e.target.value }))} />
+              <input type="text" value={advForm.reason} placeholder="Reason (optional)"
+                onChange={e => setAdvForm(f => ({ ...f, reason: e.target.value }))} className={inp} />
+            </div>
+            <button onClick={handleCreateAdvance}
+              className="mt-4 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700">
+              Record
+            </button>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-900/50">
+                    {['Employee', 'Type', 'Given', 'Amount', 'Repaid', 'Outstanding', 'Status', ''].map(h => (
+                      <th key={h} className={`px-4 py-3 ${['Amount', 'Repaid', 'Outstanding'].includes(h) ? 'text-right' : 'text-left'}`}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {advLoading ? (
+                    <tr><td colSpan={8} className="py-16 text-center text-sm text-slate-400">Loading…</td></tr>
+                  ) : advances.length === 0 ? (
+                    <tr><td colSpan={8} className="py-16 text-center text-sm text-slate-400">No advances or EWA draws recorded.</td></tr>
+                  ) : advances.map(a => (
+                    <tr key={a.id} className="border-b border-slate-100 dark:border-slate-800">
+                      <td className="px-4 py-3 text-sm font-medium text-slate-900 dark:text-white">{a.employee_name}</td>
+                      <td className="px-4 py-3 text-xs text-slate-500">{a.kind === 'ewa' ? 'EWA' : 'Advance'}</td>
+                      <td className="px-4 py-3 text-xs text-slate-500">{a.given_date}</td>
+                      <td className="px-4 py-3 text-right text-sm text-slate-700 dark:text-slate-300">{formatCurrency(a.amount)}</td>
+                      <td className="px-4 py-3 text-right text-sm text-slate-700 dark:text-slate-300">{formatCurrency(a.amount_repaid)}</td>
+                      <td className="px-4 py-3 text-right text-sm font-semibold text-slate-900 dark:text-white">{formatCurrency(a.outstanding)}</td>
+                      <td className="px-4 py-3">
+                        <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${ADV_STATUS[a.status]?.cls || ''}`}>
+                          {ADV_STATUS[a.status]?.label || a.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        {a.status === 'outstanding' && (
+                          <div className="flex justify-end gap-2">
+                            <button onClick={() => handleRepayAdvance(a)}
+                              className="rounded-lg border border-green-200 px-3 py-1 text-xs font-semibold text-green-600 hover:bg-green-50 dark:border-green-900/40">
+                              Record repayment
+                            </button>
+                            <button onClick={() => handleCancelAdvance(a)}
+                              className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-50 dark:border-slate-700">
+                              Cancel
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Settings: vendor-managed pay elements ────────────────── */}
+      {tab === 'settings' && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="mb-1 font-bold text-slate-900 dark:text-white">Payroll elements</h2>
+          <p className="mb-5 text-xs text-slate-500">
+            Choose which pay elements this business uses. Disabled elements hide from the run editor — nothing is deleted.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {Object.entries(FEATURE_LABELS).map(([key, f]) => (
+              <label key={key}
+                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${features[key] !== false ? 'border-brand-300 bg-brand-50/50 dark:border-brand-800 dark:bg-brand-900/10' : 'border-slate-200 dark:border-slate-700'}`}>
+                <input type="checkbox" checked={features[key] !== false}
+                  onChange={e => setFeatures(prev => ({ ...prev, [key]: e.target.checked }))}
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600" />
+                <span>
+                  <span className="block text-sm font-semibold text-slate-900 dark:text-white">{f.label}</span>
+                  <span className="block text-xs text-slate-500">{f.desc}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          <p className="mt-4 text-xs text-slate-400">
+            PAYE and NSSA stay on every run — they're statutory. Tax amounts are entered manually per employee.
+          </p>
+          <button onClick={handleSaveFeatures} disabled={featSaving}
+            className="mt-4 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
+            {featSaving ? 'Saving…' : 'Save settings'}
+          </button>
         </div>
       )}
     </div>

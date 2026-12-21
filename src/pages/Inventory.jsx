@@ -22,7 +22,7 @@ import {
   fetchStockReceipts, receiveStock, adjustStock, fetchStockAdjustments,
 } from '@/lib/dataLayer'
 import { getOfflineProducts, queueOfflineInventoryWrite, queueOfflineAction } from '@/lib/offlineSync'
-import { productVisibleAtBranch, fetchProductRecipes, saveProductRecipe } from '@/lib/db'
+import { productVisibleAtBranch, fetchProductRecipes, saveProductRecipe, fetchSuppliers } from '@/lib/db'
 import { isNetworkError } from '@/lib/authRetry'
 import { resizeImageFile } from '@/utils/imageResize'
 import toast from 'react-hot-toast'
@@ -96,7 +96,8 @@ export default function Inventory() {
   const [signOffForm, setSignOffForm] = useState({ signature: '', note: '' })
   const [signing, setSigning] = useState(false)
   const [showReceive, setShowReceive] = useState(false)
-  const [receiveForm, setReceiveForm] = useState({ productId: '', qty: '', note: '' })
+  const [receiveForm, setReceiveForm] = useState({ productId: '', qty: '', expectedQty: '', damagedQty: '', supplierId: '', note: '' })
+  const [suppliers, setSuppliers] = useState([])
   const [receiving, setReceiving] = useState(false)
   const [receipts, setReceipts] = useState([])
   const [showAdjust, setShowAdjust] = useState(false)
@@ -135,7 +136,8 @@ export default function Inventory() {
   useEffect(loadReceipts, [tenant?.id])
 
   const openReceive = () => {
-    setReceiveForm({ productId: '', qty: '', note: '' })
+    setReceiveForm({ productId: '', qty: '', expectedQty: '', damagedQty: '', supplierId: '', note: '' })
+    if (!suppliers.length) fetchSuppliers(tenant.id).then(setSuppliers).catch(() => {})
     setShowReceive(true)
   }
 
@@ -267,14 +269,23 @@ export default function Inventory() {
     if (!qty || qty <= 0) { toast.error('Enter a quantity greater than zero'); return }
     setReceiving(true)
     try {
-      await receiveStock(tenant.id, receiveForm.productId, qty, receiveForm.note.trim() || null)
+      await receiveStock(tenant.id, receiveForm.productId, qty, receiveForm.note.trim() || null, {
+        expectedQty: receiveForm.expectedQty !== '' ? Number(receiveForm.expectedQty) : null,
+        damagedQty:  Number(receiveForm.damagedQty) || 0,
+        supplierId:  receiveForm.supplierId || null,
+      })
       toast.success('Stock added')
       queryClient.invalidateQueries({ queryKey: ['products', tenant.id] })
       loadReceipts()
       setShowReceive(false)
     } catch (err) {
       if (isNetworkError(err)) {
-        await queueOfflineAction('receive_stock', { tenantId: tenant.id, productId: receiveForm.productId, qty, note: receiveForm.note.trim() || null })
+        await queueOfflineAction('receive_stock', {
+          tenantId: tenant.id, productId: receiveForm.productId, qty, note: receiveForm.note.trim() || null,
+          expectedQty: receiveForm.expectedQty !== '' ? Number(receiveForm.expectedQty) : null,
+          damagedQty: Number(receiveForm.damagedQty) || 0,
+          supplierId: receiveForm.supplierId || null,
+        })
         // Optimistic bump so the addition shows up right away instead of
         // waiting for the eventual sync -- same treatment offline product
         // inserts/edits already get.
@@ -959,6 +970,52 @@ export default function Inventory() {
                 {receiveProduct.stock_qty ?? 0} + {Number(receiveForm.qty)} = <b>{(receiveProduct.stock_qty ?? 0) + Number(receiveForm.qty)}</b> new stock
               </p>
             )}
+          </div>
+          {/* Delivery check: expected vs actually received vs rejected
+              damaged. Discrepancies land in Stock Write-Offs as supplier
+              claims without touching the shelf count. */}
+          <div className="rounded-xl border border-dashed border-slate-300 p-3 dark:border-slate-700">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Delivery check (optional)</p>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-500">Expected on delivery note</label>
+                <input
+                  type="number" min="0" step="any" value={receiveForm.expectedQty}
+                  onChange={(e) => setReceiveForm((f) => ({ ...f, expectedQty: e.target.value }))}
+                  placeholder="e.g. 12"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-500">Damaged / rejected</label>
+                <input
+                  type="number" min="0" step="any" value={receiveForm.damagedQty}
+                  onChange={(e) => setReceiveForm((f) => ({ ...f, damagedQty: e.target.value }))}
+                  placeholder="0"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+              </div>
+            </div>
+            <div className="mt-2">
+              <label className="mb-1 block text-xs font-medium text-slate-500">Supplier</label>
+              <select
+                value={receiveForm.supplierId}
+                onChange={(e) => setReceiveForm((f) => ({ ...f, supplierId: e.target.value }))}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              >
+                <option value="">Select supplier…</option>
+                {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </div>
+            {(() => {
+              const exp = Number(receiveForm.expectedQty)
+              const short = exp - (qty || 0) - (Number(receiveForm.damagedQty) || 0)
+              return exp > 0 && short > 0.0009 ? (
+                <p className="mt-2 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-400">
+                  Shortage of {short} unit(s) — will be logged in Stock Write-Offs as a supplier claim.
+                </p>
+              ) : null
+            })()}
           </div>
           <div>
             <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Note (optional)</label>

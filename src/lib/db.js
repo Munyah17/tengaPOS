@@ -1029,13 +1029,20 @@ export async function fetchStockReceipts(tenantId) {
 // overwrites it -- so a delivery of 20 more of an item already at 5 always
 // lands on 25, with no risk of someone fat-fingering the edit-product
 // stock field and silently losing the difference. See stock_receipts.sql.
-export async function receiveStock(tenantId, productId, qty, note) {
-  const { data, error } = await supabase.rpc('receive_stock', {
+export async function receiveStock(tenantId, productId, qty, note, inspection = {}) {
+  const args = {
     p_tenant_id: tenantId,
     p_product_id: productId,
     p_qty: qty,
     p_note: note || null,
-  })
+  }
+  // Checker-style inspection extras -- omitted keys keep the call
+  // compatible with the pre-inspection function signature on an
+  // unmigrated DB.
+  if (inspection.expectedQty != null && inspection.expectedQty !== '') args.p_expected_qty = inspection.expectedQty
+  if (inspection.damagedQty) args.p_damaged_qty = inspection.damagedQty
+  if (inspection.supplierId) args.p_supplier_id = inspection.supplierId
+  const { data, error } = await supabase.rpc('receive_stock', args)
   if (error) throw error
   return data
 }
@@ -1078,6 +1085,61 @@ export async function fetchStockAdjustments(tenantId) {
     .limit(100)
   if (error) throw error
   return data
+}
+
+// ─── Stock write-offs (damaged / expired / returns / supplier claims) ───────
+
+export const WRITE_OFF_REASONS = {
+  damaged:           'Damaged stock',
+  expired:           'Expired stock',
+  customer_return:   'Customer return (not resalable)',
+  supplier_shortage: 'Supplier shortage (short-shipped)',
+  supplier_damaged:  'Supplier delivery damaged',
+  theft:             'Missing / theft',
+  sub_par:           'Not up to standard',
+  other:             'Other',
+}
+
+export async function fetchStockWriteOffs(tenantId, { reason } = {}) {
+  let q = supabase
+    .from('stock_write_offs')
+    .select('*, products(name, sku), suppliers(name), users(name)')
+    .eq('tenant_id', tenantId)
+    .order('created_at', { ascending: false })
+    .limit(300)
+  if (reason) q = q.eq('reason', reason)
+  const { data, error } = await q
+  if (error) return [] // pre-migration: empty register, page still loads
+  return (data || []).map(w => ({
+    ...w,
+    supplier_name: w.suppliers?.name || null,
+    recorded_by:   w.users?.name || null,
+  }))
+}
+
+export async function recordStockWriteOff(tenantId, productId, qty, reason, note, { branchId, supplierId } = {}) {
+  const { data, error } = await supabase.rpc('record_stock_write_off', {
+    p_tenant_id: tenantId,
+    p_product_id: productId,
+    p_qty: qty,
+    p_reason: reason,
+    p_note: note || null,
+    p_branch_id: branchId || null,
+    p_supplier_id: supplierId || null,
+  })
+  if (error) throw error
+  return data
+}
+
+// Supplier-claim lifecycle on discrepancy rows: recorded → claimed →
+// credited/resolved. Client-side update is fine -- the RLS write policy
+// already restricts this to manager roles.
+export async function updateWriteOffStatus(id, status) {
+  const { error } = await supabase
+    .from('stock_write_offs')
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq('id', id)
+  if (error) throw error
 }
 
 // ─── Stock Take (physical count vs system count) ──────────────────────────
@@ -2401,14 +2463,79 @@ export async function fetchMyDashboardMetrics(tenantId, userId) {
 
 // ─── HR & Payroll ──────────────────────────────────────────────────────────────
 
+// Vendor-managed payroll feature toggles. A missing key falls back to
+// the default so new toggles roll out without touching settings rows.
+// EWA defaults OFF -- employer opts in deliberately (it hands out cash
+// before payday), everything else defaults ON.
+export const PAYROLL_FEATURE_DEFAULTS = {
+  overtime:   true,
+  bonus:      true,
+  allowances: true,
+  per_diem:   true,
+  claims:     true,
+  hourly:     true,
+  advances:   true,
+  ewa:        false,
+  pension:    true,
+}
+
+export async function fetchPayrollSettings(tenantId) {
+  const { data, error } = await supabase
+    .from('payroll_settings')
+    .select('features')
+    .eq('tenant_id', tenantId)
+    .maybeSingle()
+  // A missing table (migration not applied yet) behaves as all-defaults
+  // rather than breaking payroll -- same graceful pattern as features
+  // behind feature flags elsewhere.
+  if (error) return { ...PAYROLL_FEATURE_DEFAULTS }
+  return { ...PAYROLL_FEATURE_DEFAULTS, ...(data?.features || {}) }
+}
+
+export async function savePayrollSettings(tenantId, userId, features) {
+  const { error } = await supabase
+    .from('payroll_settings')
+    .upsert({ tenant_id: tenantId, features, updated_by: userId, updated_at: new Date().toISOString() }, { onConflict: 'tenant_id' })
+  if (error) throw error
+}
+
 export async function fetchStaffPayroll(tenantId) {
   const { data, error } = await supabase
     .from('users')
-    .select('id, name, role, employment_type, pay_type, base_pay, is_active, employee_no, job_title, national_id, date_of_joining, department, bank_name, bank_branch, bank_account_no')
+    .select('id, name, email, phone, role, employment_type, pay_type, base_pay, is_active, employee_no, job_title, national_id, date_of_joining, department, bank_name, bank_branch, bank_account_no, staff_allowances(id, label, amount, is_active, sort_order)')
     .eq('tenant_id', tenantId)
     .order('name')
+  if (error) {
+    // staff_allowances doesn't exist pre-migration -- fall back to the
+    // plain staff list so the page still works before the SQL is run.
+    const { data: plain, error: err2 } = await supabase
+      .from('users')
+      .select('id, name, email, phone, role, employment_type, pay_type, base_pay, is_active, employee_no, job_title, national_id, date_of_joining, department, bank_name, bank_branch, bank_account_no')
+      .eq('tenant_id', tenantId)
+      .order('name')
+    if (err2) throw err2
+    return plain.map(m => ({ ...m, staff_allowances: [] }))
+  }
+  return (data || []).map(m => ({
+    ...m,
+    staff_allowances: (m.staff_allowances || []).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)),
+  }))
+}
+
+export async function saveStaffAllowances(tenantId, userId, rows) {
+  // Replace-in-place, same pattern as payroll run entries.
+  const { error: delErr } = await supabase.from('staff_allowances').delete().eq('user_id', userId)
+  if (delErr) throw delErr
+  const clean = (rows || [])
+    .filter(r => r.label && (parseFloat(r.amount) || 0) > 0)
+    .map((r, i) => ({
+      tenant_id: tenantId, user_id: userId,
+      label: String(r.label).trim(), amount: parseFloat(r.amount) || 0,
+      is_active: r.is_active !== false, sort_order: i,
+    }))
+  if (!clean.length) return
+  const { error } = await supabase.from('staff_allowances').insert(clean)
   if (error) throw error
-  return data
 }
 
 export async function updateStaffPay(userId, { employmentType, payType, basePay, details }) {
@@ -2422,6 +2549,9 @@ export async function updateStaffPay(userId, { employmentType, payType, basePay,
     update.bank_name = details.bank_name || null
     update.bank_branch = details.bank_branch || null
     update.bank_account_no = details.bank_account_no || null
+    // Contact fields editable here -- email stays read-only since it
+    // doubles as the login identity.
+    if ('phone' in details) update.phone = details.phone || null
   }
   const { error } = await supabase
     .from('users')
@@ -2498,7 +2628,7 @@ export async function savePayrollRun(tenantId, userId, run, entries) {
     const other = Array.isArray(e.deductions)
       ? (deductions || []).reduce((s, l) => s + l.amount, 0)
       : (parseFloat(e.other_deductions) || 0)
-    return {
+    const row = {
       tenant_id: tenantId, run_id: runId, user_id: e.user_id || null,
       employee_name: e.employee_name, employment_type: e.employment_type, pay_type: e.pay_type,
       gross_pay: gross, paye, nssa, other_deductions: other,
@@ -2507,6 +2637,10 @@ export async function savePayrollRun(tenantId, userId, run, entries) {
       // summary-line fallback in payslipPdf.
       earnings, deductions,
     }
+    // Only send hours when set -- the column is new, so rows without it
+    // stay insertable before the migration lands.
+    if (e.hours != null && e.hours !== '') row.hours = parseFloat(e.hours) || 0
+    return row
   })
   const { error: entryError } = await supabase.from('payroll_entries').insert(entryRows)
   if (entryError) throw entryError
@@ -2521,6 +2655,64 @@ export async function updatePayrollRunStatus(runId, status) {
 
 export async function deletePayrollRun(runId) {
   const { error } = await supabase.from('payroll_runs').delete().eq('id', runId)
+  if (error) throw error
+}
+
+// Salary advances + earned-wage-access draws. kind='ewa' is gated by the
+// payroll_settings feature flag (UI-side; same RLS boundary either way).
+// amount_repaid accumulates partial recoveries across runs -- an advance
+// is 'repaid' once amount_repaid >= amount.
+export async function fetchPayrollAdvances(tenantId, { outstandingOnly = false } = {}) {
+  let q = supabase
+    .from('payroll_advances')
+    .select('*, users:user_id(name), approver:approved_by(name)')
+    .eq('tenant_id', tenantId)
+    .order('given_date', { ascending: false })
+  if (outstandingOnly) q = q.eq('status', 'outstanding')
+  const { data, error } = await q
+  if (error) return [] // pre-migration: page degrades to empty register
+  return (data || []).map(a => ({
+    ...a,
+    employee_name: a.users?.name || 'Unknown',
+    approver_name: a.approver?.name || null,
+    outstanding: Math.max(0, (Number(a.amount) || 0) - (Number(a.amount_repaid) || 0)),
+  }))
+}
+
+export async function createPayrollAdvance(tenantId, userId, adv) {
+  const { error } = await supabase.from('payroll_advances').insert({
+    tenant_id: tenantId,
+    user_id: adv.user_id,
+    kind: adv.kind === 'ewa' ? 'ewa' : 'advance',
+    amount: parseFloat(adv.amount) || 0,
+    given_date: adv.given_date || null,
+    reason: adv.reason || null,
+    approved_by: adv.approved_by || null,
+    created_by: userId,
+  })
+  if (error) throw error
+}
+
+// Record a recovery (partial or full) against an advance. Passing
+// runId links it to the payroll run the deduction sailed in on.
+export async function repayPayrollAdvance(id, amount, runId) {
+  const { data: cur, error: fetchErr } = await supabase
+    .from('payroll_advances').select('amount, amount_repaid, status').eq('id', id).single()
+  if (fetchErr) throw fetchErr
+  const repaid = Math.min(Number(cur.amount) || 0, (Number(cur.amount_repaid) || 0) + (parseFloat(amount) || 0))
+  const upd = {
+    amount_repaid: repaid,
+    status: repaid >= (Number(cur.amount) || 0) ? 'repaid' : 'outstanding',
+    updated_at: new Date().toISOString(),
+  }
+  if (runId && upd.status === 'repaid') upd.recovered_run_id = runId
+  const { error } = await supabase.from('payroll_advances').update(upd).eq('id', id)
+  if (error) throw error
+}
+
+export async function cancelPayrollAdvance(id) {
+  const { error } = await supabase.from('payroll_advances')
+    .update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('id', id)
   if (error) throw error
 }
 
@@ -3194,7 +3386,11 @@ export async function createFixedAsset(tenantId, userId, asset) {
     tenant_id: tenantId, branch_id: asset.branchId || null, name: asset.name, category: asset.category || null,
     asset_type: asset.assetType || 'fixed', purchase_date: asset.purchaseDate, cost: asset.cost,
     salvage_value: asset.salvageValue || 0, useful_life_years: asset.usefulLifeYears,
-    custodian: asset.custodian || null, location: asset.location || null, notes: asset.notes || null, created_by: userId || null,
+    custodian: asset.custodian || null, location: asset.location || null, notes: asset.notes || null,
+    reg_number: asset.regNumber || null, make: asset.make || null, model: asset.model || null,
+    year: asset.year || null, mileage: asset.mileage ?? null,
+    title_deed_no: asset.titleDeedNo || null, stand_number: asset.standNumber || null,
+    created_by: userId || null,
   }).select().single()
   if (error) throw error
   return data
@@ -3205,6 +3401,9 @@ export async function updateFixedAsset(id, asset) {
     purchase_date: asset.purchaseDate, cost: asset.cost, salvage_value: asset.salvageValue || 0,
     useful_life_years: asset.usefulLifeYears, custodian: asset.custodian || null, location: asset.location || null,
     notes: asset.notes || null, disposed_at: asset.disposedAt || null, disposal_value: asset.disposalValue ?? null,
+    reg_number: asset.regNumber || null, make: asset.make || null, model: asset.model || null,
+    year: asset.year || null, mileage: asset.mileage ?? null,
+    title_deed_no: asset.titleDeedNo || null, stand_number: asset.standNumber || null,
     updated_at: new Date().toISOString(),
   }).eq('id', id).select().single()
   if (error) throw error
@@ -3244,6 +3443,7 @@ export async function fetchExpenses(tenantId, { fromDate, toDate } = {}) {
 export async function createExpense(tenantId, userId, expense) {
   const { data, error } = await supabase.from('expenses').insert({
     tenant_id: tenantId, branch_id: expense.branchId || null, expense_date: expense.date, category: expense.category,
+    cost_type: expense.costType || 'overhead',
     description: expense.description || null, amount: expense.amount, payment_method: expense.paymentMethod || null,
     supplier_id: expense.supplierId || null, created_by: userId || null,
   }).select().single()
@@ -3540,13 +3740,67 @@ export async function fetchOtherLiabilities(tenantId) {
   if (error) throw error
   return data
 }
-export async function createOtherLiability(tenantId, userId, { description, amount }) {
-  const { data, error } = await supabase.from('other_liabilities').insert({ tenant_id: tenantId, description, amount, created_by: userId || null }).select().single()
+export async function createOtherLiability(tenantId, userId, l) {
+  const { data, error } = await supabase.from('other_liabilities').insert({
+    tenant_id: tenantId, description: l.description, amount: l.amount,
+    liability_type: l.liabilityType || 'loan', creditor_name: l.creditorName || null,
+    principal: l.principal ?? null, interest_rate: l.interestRate ?? null,
+    start_date: l.startDate || null, due_date: l.dueDate || null,
+    status: l.status || 'active', notes: l.notes || null,
+    created_by: userId || null,
+  }).select().single()
+  if (error) throw error
+  return data
+}
+export async function updateOtherLiability(id, l) {
+  const { data, error } = await supabase.from('other_liabilities').update({
+    description: l.description, amount: l.amount,
+    liability_type: l.liabilityType || 'loan', creditor_name: l.creditorName || null,
+    principal: l.principal ?? null, interest_rate: l.interestRate ?? null,
+    start_date: l.startDate || null, due_date: l.dueDate || null,
+    status: l.status || 'active', notes: l.notes || null,
+    updated_at: new Date().toISOString(),
+  }).eq('id', id).select().single()
   if (error) throw error
   return data
 }
 export async function deleteOtherLiability(id) {
   const { error } = await supabase.from('other_liabilities').delete().eq('id', id)
+  if (error) throw error
+}
+
+// ─── Accounting & ERP: Litigation — Letters of Demand ─────────────────────
+
+export async function fetchDemandLetters(tenantId) {
+  const { data, error } = await supabase.from('demand_letters').select('*').eq('tenant_id', tenantId).order('issue_date', { ascending: false })
+  if (error) throw error
+  return data
+}
+export async function createDemandLetter(tenantId, userId, l) {
+  const { data, error } = await supabase.from('demand_letters').insert({
+    tenant_id: tenantId, branch_id: l.branchId || null, letter_no: l.letterNo,
+    debtor_name: l.debtorName, debtor_address: l.debtorAddress || null,
+    amount: l.amount, particulars: l.particulars,
+    issue_date: l.issueDate, deadline_days: l.deadlineDays || 14,
+    status: l.status || 'draft', order_id: l.orderId || null, document_id: l.documentId || null,
+    notes: l.notes || null, created_by: userId || null,
+  }).select().single()
+  if (error) throw error
+  return data
+}
+export async function updateDemandLetter(id, l) {
+  const { data, error } = await supabase.from('demand_letters').update({
+    letter_no: l.letterNo, debtor_name: l.debtorName, debtor_address: l.debtorAddress || null,
+    amount: l.amount, particulars: l.particulars,
+    issue_date: l.issueDate, deadline_days: l.deadlineDays || 14,
+    status: l.status, notes: l.notes || null,
+    updated_at: new Date().toISOString(),
+  }).eq('id', id).select().single()
+  if (error) throw error
+  return data
+}
+export async function deleteDemandLetter(id) {
+  const { error } = await supabase.from('demand_letters').delete().eq('id', id)
   if (error) throw error
 }
 export async function fetchEquityEntries(tenantId) {
@@ -3562,6 +3816,41 @@ export async function createEquityEntry(tenantId, userId, { description, amount 
 export async function deleteEquityEntry(id) {
   const { error } = await supabase.from('equity_entries').delete().eq('id', id)
   if (error) throw error
+}
+
+// ─── Accounting & ERP: Profit & Loss ───────────────────────────────────────
+// One fan-out per statement. Revenue comes from the transactions ledger
+// (same feed as dashboards: 'sale' legs net of 'refund'/'void' reversals,
+// status='completed' only -- 'corrected' legs from repair_sales_ledger are
+// excluded the same way). COGS is qty x current products.cost_price over the
+// orders that have completed sale legs; there is no historical cost column,
+// so retro cost edits move past COGS. Expenses + petty-cash spend are the
+// operating costs. Branch filtering is done by the page on branch_id.
+export async function fetchProfitAndLoss(tenantId, { fromDate, toDate } = {}) {
+  const fromISO = new Date(fromDate).toISOString()
+  const toISO = new Date(toDate).toISOString()
+  const [txRes, ordRes, expRes, pettyRes] = await Promise.all([
+    supabase.from('transactions')
+      .select('type, method, amount, status, order_id, branch_id')
+      .eq('tenant_id', tenantId).gte('created_at', fromISO).lte('created_at', toISO),
+    supabase.from('orders')
+      .select('id, status, branch_id, order_items(qty, products(cost_price))')
+      .eq('tenant_id', tenantId).gte('created_at', fromISO).lte('created_at', toISO)
+      .not('status', 'in', '(cancelled,voided)'),
+    supabase.from('expenses')
+      .select('category, amount, branch_id, cost_type')
+      .eq('tenant_id', tenantId)
+      .gte('expense_date', toLocalDateStr(fromDate)).lte('expense_date', toLocalDateStr(toDate)),
+    supabase.from('petty_cash_transactions')
+      .select('amount, branch_id')
+      .eq('tenant_id', tenantId).eq('type', 'expense')
+      .gte('created_at', fromISO).lte('created_at', toISO),
+  ])
+  if (txRes.error) throw txRes.error
+  if (ordRes.error) throw ordRes.error
+  if (expRes.error) throw expRes.error
+  if (pettyRes.error) throw pettyRes.error
+  return { transactions: txRes.data || [], orders: ordRes.data || [], expenses: expRes.data || [], pettyExpenses: pettyRes.data || [] }
 }
 
 // ─── Bar Mode: Tabs / Happy Hour / Door Charge ─────────────────────────────

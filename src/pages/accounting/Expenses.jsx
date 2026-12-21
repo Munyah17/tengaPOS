@@ -11,7 +11,8 @@ import { PAYMENT_METHODS } from '@/utils/constants'
 import toast from 'react-hot-toast'
 
 const CATEGORIES = ['Rent', 'Utilities', 'Salaries', 'Transport', 'Repairs & Maintenance', 'Stationery', 'Marketing', 'Insurance', 'Other']
-const BLANK = { date: toLocalDateStr(), category: CATEGORIES[0], description: '', amount: '', paymentMethod: PAYMENT_METHODS[0]?.id || 'cash', supplierId: '', branchId: '' }
+const COST_TYPES = [{ id: 'overhead', label: 'Overhead (fixed)' }, { id: 'variable', label: 'Variable' }]
+const BLANK = { date: toLocalDateStr(), category: CATEGORIES[0], costType: 'overhead', description: '', amount: '', paymentMethod: PAYMENT_METHODS[0]?.id || 'cash', supplierId: '', branchId: '' }
 
 export default function Expenses() {
   const { tenant } = useAuthStore()
@@ -34,7 +35,7 @@ export default function Expenses() {
     setLoading(true)
     fetchExpenses(tenant.id).then(setExpenses).catch((err) => toast.error(err.message || 'Failed to load expenses')).finally(() => setLoading(false))
   }
-  useEffect(load, [tenant?.id])
+  useEffect(() => { Promise.resolve().then(load) }, [tenant?.id])
   useEffect(() => {
     if (!tenant?.id) return
     fetchSuppliers(tenant.id).then(setSuppliers).catch(() => {})
@@ -86,9 +87,11 @@ export default function Expenses() {
   const rangeActive = !!(dateFrom || dateTo)
 
   const total = useMemo(() => filtered.reduce((s, e) => s + Number(e.amount), 0), [filtered])
+  const overheadTotal = useMemo(() => filtered.reduce((s, e) => s + (e.cost_type !== 'variable' ? Number(e.amount) : 0), 0), [filtered])
+  const variableTotal = useMemo(() => filtered.reduce((s, e) => s + (e.cost_type === 'variable' ? Number(e.amount) : 0), 0), [filtered])
   const fmt = (n) => formatCurrency(n, tenant?.currency)
-  const exportRows = filtered.map((e) => ({ date: formatDate(e.expense_date), category: e.category, description: e.description || '', supplier: e.suppliers?.name || '', amount: e.amount, method: e.payment_method || '' }))
-  const exportColumns = [{ header: 'Date', key: 'date' }, { header: 'Category', key: 'category' }, { header: 'Description', key: 'description' }, { header: 'Supplier', key: 'supplier' }, { header: 'Amount', key: 'amount' }, { header: 'Method', key: 'method' }]
+  const exportRows = filtered.map((e) => ({ date: formatDate(e.expense_date), category: e.category, cost_type: e.cost_type === 'variable' ? 'Variable' : 'Overhead', description: e.description || '', supplier: e.suppliers?.name || '', amount: e.amount, method: e.payment_method || '' }))
+  const exportColumns = [{ header: 'Date', key: 'date' }, { header: 'Category', key: 'category' }, { header: 'Cost Type', key: 'cost_type' }, { header: 'Description', key: 'description' }, { header: 'Supplier', key: 'supplier' }, { header: 'Amount', key: 'amount' }, { header: 'Method', key: 'method' }]
   const exportTitle = rangeActive ? `Expenses (${dateFrom || '…'} to ${dateTo || '…'})` : 'Expenses'
   const exportFilename = rangeActive ? `tengapos_expenses_${dateFrom || 'start'}_${dateTo || 'end'}` : 'tengapos_expenses'
   // Bake the period total into the export file itself (a blank-separated
@@ -107,6 +110,7 @@ export default function Expenses() {
           <p className="text-sm text-slate-500">
             {rangeActive ? `${filtered.length} expense${filtered.length !== 1 ? 's' : ''} in period · ` : 'Total: '}
             <span className="font-bold text-slate-900 dark:text-white">{fmt(total)}</span>
+            <span className="ml-2 text-xs text-slate-400">overhead {fmt(overheadTotal)} · variable {fmt(variableTotal)}</span>
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -143,7 +147,10 @@ export default function Expenses() {
                 ) : filtered.map((e) => (
                   <tr key={e.id} className="border-b border-slate-100 dark:border-slate-800">
                     <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{formatDate(e.expense_date)}</td>
-                    <td className="px-4 py-3 text-sm text-slate-700 dark:text-slate-300">{e.category}</td>
+                    <td className="px-4 py-3 text-sm text-slate-700 dark:text-slate-300">
+                      {e.category}
+                      <span className={`ml-1.5 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${e.cost_type === 'variable' ? 'bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}>{e.cost_type === 'variable' ? 'Variable' : 'Overhead'}</span>
+                    </td>
                     <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{e.description || '-'}</td>
                     <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{e.suppliers?.name || '-'}</td>
                     <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400 capitalize">{e.payment_method || '-'}</td>
@@ -174,6 +181,15 @@ export default function Expenses() {
                 {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Cost Type</label>
+            <div className="grid grid-cols-2 gap-2">
+              {COST_TYPES.map((t) => (
+                <button key={t.id} type="button" onClick={() => setForm((f) => ({ ...f, costType: t.id }))} className={`rounded-xl border-2 py-2 text-xs font-semibold ${form.costType === t.id ? 'border-brand-600 bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300' : 'border-slate-200 text-slate-500 dark:border-slate-700'}`}>{t.label}</button>
+              ))}
+            </div>
+            <p className="mt-1 text-[11px] text-slate-400">Overheads don't move with turnover (rent, salaries); variable costs do (transport per delivery, packaging).</p>
           </div>
           <div>
             <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Description</label>

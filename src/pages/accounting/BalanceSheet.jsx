@@ -94,10 +94,12 @@ export default function BalanceSheet() {
       setEquityEntries(equity)
     }).catch((err) => toast.error(err.message || 'Failed to load balance sheet')).finally(() => setLoading(false))
   }
-  useEffect(load, [tenant?.id])
+  useEffect(() => { Promise.resolve().then(load) }, [tenant?.id])
 
   const fmt = (n) => formatCurrency(n, tenant?.currency)
-  const otherLiabilitiesTotal = useMemo(() => otherLiabilities.reduce((s, l) => s + Number(l.amount), 0), [otherLiabilities])
+  // Only live obligations count toward the sheet — settled liabilities are
+  // historical entries kept for the register, not current debt.
+  const otherLiabilitiesTotal = useMemo(() => otherLiabilities.filter((l) => (l.status || 'active') !== 'settled').reduce((s, l) => s + Number(l.amount), 0), [otherLiabilities])
   const equityTotal = useMemo(() => equityEntries.reduce((s, e) => s + Number(e.amount), 0), [equityEntries])
   const totalAssets = cash + assetsNetValue + debtorsTotal
   const totalLiabilities = creditorsTotal + otherLiabilitiesTotal

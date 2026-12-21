@@ -3,7 +3,7 @@ import {
   Settings, Users, ChefHat, ListTodo,
   Store, Receipt, Cpu, Sparkles, CreditCard, BriefcaseBusiness, FileText, Inbox, Calculator,
   Wrench, Car, HardHat, FileSignature, Factory, Pill, ShieldCheck, FileBarChart, Landmark, Hammer,
-  ClipboardCheck, Wallet, ShieldAlert, PackagePlus, Stethoscope, Building2, CalendarClock, Glasses,
+  ClipboardCheck, Wallet, ShieldAlert, PackagePlus, PackageX, Stethoscope, Building2, CalendarClock, Glasses,
   DoorOpen, Percent, Monitor, SlidersHorizontal, Wine, PiggyBank, Boxes, BadgeDollarSign,
 } from 'lucide-react'
 import { navKeysForUser } from '@/lib/permissions'
@@ -19,6 +19,7 @@ export const ALL_NAV_ITEMS = [
   { key: 'pos', icon: ShoppingCart, label: 'POS', path: '/app/pos' },
   { key: 'inventory', icon: Package, label: 'Inventory', path: '/app/inventory' },
   { key: 'stock_take', icon: ClipboardCheck, label: 'Stock Take', path: '/app/stock-take' },
+  { key: 'stock_writeoffs', icon: PackageX, label: 'Stock Write-Offs', path: '/app/write-offs' },
   { key: 'reorder', icon: PackagePlus, label: 'Reorder Suggestions', path: '/app/reorder' },
   { key: 'cash_up', icon: Wallet, label: 'Cash-Up', path: '/app/cash-up' },
   { key: 'orders', icon: ClipboardList, label: 'Orders', path: '/app/orders' },
@@ -80,6 +81,15 @@ const MODE_FLAG = {
   wholesale: 'wholesaleOnly',
 }
 const MODE_GATED_FLAGS = Object.values(MODE_FLAG)
+const FLAG_TO_MODE = Object.fromEntries(Object.entries(MODE_FLAG).map(([m, f]) => [f, m]))
+
+// The mode a nav key requires, if it's mode-gated at all -- used by
+// RequireNav so a direct URL can't open a mode page the sidebar hides.
+export function navRequiredMode(navKey) {
+  const item = ALL_NAV_ITEMS.flatMap(i => i.children || [i]).find(i => i.key === navKey)
+  const gate = item && MODE_GATED_FLAGS.find(f => item[f])
+  return gate ? FLAG_TO_MODE[gate] : null
+}
 
 // Exactly the filter Sidebar.jsx applies: role/custom permission keys,
 // then mode gating; a group survives only if it still has children.

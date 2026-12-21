@@ -94,7 +94,9 @@ export async function failedSyncCount() {
 // whatever that call site packed in, replayed against the real RPC
 // wrapper exactly as if it had been called live.
 const REPLAY_ACTIONS = {
-  receive_stock: (data) => receiveStock(data.tenantId, data.productId, data.qty, data.note),
+  receive_stock: (data) => receiveStock(data.tenantId, data.productId, data.qty, data.note, {
+    expectedQty: data.expectedQty, damagedQty: data.damagedQty, supplierId: data.supplierId,
+  }),
   // Deliberately delta, not adjustStock's absolute set -- see
   // adjust_stock_by_delta's own migration comment for why a queued
   // correction can't safely replay as "set to X" after sitting for a

@@ -12,6 +12,7 @@ const BLANK = { account: 'hand', type: 'deposit', toAccount: 'bank', amount: '',
 export default function CashManagement() {
   const { tenant, user } = useAuthStore()
   const [txns, setTxns] = useState([])
+  const [accountFilter, setAccountFilter] = useState('all')
   const [loading, setLoading] = useState(false)
   const [showAdd, setShowAdd] = useState(false)
   const [form, setForm] = useState(BLANK)
@@ -22,7 +23,7 @@ export default function CashManagement() {
     setLoading(true)
     fetchCashTransactions(tenant.id).then(setTxns).catch((err) => toast.error(err.message || 'Failed to load cash transactions')).finally(() => setLoading(false))
   }
-  useEffect(load, [tenant?.id])
+  useEffect(() => { Promise.resolve().then(load) }, [tenant?.id])
 
   const balances = useMemo(() => {
     const b = { hand: 0, bank: 0 }
@@ -34,6 +35,30 @@ export default function CashManagement() {
     }
     return b
   }, [txns])
+
+  // Per-account journal (cash ledger): running balance per account.
+  // Transfers touch both accounts — out of source, into destination.
+  const journal = useMemo(() => {
+    if (accountFilter === 'all') return txns
+    const asc = [...txns].sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+    let bal = 0
+    const rows = []
+    for (const t of asc) {
+      const amt = Number(t.amount)
+      let direction = null
+      let otherAccount = null
+      if (t.type === 'transfer') {
+        if (t.account === accountFilter) { direction = 'out'; otherAccount = t.to_account }
+        else if (t.to_account === accountFilter) { direction = 'in'; otherAccount = t.account }
+      } else if (t.account === accountFilter) {
+        direction = t.type === 'deposit' ? 'in' : 'out'
+      }
+      if (!direction) continue
+      bal += direction === 'in' ? amt : -amt
+      rows.push({ ...t, direction, otherAccount, runningBalance: bal })
+    }
+    return rows.reverse()
+  }, [txns, accountFilter])
   const fmt = (n) => formatCurrency(n, tenant?.currency)
 
   const save = async (e) => {
@@ -75,27 +100,45 @@ export default function CashManagement() {
         </div>
       </div>
 
+      <div className="mb-3 flex gap-2">
+        {[{ v: 'all', l: 'All Movements' }, { v: 'hand', l: 'Cash at Hand Journal' }, { v: 'bank', l: 'Cash at Bank Journal' }].map((o) => (
+          <button key={o.v} onClick={() => setAccountFilter(o.v)} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${accountFilter === o.v ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>{o.l}</button>
+        ))}
+      </div>
+
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
         {loading ? (
           <div className="flex items-center justify-center py-16 text-sm text-slate-400"><RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Loading…</div>
-        ) : txns.length === 0 ? (
+        ) : journal.length === 0 ? (
           <div className="py-12 text-center text-sm text-slate-400">No cash transactions yet.</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900">
-                  {['Date', 'Account', 'Type', 'Description', 'Amount'].map((h) => <th key={h} className="px-4 py-3 text-left text-xs font-semibold uppercase text-slate-500">{h}</th>)}
+                  {(accountFilter === 'all'
+                    ? ['Date', 'Account', 'Type', 'Description', 'Amount']
+                    : ['Date', 'Type', 'Description', 'In', 'Out', 'Balance']
+                  ).map((h) => <th key={h} className="px-4 py-3 text-left text-xs font-semibold uppercase text-slate-500">{h}</th>)}
                 </tr>
               </thead>
               <tbody>
-                {txns.map((t) => (
+                {journal.map((t) => accountFilter === 'all' ? (
                   <tr key={t.id} className="border-b border-slate-100 dark:border-slate-800">
                     <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{formatDateTime(t.created_at)}</td>
                     <td className="px-4 py-3 text-sm capitalize text-slate-700 dark:text-slate-300">{t.account}{t.type === 'transfer' && ` → ${t.to_account}`}</td>
                     <td className="px-4 py-3 text-sm capitalize text-slate-600 dark:text-slate-400">{t.type}</td>
                     <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{t.description || '-'}</td>
                     <td className="px-4 py-3 text-sm font-semibold text-slate-900 dark:text-white">{fmt(t.amount)}</td>
+                  </tr>
+                ) : (
+                  <tr key={t.id} className="border-b border-slate-100 dark:border-slate-800">
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{formatDateTime(t.created_at)}</td>
+                    <td className="px-4 py-3 text-sm capitalize text-slate-600 dark:text-slate-400">{t.type}{t.type === 'transfer' && ` ${t.direction === 'in' ? 'from' : 'to'} ${t.otherAccount}`}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{t.description || '-'}</td>
+                    <td className="px-4 py-3 text-sm font-semibold text-green-600 dark:text-green-400">{t.direction === 'in' ? fmt(t.amount) : ''}</td>
+                    <td className="px-4 py-3 text-sm font-semibold text-red-600 dark:text-red-400">{t.direction === 'out' ? fmt(t.amount) : ''}</td>
+                    <td className="px-4 py-3 text-sm font-semibold text-slate-900 dark:text-white">{fmt(t.runningBalance)}</td>
                   </tr>
                 ))}
               </tbody>

@@ -37,6 +37,8 @@ export const PERMISSION_GROUPS = [
       { key: 'inventory.export',    label: 'Export stock data' },
       { key: 'stock_take.view',     label: 'Open Stock Take',             nav: 'stock_take' },
       { key: 'stock_take.perform',  label: 'Run stock counts' },
+      { key: 'stock_writeoffs.view',   label: 'Open Stock Write-Offs',    nav: 'stock_writeoffs' },
+      { key: 'stock_writeoffs.manage', label: 'Record write-offs & manage claims' },
       { key: 'reorder.view',        label: 'Open Reorder / purchasing',   nav: 'reorder' },
       { key: 'reorder.manage',      label: 'Create & receive orders' },
     ],
