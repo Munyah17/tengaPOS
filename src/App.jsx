@@ -26,6 +26,7 @@ const POS = lazy(() => import('@/pages/POS'))
 const Inventory = lazy(() => import('@/pages/Inventory'))
 const StockTake = lazy(() => import('@/pages/StockTake'))
 const StockWriteOffs = lazy(() => import('@/pages/StockWriteOffs'))
+const Warehouse = lazy(() => import('@/pages/Warehouse'))
 const Reorder = lazy(() => import('@/pages/Reorder'))
 const CashUp = lazy(() => import('@/pages/CashUp'))
 const RefundAudit = lazy(() => import('@/pages/RefundAudit'))
@@ -288,6 +289,7 @@ export default function App() {
             <Route path="age-verifications" element={<RequireNav navKey="age_verifications"><AgeVerifications /></RequireNav>} />
             <Route path="bar-tabs" element={<RequireNav navKey="bar_tabs"><BarTabs /></RequireNav>} />
             <Route path="wholesale" element={<RequireNav navKey="wholesale"><Wholesale /></RequireNav>} />
+            <Route path="warehouse" element={<RequireNav navKey="warehouse"><Warehouse /></RequireNav>} />
             <Route path="petty-cash" element={<RequireNav navKey="petty_cash"><PettyCashPage /></RequireNav>} />
             <Route path="kitchen" element={<RequireNav navKey="kitchen"><Kitchen /></RequireNav>} />
             <Route path="job-cards" element={<RequireNav navKey="job_cards"><JobCards /></RequireNav>} />

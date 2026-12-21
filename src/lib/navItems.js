@@ -4,7 +4,7 @@ import {
   Store, Receipt, Cpu, Sparkles, CreditCard, BriefcaseBusiness, FileText, Inbox, Calculator,
   Wrench, Car, HardHat, FileSignature, Factory, Pill, ShieldCheck, FileBarChart, Landmark, Hammer,
   ClipboardCheck, Wallet, ShieldAlert, PackagePlus, PackageX, Stethoscope, Building2, CalendarClock, Glasses,
-  DoorOpen, Percent, Monitor, SlidersHorizontal, Wine, PiggyBank, Boxes, BadgeDollarSign,
+  DoorOpen, Percent, Monitor, SlidersHorizontal, Wine, PiggyBank, Boxes, BadgeDollarSign, Warehouse as WarehouseIcon,
 } from 'lucide-react'
 import { navKeysForUser } from '@/lib/permissions'
 
@@ -44,6 +44,7 @@ export const ALL_NAV_ITEMS = [
   { key: 'age_verifications', icon: ShieldCheck, label: 'Age Verifications', path: '/app/age-verifications', barOnly: true },
   { key: 'bar_tabs', icon: Wine, label: 'Bar Mode', path: '/app/bar-tabs', barOnly: true },
   { key: 'wholesale', icon: Boxes, label: 'Wholesale', path: '/app/wholesale', wholesaleOnly: true },
+  { key: 'warehouse', icon: WarehouseIcon, label: 'Warehouse', path: '/app/warehouse', wholesaleOnly: true },
   { key: 'transactions', icon: Receipt, label: 'Transactions', path: '/app/transactions' },
   { key: 'petty_cash', icon: PiggyBank, label: 'Petty Cash & Expenses', path: '/app/petty-cash' },
   { key: 'refund_audit', icon: ShieldAlert, label: 'Refund Auditing', path: '/app/refund-audit' },

@@ -108,6 +108,8 @@ export const PERMISSION_GROUPS = [
       { key: 'customers.manage',    label: 'Edit customers' },
       { key: 'wholesale.view',      label: 'Wholesale (price lists & trade accounts)', nav: 'wholesale' },
       { key: 'wholesale.manage',    label: 'Manage price lists & record payments' },
+      { key: 'warehouse.view',      label: 'Open Warehouse module',       nav: 'warehouse' },
+      { key: 'warehouse.manage',    label: 'Manage warehouse operations' },
       { key: 'statements.view',     label: 'Customer statements',         nav: 'statements' },
       { key: 'quotations.view',     label: 'Quotations',                  nav: 'quotations' },
       { key: 'invoicing.view',      label: 'Invoices',                    nav: 'invoicing' },

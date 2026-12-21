@@ -1142,6 +1142,74 @@ export async function updateWriteOffStatus(id, status) {
   if (error) throw error
 }
 
+// ─── Warehouse module (Wholesale Mode: WMS) ──────────────────────────────────
+
+// Small uniform helpers: every warehouse register is a tenant-scoped
+// table with the same CRUD shape, so the page components share these.
+async function whFetch(tenantId, table, { order = 'created_at', desc = true, limit = 200, select = '*' } = {}) {
+  const { data, error } = await supabase
+    .from(table).select(select).eq('tenant_id', tenantId)
+    .order(order, { ascending: !desc }).limit(limit)
+  if (error) return []
+  return data || []
+}
+async function whInsert(tenantId, table, row) {
+  const { error } = await supabase.from(table).insert({ tenant_id: tenantId, ...row })
+  if (error) throw error
+}
+async function whUpdate(table, id, updates) {
+  const { error } = await supabase.from(table).update({ ...updates, updated_at: new Date().toISOString() }).eq('id', id)
+  if (error) throw error
+}
+
+export const fetchWarehouseLocations = (t) => whFetch(t, 'warehouse_locations', { order: 'zone', desc: false })
+export const saveWarehouseLocation   = (t, r) => whInsert(t, 'warehouse_locations', r)
+export const updateWarehouseLocation = (id, u) => whUpdate('warehouse_locations', id, u)
+
+export const fetchFleetVehicles = (t) => whFetch(t, 'fleet_vehicles', { order: 'reg_no', desc: false })
+export const saveFleetVehicle   = (t, r) => whInsert(t, 'fleet_vehicles', r)
+export const updateFleetVehicle = (id, u) => whUpdate('fleet_vehicles', id, u)
+
+export const fetchServiceRecords = (t, vehicleId) =>
+  whFetch(t, 'fleet_service_records', { order: 'service_date', select: '*, users(name)' })
+    .then(rows => vehicleId ? rows.filter(r => r.vehicle_id === vehicleId) : rows)
+export const saveServiceRecord = (t, r) => whInsert(t, 'fleet_service_records', r)
+
+export const fetchDrivers  = (t) => whFetch(t, 'drivers', { order: 'name', desc: false })
+export const saveDriver    = (t, r) => whInsert(t, 'drivers', r)
+export const updateDriver  = (id, u) => whUpdate('drivers', id, u)
+
+export const fetchEquipmentLogs = (t, vehicleId) =>
+  whFetch(t, 'equipment_logs', { order: 'log_date', select: '*, users(name)' })
+    .then(rows => vehicleId ? rows.filter(r => r.vehicle_id === vehicleId) : rows)
+export const saveEquipmentLog = (t, r) => whInsert(t, 'equipment_logs', r)
+
+export const fetchGateLog = (t) => whFetch(t, 'gate_log', { select: '*, users(name)' })
+export const saveGateLog  = (t, r) => whInsert(t, 'gate_log', r)
+
+export const fetchSheqChecks = (t) => whFetch(t, 'sheq_checks', { order: 'checked_at', select: '*, users(name)' })
+export const saveSheqCheck   = (t, r) => whInsert(t, 'sheq_checks', r)
+
+export const fetchTimesheets = (t) => whFetch(t, 'shift_timesheets', { order: 'work_date', select: '*, users(name)' })
+export const saveTimesheet   = (t, r) => whInsert(t, 'shift_timesheets', r)
+export const updateTimesheet = (id, u) => whUpdate('shift_timesheets', id, u)
+
+export const fetchStaffIssues = (t) => whFetch(t, 'staff_issues', { select: '*, users:issued_by(name)' })
+
+export async function issueStaffGoods(tenantId, { productId, qty, recipientId, recipientName, signature, note }) {
+  const { data, error } = await supabase.rpc('issue_staff_goods', {
+    p_tenant_id: tenantId, p_product_id: productId, p_qty: qty,
+    p_recipient_id: recipientId || null, p_recipient_name: recipientName,
+    p_signature: signature, p_note: note || null,
+  })
+  if (error) throw error
+  return data
+}
+
+export const fetchLoadUnits = (t) => whFetch(t, 'load_units', { order: 'unit_type', desc: false, select: '*, customers(name), warehouse_locations(zone, bay, slot)' })
+export const saveLoadUnit   = (t, r) => whInsert(t, 'load_units', r)
+export const updateLoadUnit = (id, u) => whUpdate('load_units', id, u)
+
 // ─── Stock Take (physical count vs system count) ──────────────────────────
 
 export async function fetchStockTakes(tenantId) {
