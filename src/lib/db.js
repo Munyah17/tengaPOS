@@ -1978,6 +1978,15 @@ export async function fetchReportMetrics(tenantId, { startDate, endDate } = {}) 
       .lte('orders.created_at', periodEnd),
   ])
 
+  // Surface query failures instead of zeroing them out: every report metric
+  // sums these rows, so a swallowed PostgREST/RLS error renders as "No sales
+  // data yet" -- indistinguishable from a genuinely empty ledger (live
+  // incident, Dec 2026). Throwing lets the page show its error+retry state
+  // and lets withOfflineCache fall back to the last good fetch.
+  for (const res of [mtdTx, monthlyTx, branchTx, productsSoldRes]) {
+    if (res.error) throw res.error
+  }
+
   const mtd = mtdTx.data ?? []
   const allTx = monthlyTx.data ?? []
   const branchRows = branchTx.data ?? []
@@ -2157,6 +2166,12 @@ export async function fetchDashboardMetrics(tenantId) {
       .eq('orders.tenant_id', tenantId)
       .gte('orders.created_at', weekStart.toISOString()),
   ])
+
+  // Same no-silent-zeros rule as fetchReportMetrics: a swallowed query error
+  // reads as an empty dashboard, which is wrong and undiagnosable.
+  for (const res of [txRes, weekTxRes, productRes, staffRes, recentRes, itemsRes]) {
+    if (res.error) throw res.error
+  }
 
   const txs = txRes.data ?? []
   const weekTxs = weekTxRes.data ?? []
@@ -2338,6 +2353,10 @@ export async function fetchMyDashboardMetrics(tenantId, userId) {
       .order('created_at', { ascending: false })
       .limit(5),
   ])
+
+  for (const res of [txRes, weekTxRes, recentRes]) {
+    if (res.error) throw res.error
+  }
 
   const txs = txRes.data ?? []
   const weekTxs = weekTxRes.data ?? []
