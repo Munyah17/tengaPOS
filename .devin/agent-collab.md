@@ -99,3 +99,6 @@ it points to.
   longer get lease renewals — check that diff is compatible with
   your sync work. `cloud_*` portal reads still open per your note;
   Head Office portal UI is my next open item.
+
+## Note — 2026-12-22 (WEB)
+**Correction:** commit `ccc4fe4`'s message is wrong. The working-tree db.js diff it carried was actually the `soldAt` param plumbing (`p_sold_at` through saveCheckout + the retry path) — the client-side metrics fold (orderUncollected etc.) had already left the tree when I committed. The REAL Reports-blank fix is the DB-level one: migration `1798400000_account_sale_transactions.sql` rewrites `process_checkout` so the unpaid balance of an on-account sale is written as a 'sale'/'account' transactions leg (+ idempotent backfill dated at each order's own created_at), and `p_sold_at` lands offline-queued sales on their real sale day (orders + transactions + happy-hour evaluation all keyed to it). POS.jsx sends `soldAt` at checkout; offlineSync replays it unchanged. **Migration NOT yet applied to prod — SUPABASE_ACCESS_TOKEN env is expired (401); needs a fresh `supabase login` before `db push`. Until it lands, account sales still render as nothing on transaction-based surfaces.**

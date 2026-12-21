@@ -622,6 +622,10 @@ export default function POS() {
         salespersonEmployeeNo: salespersonEmployeeNo || null,
         discountAuthId: cart.discountAuthId || null,
         customerDetails,
+        // Frozen at checkout time — if this sale gets queued offline and
+        // synced days later, it still records against today, not the sync
+        // day (process_checkout's p_sold_at, migration 1798400000).
+        soldAt: new Date().toISOString(),
       }
 
       // navigator.onLine is only a hint, not ground truth, it's well known
