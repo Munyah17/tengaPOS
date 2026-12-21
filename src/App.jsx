@@ -30,6 +30,7 @@ const RefundAudit = lazy(() => import('@/pages/RefundAudit'))
 const Security = lazy(() => import('@/pages/Security'))
 const DiscountReviews = lazy(() => import('@/pages/DiscountReviews'))
 const Orders = lazy(() => import('@/pages/Orders'))
+const Sales = lazy(() => import('@/pages/Sales'))
 const Prescriptions = lazy(() => import('@/pages/Prescriptions'))
 const Doctors = lazy(() => import('@/pages/Doctors'))
 const Insurers = lazy(() => import('@/pages/Insurers'))
@@ -269,6 +270,7 @@ export default function App() {
             <Route path="reorder" element={<RequireNav navKey="reorder"><Reorder /></RequireNav>} />
             <Route path="cash-up" element={<RequireNav navKey="cash_up"><CashUp /></RequireNav>} />
             <Route path="orders" element={<RequireNav navKey="orders"><Orders /></RequireNav>} />
+            <Route path="sales" element={<RequireNav navKey="sales"><Sales /></RequireNav>} />
             <Route path="prescriptions" element={<RequireNav navKey="prescriptions"><Prescriptions /></RequireNav>} />
             <Route path="doctors" element={<RequireNav navKey="doctors"><Doctors /></RequireNav>} />
             <Route path="insurers" element={<RequireNav navKey="insurers"><Insurers /></RequireNav>} />

@@ -46,6 +46,12 @@ export const PERMISSION_GROUPS = [
     perms: [
       { key: 'orders.view',         label: 'View orders',                 nav: 'orders' },
       { key: 'orders.manage',       label: 'Update order status' },
+      // Staff with just sales.view see only their own sales; view_all is
+      // the explicit "let this person see everyone's" grant, manage adds
+      // the vendor-level row actions (re-print, delete).
+      { key: 'sales.view',          label: 'View sales',                  nav: 'sales' },
+      { key: 'sales.view_all',      label: 'See every staff member\'s sales' },
+      { key: 'sales.manage',        label: 'Re-print & delete sales' },
       { key: 'bar_tabs.view',       label: 'Bar Mode (tabs, door, happy hour)', nav: 'bar_tabs' },
       { key: 'kitchen.view',        label: 'Kitchen display',             nav: 'kitchen' },
       { key: 'job_cards.view',      label: 'Job cards',                   nav: 'job_cards' },

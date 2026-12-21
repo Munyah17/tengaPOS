@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard, ShoppingCart, ClipboardList, BarChart3, Package, Users, ListTodo,
+  BadgeDollarSign,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { navKeysForUser } from '@/lib/permissions'
@@ -15,6 +16,7 @@ const ITEM_DEFS = {
   dashboard: { icon: LayoutDashboard, label: 'Dashboard', path: '/app/dashboard' },
   pos: { icon: ShoppingCart, label: 'POS', path: '/app/pos' },
   orders: { icon: ClipboardList, label: 'Orders', path: '/app/orders' },
+  sales: { icon: BadgeDollarSign, label: 'Sales', path: '/app/sales' },
   reports: { icon: BarChart3, label: 'Reports', path: '/app/reports' },
   inventory: { icon: Package, label: 'Products', path: '/app/inventory' },
   staff: { icon: Users, label: 'Staff', path: '/app/staff' },
@@ -24,7 +26,7 @@ const ITEM_DEFS = {
 // Ranked by how often a role actually reaches for it -- each role's bar is
 // the first 4 of these it's actually allowed to see (NAV_PERMISSIONS),
 // so it degrades gracefully instead of needing a hand-written list per role.
-const PRIORITY = ['dashboard', 'pos', 'orders', 'reports', 'inventory', 'staff', 'tasks']
+const PRIORITY = ['dashboard', 'pos', 'orders', 'reports', 'sales', 'inventory', 'staff', 'tasks']
 
 export default function BottomNav() {
   const { role, profile } = useAuthStore()

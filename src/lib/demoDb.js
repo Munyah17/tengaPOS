@@ -86,6 +86,7 @@ export async function fetchOrders(_tenantId, filters = {}) {
   if (filters.posMode) rows = rows.filter((o) => o.pos_mode === filters.posMode)
   if (filters.status) rows = rows.filter((o) => o.status === filters.status)
   if (filters.notStatus) rows = rows.filter((o) => o.status !== filters.notStatus)
+  if (filters.servedBy) rows = rows.filter((o) => o.served_by === filters.servedBy)
   if (filters.fromDate) rows = rows.filter((o) => o.created_at >= filters.fromDate)
   if (filters.toDate) rows = rows.filter((o) => o.created_at <= filters.toDate)
   return [...rows].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
@@ -95,9 +96,11 @@ export async function deleteOrder(orderId) {
   store().deleteOrderRow(orderId)
 }
 
-export async function fetchTransactions() {
+export async function fetchTransactions(_tenantId, filters = {}) {
   const s = store()
   return [...s.transactions]
+    .filter((t) => (!filters.fromDate || t.created_at >= filters.fromDate)
+      && (!filters.toDate || t.created_at <= filters.toDate))
     .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
     .map((t) => {
       const order = s.orders.find((o) => o.id === t.order_id)

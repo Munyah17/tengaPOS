@@ -532,16 +532,23 @@ export async function declinePaymentSession(sessionId, userId, note = '') {
 
 // ─── Orders ──────────────────────────────────────────────────────────────────
 
+// The embedded select here is the page-canonical shape -- Orders.jsx's
+// realtime INSERT handler re-selects the same string so rows that arrive
+// over the socket render identically to rows from the initial fetch.
+export const ORDERS_PAGE_SELECT =
+  '*, order_items(*, products(category_id, attributes, categories(name))), users(name), transactions(type, method, created_at)'
+
 export async function fetchOrders(tenantId, filters = {}) {
   let q = supabase
     .from('orders')
-    .select('*, order_items(*, products(category_id, attributes, categories(name))), users(name)')
+    .select(ORDERS_PAGE_SELECT)
     .eq('tenant_id', tenantId)
     .order('created_at', { ascending: false })
 
   if (filters.posMode) q = q.eq('pos_mode', filters.posMode)
   if (filters.status) q = q.eq('status', filters.status)
   if (filters.notStatus) q = q.neq('status', filters.notStatus)
+  if (filters.servedBy) q = q.eq('served_by', filters.servedBy)
   if (filters.fromDate) q = q.gte('created_at', filters.fromDate)
   if (filters.toDate) q = q.lte('created_at', filters.toDate)
   // The 200-row cap only makes sense for unbounded callers (Orders.jsx,
@@ -566,14 +573,22 @@ export async function deleteOrder(orderId) {
 
 // ─── Transactions ─────────────────────────────────────────────────────────────
 
-export async function fetchTransactions(tenantId) {
-  const { data, error } = await supabase
+export async function fetchTransactions(tenantId, filters = {}) {
+  let q = supabase
     .from('transactions')
     .select('*, orders(order_no, subtotal, tax_amount, total, order_items(product_id, name, qty, unit_price)), users(name), branches(name)')
     .eq('tenant_id', tenantId)
     .is('archived_at', null)
     .order('created_at', { ascending: false })
-    .limit(500)
+
+  if (filters.fromDate) q = q.gte('created_at', filters.fromDate)
+  if (filters.toDate) q = q.lte('created_at', filters.toDate)
+  // Same rule as fetchOrders: the cap protects unbounded callers only --
+  // a selected date range bounds the result itself, otherwise rows fall
+  // silently out of the very window the user asked for.
+  if (!filters.fromDate && !filters.toDate) q = q.limit(500)
+
+  const { data, error } = await q
   if (error) throw error
   return data
 }

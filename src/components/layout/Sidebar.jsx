@@ -6,7 +6,7 @@ import {
   Store, Receipt, Cpu, X, Sparkles, CreditCard, BriefcaseBusiness, FileText, Inbox, Calculator,
   Wrench, Car, HardHat, FileSignature, Factory, Pill, ShieldCheck, FileBarChart, Landmark, Hammer,
   ClipboardCheck, Wallet, ShieldAlert, PackagePlus, Stethoscope, Building2, CalendarClock, Glasses,
-  DoorOpen, Percent, Monitor, SlidersHorizontal, Wine, PiggyBank, Boxes,
+  DoorOpen, Percent, Monitor, SlidersHorizontal, Wine, PiggyBank, Boxes, BadgeDollarSign,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useThemeStore } from '@/stores/themeStore'
@@ -23,6 +23,7 @@ const ALL_NAV_ITEMS = [
   { key: 'reorder', icon: PackagePlus, label: 'Reorder Suggestions', path: '/app/reorder' },
   { key: 'cash_up', icon: Wallet, label: 'Cash-Up', path: '/app/cash-up' },
   { key: 'orders', icon: ClipboardList, label: 'Orders', path: '/app/orders' },
+  { key: 'sales', icon: BadgeDollarSign, label: 'Sales', path: '/app/sales' },
   { key: 'kitchen', icon: ChefHat, label: 'Kitchen', path: '/app/kitchen', restaurantOnly: true },
   { key: 'job_cards', icon: Wrench, label: 'Job Cards', path: '/app/job-cards', workshopOnly: true },
   { key: 'vehicle_registry', icon: Car, label: 'Vehicle Registry', path: '/app/vehicle-registry', workshopOnly: true },

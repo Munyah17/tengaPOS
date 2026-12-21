@@ -29,6 +29,9 @@ export const sendReceiptViaWhatsApp = pick('sendReceiptViaWhatsApp')
 export const saveCheckout = pick('saveCheckout')
 export const fetchOrders = pick('fetchOrders')
 export const deleteOrder = pick('deleteOrder')
+// Page-canonical orders select -- a constant, not a function, so it isn't
+// demo-branched; demo rows satisfy the same shape.
+export const ORDERS_PAGE_SELECT = realDb.ORDERS_PAGE_SELECT
 export const fetchTransactions = pick('fetchTransactions')
 export const fetchTransactionsInRange = pick('fetchTransactionsInRange')
 export const clearVoidedTransactions = pick('clearVoidedTransactions')

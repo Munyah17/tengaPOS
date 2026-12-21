@@ -174,19 +174,29 @@ export default function Transactions() {
   const canApprove = ['shop_manager', 'supervisor', 'vendor'].includes(role)
   const canValidate = role === 'vendor'
 
+  const fromISO = dateFrom ? combineDateAndTime(dateFrom, timeFrom, '00:00', 0).toISOString() : null
+  const toISO = dateTo ? combineDateAndTime(dateTo, timeTo, '23:59', 59.999).toISOString() : null
+
   useEffect(() => {
     if (!tenant?.id) return
-    seedFromOfflineCache(queryClient, ['transactions', tenant.id])
+    seedFromOfflineCache(queryClient, ['transactions', tenant.id, fromISO, toISO])
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenant?.id])
+  }, [tenant?.id, fromISO, toISO])
 
+  // The selected range is part of the query key and the fetch itself --
+  // before this, the query always pulled the newest 500 rows and the
+  // picker only filtered those, so any date older than the 500th row
+  // looked like it had no transactions.
   const transactionsQuery = useQuery({
-    queryKey: ['transactions', tenant?.id],
-    queryFn: withOfflineCache(['transactions', tenant?.id], async () => {
-      const rows = await fetchTransactions(tenant.id)
+    queryKey: ['transactions', tenant?.id, fromISO, toISO],
+    queryFn: withOfflineCache(['transactions', tenant?.id, fromISO, toISO], async () => {
+      const filters = { ...(fromISO ? { fromDate: fromISO } : {}), ...(toISO ? { toDate: toISO } : {}) }
+      const rows = await fetchTransactions(tenant.id, filters)
       return rows.map(t => ({
+        uid: t.id,
         id: t.reference || t.id,
         orderId: t.order_id,
+        type: t.type || 'sale',
         date: t.created_at,
         cashier: t.users?.name || '-',
         items: t.orders?.order_items?.reduce((s, i) => s + i.qty, 0) ?? '-',
@@ -349,7 +359,7 @@ export default function Transactions() {
     setDeletingId(t.orderId)
     try {
       await deleteOrder(t.orderId)
-      queryClient.setQueryData(['transactions', tenant?.id], (prev) => (prev || []).filter((x) => x.orderId !== t.orderId))
+      queryClient.invalidateQueries({ queryKey: ['transactions', tenant?.id] })
       toast.success('Transaction deleted')
     } catch (err) {
       toast.error(err.message || 'Failed to delete transaction')
@@ -492,7 +502,7 @@ export default function Transactions() {
                 </tr>
               ) : transactions.map((t) => (
                 <motion.tr
-                  key={t.id}
+                  key={t.uid}
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   className={`border-b transition-colors ${
@@ -501,7 +511,15 @@ export default function Transactions() {
                       : 'border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50'
                   }`}
                 >
-                  <td className="px-4 py-3 font-mono text-sm font-medium text-slate-900 dark:text-white">{t.id}</td>
+                  <td className="px-4 py-3 font-mono text-sm font-medium text-slate-900 dark:text-white">
+                    {t.id}
+                    {t.type === 'void' && (
+                      <span className="ml-1.5 rounded-full bg-red-100 px-1.5 py-0.5 font-sans text-[10px] font-bold uppercase text-red-700 dark:bg-red-900/40 dark:text-red-400">Void</span>
+                    )}
+                    {t.type === 'refund' && (
+                      <span className="ml-1.5 rounded-full bg-purple-100 px-1.5 py-0.5 font-sans text-[10px] font-bold uppercase text-purple-700 dark:bg-purple-900/40 dark:text-purple-400">Refund</span>
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{formatDateTime(t.date)}</td>
                   <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{t.cashier}</td>
                   <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{t.items}</td>

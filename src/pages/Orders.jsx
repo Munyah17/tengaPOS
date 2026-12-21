@@ -9,7 +9,7 @@ import { formatCurrency, formatDateTime } from '@/utils/formatters'
 import { combineDateAndTime } from '@/utils/dateRanges'
 import { useThemeStore } from '@/stores/themeStore'
 import { useAuthStore } from '@/stores/authStore'
-import { fetchOrders, deleteOrder } from '@/lib/dataLayer'
+import { fetchOrders, deleteOrder, ORDERS_PAGE_SELECT } from '@/lib/dataLayer'
 import { supabase } from '@/lib/supabase'
 import { loadWithOfflineCache } from '@/lib/offlineCache'
 import { useDayFilter } from '@/hooks/useDayFilter'
@@ -27,7 +27,7 @@ const exportColumns = [
   { header: 'Date', key: 'date' },
   { header: 'Customer', key: 'customer' },
   { header: 'Products', key: 'itemNames' },
-  { header: 'Type', key: 'categoryList' },
+  { header: 'Category', key: 'categoryList' },
   { header: 'Items', key: 'items' },
   { header: 'Status', key: 'status' },
   { header: 'Total', key: 'total' },
@@ -186,13 +186,21 @@ export default function Orders() {
   // keeps ticking even with no new realtime events
   const [, setClockTick] = useState(0)
 
+  const fromISO = dateFrom ? combineDateAndTime(dateFrom, timeFrom, '00:00', 0).toISOString() : null
+  const toISO = dateTo ? combineDateAndTime(dateTo, timeTo, '23:59', 59.999).toISOString() : null
+
   // Same live-sync pattern as Kitchen.jsx, previously this page only
   // fetched once on mount, so an order advancing through the kitchen
   // (received -> cooking -> ready) never reflected here without a manual
   // reload. Now both boards subscribe to the same table and stay in sync.
+  //
+  // The date filter is applied server-side in the fetch (not just client
+  // display): without that, picking an old date only filtered the newest
+  // 200 cached rows and orders looked like they were missing.
   useEffect(() => {
     if (!tenant?.id) return
-    const loadOrders = () => loadWithOfflineCache(['orders', tenant.id], () => fetchOrders(tenant.id), { onData: setRawOrders })
+    const filters = { ...(fromISO ? { fromDate: fromISO } : {}), ...(toISO ? { toDate: toISO } : {}) }
+    const loadOrders = () => loadWithOfflineCache(['orders', tenant.id], () => fetchOrders(tenant.id, filters), { onData: setRawOrders })
     loadOrders()
     window.addEventListener('tengapos:force-refresh', loadOrders)
 
@@ -205,7 +213,12 @@ export default function Orders() {
         filter: `tenant_id=eq.${tenant.id}`,
       }, (payload) => {
         if (payload.eventType === 'INSERT') {
-          supabase.from('orders').select('*, order_items(*), users(name)').eq('id', payload.new.id).single()
+          // Only pull in rows inside the range being viewed -- a fresh
+          // insert must not pop into a list filtered to last week.
+          const created = payload.new.created_at
+          if (fromISO && created < fromISO) return
+          if (toISO && created > toISO) return
+          supabase.from('orders').select(ORDERS_PAGE_SELECT).eq('id', payload.new.id).single()
             .then(({ data }) => { if (data) setRawOrders(prev => [data, ...prev]) })
         } else if (payload.eventType === 'UPDATE') {
           setRawOrders(prev => prev.map(o => o.id === payload.new.id ? { ...o, ...payload.new } : o))
@@ -221,7 +234,7 @@ export default function Orders() {
       clearInterval(clock)
       window.removeEventListener('tengapos:force-refresh', loadOrders)
     }
-  }, [tenant?.id])
+  }, [tenant?.id, fromISO, toISO])
 
   // Re-print builds a fresh ZimraReceipt straight from the stored order -
   // no re-running the sale, no touching stock/totals. Fiscal fields (QR,
@@ -239,7 +252,7 @@ export default function Orders() {
       tax: parseFloat(raw.tax_amount ?? 0),
       total: parseFloat(raw.total ?? order.total),
       discountAmount: parseFloat(raw.discount_amount ?? 0),
-      paymentMethod: raw.payment_method || order.method,
+      paymentMethod: order.method,
       date: raw.created_at,
       cashier: raw.users?.name || 'Cashier',
       vatEnabled: Number(raw.tax_amount) > 0,
@@ -297,8 +310,14 @@ export default function Orders() {
       categories,
       categoryList: categories.join(', '),
       total: parseFloat(o.total),
-      method: o.payment_method || '-',
+      // Payment method lives on transactions, not orders (process_checkout
+      // writes it there -- orders has no payment_method column). The
+      // sale-type row is authoritative; void/refund reversal transactions
+      // on the same order carry placeholder methods that must not win.
+      method: (o.transactions || []).find((t) => t.type === 'sale')?.method
+        || o.transactions?.[0]?.method || '-',
       status: o.status,
+      paymentStatus: o.payment_status || 'paid',
       _raw: o,
     }
   }), [rawOrders])
@@ -394,7 +413,7 @@ export default function Orders() {
           <table className="w-full min-w-[640px]">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900">
-                {['Receipt #', 'Date', 'Customer', 'Products', 'Type', 'Items', 'Status', 'Total', ''].map((h) => (
+                {['Receipt #', 'Date', 'Customer', 'Products', 'Category', 'Items', 'Status', 'Total', ''].map((h) => (
                   <th key={h} className="px-4 py-3 text-left text-xs font-semibold uppercase text-slate-500">{h}</th>
                 ))}
               </tr>
@@ -433,9 +452,17 @@ export default function Orders() {
                   </td>
                   <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{order.items}</td>
                   <td className="px-4 py-3">
-                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${order.status === 'completed' ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300' : 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300'}`}>
-                      {order.status}
-                    </span>
+                    <div className="flex flex-col items-start gap-1">
+                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${order.status === 'completed' ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300' : 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300'}`}>
+                        {order.status}
+                      </span>
+                      {order.paymentStatus === 'unpaid' && (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:bg-amber-900/40 dark:text-amber-400">On account</span>
+                      )}
+                      {order.paymentStatus === 'partial' && (
+                        <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-bold text-blue-700 dark:bg-blue-900/40 dark:text-blue-400">Part paid</span>
+                      )}
+                    </div>
                   </td>
                   <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-500">{formatCurrency(order.total)}</td>
                   <td className="px-4 py-3">
