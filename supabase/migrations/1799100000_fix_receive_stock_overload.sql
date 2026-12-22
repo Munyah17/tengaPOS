@@ -1,0 +1,14 @@
+-- Fix "Could not choose the best candidate function" on rpc('receive_stock').
+--
+-- 1798800000_stock_writeoffs.sql used CREATE OR REPLACE with an EXTENDED
+-- signature (p_expected_qty / p_damaged_qty / p_supplier_id). That does not
+-- replace the original 4-arg function -- it creates a second overload, so
+-- every call that sends only the four original args matches BOTH
+-- candidates and PostgREST refuses to pick one.
+--
+-- Every other signature-evolving migration drops or shims its stale
+-- overload (see 1786400000 for process_checkout, receipt_configs_*); this
+-- one missed it. The 7-arg function is the canonical implementation and
+-- all three extra params have defaults, so dropping the 4-arg overload
+-- keeps every existing call site working unchanged.
+DROP FUNCTION IF EXISTS public.receive_stock(UUID, UUID, NUMERIC, TEXT);
