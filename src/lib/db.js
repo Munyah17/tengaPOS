@@ -2061,6 +2061,20 @@ export async function unassignProductBranch(productId, branchId) {
 
 // ─── Reports metrics ──────────────────────────────────────────────────────────
 
+// A supabase-js request can hang without ever settling (stalled proxy,
+// wedged auth-lock, dead keep-alive connection) — React Query waits forever
+// and the page spins with no error to retry. Raced against a timeout so an
+// unsettleable request degrades to the error/cached-fallback path instead.
+// The underlying requests still complete in the background; only the
+// caller's wait is bounded.
+function withTimeout(promise, ms, label) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(`${label} timed out`)), ms)),
+  ])
+}
+const REPORT_QUERY_TIMEOUT_MS = 30000
+
 // Summary cards + branch breakdown respect the selected period (defaults to
 // month-to-date when no range is given); the 6-month trend chart stays a
 // fixed rolling window regardless, since it's a trend, not a period total.
@@ -2071,7 +2085,7 @@ export async function fetchReportMetrics(tenantId, { startDate, endDate } = {}) 
   const periodStart = startDate || mtdStart
   const periodEnd = endDate || now.toISOString()
 
-  const [mtdTx, monthlyTx, branchTx, productsSoldRes] = await Promise.all([
+  const [mtdTx, monthlyTx, branchTx, productsSoldRes] = await withTimeout(Promise.all([
     // Period summary (MTD by default, or the selected range)
     supabase
       .from('transactions')
@@ -2106,7 +2120,7 @@ export async function fetchReportMetrics(tenantId, { startDate, endDate } = {}) 
       .eq('orders.tenant_id', tenantId)
       .gte('orders.created_at', periodStart)
       .lte('orders.created_at', periodEnd),
-  ])
+  ]), REPORT_QUERY_TIMEOUT_MS, 'Report query')
 
   // Surface query failures instead of zeroing them out: every report metric
   // sums these rows, so a swallowed PostgREST/RLS error renders as "No sales
@@ -2252,7 +2266,7 @@ export async function fetchDashboardMetrics(tenantId) {
   const weekStart = new Date(todayStart)
   weekStart.setDate(weekStart.getDate() - 6)
 
-  const [txRes, weekTxRes, productRes, staffRes, recentRes, itemsRes] = await Promise.all([
+  const [txRes, weekTxRes, productRes, staffRes, recentRes, itemsRes] = await withTimeout(Promise.all([
     // Today's transactions, reference + order_id power the dashboard's
     // end-of-day "verify by receipt number" drill-down, and order_id lets
     // workshop mode tell job-card billings apart from counter sales.
@@ -2295,7 +2309,7 @@ export async function fetchDashboardMetrics(tenantId) {
       .select('name, qty, total, orders!inner(tenant_id, created_at)')
       .eq('orders.tenant_id', tenantId)
       .gte('orders.created_at', weekStart.toISOString()),
-  ])
+  ]), REPORT_QUERY_TIMEOUT_MS, 'Dashboard query')
 
   // Same no-silent-zeros rule as fetchReportMetrics: a swallowed query error
   // reads as an empty dashboard, which is wrong and undiagnosable.
@@ -2459,7 +2473,7 @@ export async function fetchMyDashboardMetrics(tenantId, userId) {
   const weekStart = new Date(todayStart)
   weekStart.setDate(weekStart.getDate() - 6)
 
-  const [txRes, weekTxRes, recentRes] = await Promise.all([
+  const [txRes, weekTxRes, recentRes] = await withTimeout(Promise.all([
     supabase
       .from('transactions')
       .select('amount, created_at')
@@ -2482,7 +2496,7 @@ export async function fetchMyDashboardMetrics(tenantId, userId) {
       .eq('status', 'completed')
       .order('created_at', { ascending: false })
       .limit(5),
-  ])
+  ]), REPORT_QUERY_TIMEOUT_MS, 'Dashboard query')
 
   for (const res of [txRes, weekTxRes, recentRes]) {
     if (res.error) throw res.error
