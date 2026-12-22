@@ -22,7 +22,7 @@ const ROLE_LABELS = {
   cashier: 'Cashier', shop_assistant: 'Shop Assistant', tech_support: 'Tech Support',
 }
 
-const BLANK = { name: '', location: '', address: '', phone: '', manager: '', status: 'active' }
+const BLANK = { name: '', location: '', address: '', phone: '', manager: '', status: 'active', refPrefix: '' }
 
 const HOSTING_MONTH_OPTIONS = [
   { value: 1, label: '1 month' },
@@ -529,13 +529,13 @@ export default function Branches() {
     setSaving(true)
     try {
       if (editing) {
-        const updated = await updateBranch(editing.id, { name: form.name, address: form.address, phone: form.phone, isActive: form.status === 'active' })
+        const updated = await updateBranch(editing.id, { name: form.name, address: form.address, phone: form.phone, isActive: form.status === 'active', refPrefix: form.refPrefix.trim() || null })
         setBranches(prev => prev.map(b => b.id === editing.id ? { ...b, ...updated, isMain: updated.is_main, status: updated.is_active ? 'active' : 'inactive' } : b))
         toast.success('Branch updated'); setEditing(null)
       } else if (branches.length === 0) {
         // First branch is always free, paid branches never reach
         // insertBranch (the DB trigger enforces this server-side too).
-        const created = await insertBranch(tenant.id, { name: form.name, address: form.address, phone: form.phone })
+        const created = await insertBranch(tenant.id, { name: form.name, address: form.address, phone: form.phone, refPrefix: form.refPrefix.trim() || null })
         setBranches(prev => [...prev, { ...created, isMain: false, status: 'active', location: created.address || '', manager: '', staff: 0, revenue: 0, expenses: 0, orders: 0, topProducts: [], inventory: [] }])
         toast.success('Branch added'); setShowNew(false)
       } else {
@@ -643,7 +643,7 @@ export default function Branches() {
   }
 
   const openEdit = (branch) => {
-    setForm({ name: branch.name, location: branch.location || branch.address || '', address: branch.address || '', phone: branch.phone || '', manager: branch.manager || '', status: branch.status || 'active' })
+    setForm({ name: branch.name, location: branch.location || branch.address || '', address: branch.address || '', phone: branch.phone || '', manager: branch.manager || '', status: branch.status || 'active', refPrefix: branch.ref_prefix || '' })
     setEditing(branch)
   }
 
@@ -916,6 +916,13 @@ export default function Branches() {
                 <option value="inactive">Inactive</option>
               </select>
             </div>
+          </div>
+          <div>
+            <label className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-300">Reference Prefix</label>
+            <input value={form.refPrefix} onChange={(e) => setForm({ ...form, refPrefix: e.target.value.toUpperCase() })}
+              placeholder={`e.g. B${branches.length + 1}`} maxLength={8}
+              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+            <p className="mt-1 text-xs text-slate-400">Starts every order/receipt number for this branch, e.g. B2-000123. Blank auto-assigns the next number. Existing receipts never change.</p>
           </div>
           <div>
             <label className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-300">Branch Manager</label>

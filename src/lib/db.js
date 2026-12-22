@@ -1932,6 +1932,7 @@ export async function insertBranch(tenantId, branch) {
       name: branch.name,
       address: branch.address || null,
       phone: branch.phone || null,
+      ref_prefix: branch.refPrefix || null,
       is_main: false,
       is_active: true,
     })
@@ -1948,6 +1949,7 @@ export async function updateBranch(id, updates) {
       name: updates.name,
       address: updates.address || null,
       phone: updates.phone || null,
+      ref_prefix: updates.refPrefix || null,
       is_active: updates.isActive !== undefined ? updates.isActive : true,
     })
     .eq('id', id)
