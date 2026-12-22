@@ -56,6 +56,15 @@ export function getPresetRange(key) {
   }
 }
 
+// Stable identity of a selected period, for query/cache keys. Presets that
+// run up to "now" have a different end on every call, so only the preset name
+// and its start (which rolls over with the day) identify them.
+export function getRangeKey(preset, range) {
+  if (!range) return [preset]
+  const key = [preset, range.start.toISOString()]
+  return preset === 'custom' ? [...key, range.end.toISOString()] : key
+}
+
 // Combines a yyyy-mm-dd date with an optional hh:mm time (falling back to
 // the given default, e.g. start-of-day/end-of-day) into a real Date.
 export function combineDateAndTime(dateStr, timeStr, fallbackTime, seconds) {

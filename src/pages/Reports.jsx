@@ -12,7 +12,7 @@ import DateInput, { TimeField } from '@/components/common/DateInput'
 import { fetchReportMetrics, fetchTransactionsInRange, auditSalesLedger, repairSalesLedger } from '@/lib/dataLayer'
 import { withOfflineCache, seedFromOfflineCache } from '@/lib/offlineCache'
 import { formatCurrency } from '@/utils/formatters'
-import { DATE_PRESETS, getPresetRange, combineDateAndTime } from '@/utils/dateRanges'
+import { DATE_PRESETS, getPresetRange, getRangeKey, combineDateAndTime } from '@/utils/dateRanges'
 import { exportToCSV, exportToExcel, exportToPDF } from '@/utils/exportUtils'
 import toast from 'react-hot-toast'
 
@@ -35,11 +35,6 @@ export default function Reports() {
   const accent = posMode === 'restaurant' ? '#22c55e' : '#3b82f6'
 
   const queryClient = useQueryClient()
-  useEffect(() => {
-    if (!tenant?.id) return
-    seedFromOfflineCache(queryClient, ['reportMetrics', tenant.id])
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenant?.id])
 
   // ─── Period selector for the summary cards / branch breakdown below ───
   const [reportPreset, setReportPreset] = useState('this_month')
@@ -53,7 +48,7 @@ export default function Reports() {
   // visibly cluttered; folded behind one "More" dropdown instead.
   const [morePresetOpen, setMorePresetOpen] = useState(false)
 
-  const reportRange = (() => {
+  const resolveReportRange = () => {
     if (reportPreset === 'custom') {
       if (!reportCustomStart || !reportCustomEnd) return null
       const start = combineDateAndTime(reportCustomStart, reportCustomStartTime, '00:00', 0)
@@ -61,17 +56,29 @@ export default function Reports() {
       return { start, end }
     }
     return getPresetRange(reportPreset)
-  })()
+  }
+  const reportRange = resolveReportRange()
 
+  // Preset ranges end at "now", so the raw end timestamp must stay out of the
+  // key: it changed on every render, so each completed fetch re-rendered into
+  // a brand-new query and the page refetched forever (live incident, Dec
+  // 2026). "Now" is resolved inside the queryFn instead, at fetch time.
+  const metricsKey = ['reportMetrics', tenant?.id, ...getRangeKey(reportPreset, reportRange)]
   const metricsQuery = useQuery({
-    queryKey: ['reportMetrics', tenant?.id, reportRange?.start?.toISOString(), reportRange?.end?.toISOString()],
-    queryFn: withOfflineCache(
-      ['reportMetrics', tenant?.id, reportRange?.start?.toISOString(), reportRange?.end?.toISOString()],
-      () => fetchReportMetrics(tenant.id, reportRange ? { startDate: reportRange.start.toISOString(), endDate: reportRange.end.toISOString() } : {}),
-    ),
+    queryKey: metricsKey,
+    queryFn: withOfflineCache(metricsKey, () => {
+      const { start, end } = resolveReportRange()
+      return fetchReportMetrics(tenant.id, { startDate: start.toISOString(), endDate: end.toISOString() })
+    }),
     enabled: !!tenant?.id && !!reportRange,
     staleTime: 60000,
   })
+  const metricsKeyId = metricsKey.join(':')
+  useEffect(() => {
+    if (!tenant?.id || !reportRange) return
+    seedFromOfflineCache(queryClient, metricsKey)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [metricsKeyId])
   const metrics = metricsQuery.data || null
   const loading = metricsQuery.isLoading
 

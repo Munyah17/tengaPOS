@@ -2620,6 +2620,14 @@ export async function saveStaffAllowances(tenantId, userId, rows) {
   if (error) throw error
 }
 
+// Server-side counterpart of the localStorage onboarding flag -- survives
+// cache clears, new browsers and new devices so the tour truly is once
+// per user. users_own_profile RLS covers the self-update.
+export async function setOnboardingSeen(userId) {
+  const { error } = await supabase.from('users').update({ onboarding_seen: true }).eq('id', userId)
+  if (error) throw error
+}
+
 export async function updateStaffPay(userId, { employmentType, payType, basePay, details }) {
   const update = { employment_type: employmentType, pay_type: payType, base_pay: basePay, updated_at: new Date().toISOString() }
   // Payslip identity block (Zim standard) -- bank account is where net
