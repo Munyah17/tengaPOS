@@ -8,7 +8,7 @@ import {
   fetchStaffPayroll, updateStaffPay, saveStaffAllowances,
   fetchPayrollRuns, fetchPayrollEntries,
   savePayrollRun, deletePayrollRun, updatePayrollRunStatus,
-  fetchPayrollSettings, savePayrollSettings, PAYROLL_FEATURE_DEFAULTS,
+  fetchPayrollSettings, savePayrollSettings, PAYROLL_FEATURE_DEFAULTS, PAYROLL_CONFIG_DEFAULTS,
   fetchPayrollAdvances, createPayrollAdvance, repayPayrollAdvance, cancelPayrollAdvance,
 } from '@/lib/db'
 import { exportToCSV } from '@/utils/exportUtils'
@@ -52,6 +52,24 @@ const FEATURE_LABELS = {
   pension:    { label: 'Pension',           desc: 'Additional pension deduction beyond NSSA' },
 }
 
+// Per-element parameters on the same settings tab. Elements not listed
+// here (bonus/claims/hourly) carry no extra knobs -- the toggle is their
+// whole config. Blank number = unconstrained.
+const CONFIG_FIELDS = {
+  overtime:  [{ key: 'rate',       label: 'Multiplier',          hint: '× base rate',            step: '0.05', min: '1' }],
+  allowances:[{ key: 'types',      label: 'Allowance types',     hint: 'comma separated',        type: 'text' }],
+  per_diem:  [{ key: 'rate',       label: 'Default daily rate',  hint: '$ per day',              step: '0.01', min: '0' }],
+  advances:  [{ key: 'maxPercent', label: 'Cap per advance',     hint: '% of base pay, blank = no cap', step: '1', min: '1', max: '100' }],
+  ewa:       [{ key: 'maxPercent', label: 'Max draw',            hint: '% of base pay',          step: '1', min: '1', max: '100' }],
+  pension:   [{ key: 'rate',       label: 'Contribution rate',   hint: '% of gross, blank = manual', step: '0.5', min: '0', max: '100' }],
+}
+
+const allowanceTypeList = (config) => {
+  const t = config.allowances?.types
+  const list = Array.isArray(t) ? t : String(t || '').split(',').map((s) => s.trim()).filter(Boolean)
+  return list.length ? list : ALLOWANCE_PRESETS
+}
+
 const ADV_STATUS = {
   outstanding: { label: 'Outstanding', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
   repaid:      { label: 'Repaid',      cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
@@ -63,7 +81,7 @@ const firstOfMonth   = toLocalDateStr(new Date(new Date().getFullYear(), new Dat
 const currentMonthLabel = new Date().toLocaleString('default', { month: 'long', year: 'numeric' })
 
 // ── Pay Rate Row ───────────────────────────────────────────────────────────────
-function PayRateRow({ member, onSaved, features, tenantId }) {
+function PayRateRow({ member, onSaved, features, config, tenantId }) {
   const [editing, setSaving_] = useState(false)
   const [saving, setSaving]   = useState(false)
   const [form, setForm] = useState({
@@ -221,7 +239,7 @@ function PayRateRow({ member, onSaved, features, tenantId }) {
                   </div>
                 ))}
                 <datalist id={`allowance-presets-${member.id}`}>
-                  {ALLOWANCE_PRESETS.map(p => <option key={p} value={p} />)}
+                  {allowanceTypeList(config).map(p => <option key={p} value={p} />)}
                 </datalist>
               </div>
               <button onClick={() => setAllowances(prev => [...prev, { label: '', amount: '', is_active: true }])}
@@ -269,6 +287,7 @@ export default function HR() {
 
   // ── settings + advances
   const [features, setFeatures]   = useState(PAYROLL_FEATURE_DEFAULTS)
+  const [config, setConfig]       = useState(PAYROLL_CONFIG_DEFAULTS)
   const [featSaving, setFeatSave] = useState(false)
   const [advances, setAdvances]   = useState([])
   const [advLoading, setAdvLoad]  = useState(false)
@@ -330,7 +349,7 @@ export default function HR() {
 
   const loadSettings = () => {
     if (!tenant?.id) return
-    fetchPayrollSettings(tenant.id).then(setFeatures).catch(() => {})
+    fetchPayrollSettings(tenant.id).then(({ features: f, config: c }) => { setFeatures(f); setConfig(c) }).catch(() => {})
   }
 
   const loadAdvances = () => {
@@ -481,7 +500,19 @@ export default function HR() {
   const handleSaveFeatures = async () => {
     setFeatSave(true)
     try {
-      await savePayrollSettings(tenant.id, user.id, features)
+      // Allowance types are edited as a comma-separated string; store the
+      // parsed array so the staff-allowance datalist gets clean values.
+      const cfg = {
+        ...config,
+        allowances: {
+          ...config.allowances,
+          types: Array.isArray(config.allowances?.types)
+            ? config.allowances.types
+            : String(config.allowances?.types || '').split(',').map((s) => s.trim()).filter(Boolean),
+        },
+      }
+      await savePayrollSettings(tenant.id, user.id, features, cfg)
+      setConfig(cfg)
       toast.success('Payroll settings saved')
     } catch {
       toast.error('Failed to save settings — is the migration applied?')
@@ -497,6 +528,14 @@ export default function HR() {
     // If only EWA is enabled the select hides 'advance' -- coerce so a
     // stale form value can't sneak a disabled kind through.
     const kind = features.advances === false && features.ewa ? 'ewa' : advForm.kind
+    // Configured cap (% of base pay) per kind -- blank means unconstrained.
+    const member = staff.find((m) => m.id === advForm.user_id)
+    const pct = kind === 'ewa' ? config.ewa?.maxPercent : config.advances?.maxPercent
+    const cap = pct ? (parseFloat(member?.base_pay) || 0) * Number(pct) / 100 : null
+    if (cap && parseFloat(advForm.amount) > cap) {
+      toast.error(`${kind === 'ewa' ? 'EWA draw' : 'Advance'} exceeds the configured ${pct}% cap (${formatCurrency(cap)} of ${member?.name || 'the employee'}'s base pay)`)
+      return
+    }
     try {
       await createPayrollAdvance(tenant.id, user.id, { ...advForm, kind })
       toast.success(kind === 'ewa' ? 'EWA draw recorded' : 'Advance recorded')
@@ -626,7 +665,7 @@ export default function HR() {
                 ) : staff.length === 0 ? (
                   <tr><td colSpan={6} className="py-16 text-center text-sm text-slate-400">No staff found, add staff in Staff Management first.</td></tr>
                 ) : staff.map(m => (
-                  <PayRateRow key={m.id} member={m} features={features} tenantId={tenant.id}
+                  <PayRateRow key={m.id} member={m} features={features} config={config} tenantId={tenant.id}
                     onSaved={(id, form) => setStaff(s => s.map(x => x.id === id ? { ...x, ...form } : x))} />
                 ))}
               </tbody>
@@ -755,13 +794,24 @@ export default function HR() {
                                 <div className="mt-2 flex flex-wrap gap-1.5">
                                   {(kind === 'earnings' ? EARNING_PRESETS : DEDUCTION_PRESETS)
                                     .filter(p => features[p.key] !== false)
-                                    .map(p => (
-                                      <button key={p.key}
-                                        onClick={() => updateEntry(i, kind, [...(e[kind] || []), { label: p.label, amount: '' }])}
-                                        className="rounded-full border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-500 hover:border-brand-300 hover:text-brand-600 dark:border-slate-700 dark:text-slate-400">
-                                        + {p.label}
-                                      </button>
-                                    ))}
+                                    .map(p => {
+                                      // Config-driven labels + prefills:
+                                      // overtime shows its multiplier, per
+                                      // diem its daily rate, pension
+                                      // prefills rate% of the entry gross.
+                                      let label = p.label
+                                      let amount = ''
+                                      if (p.key === 'overtime' && config.overtime?.rate) label = `Overtime (${config.overtime.rate}×)`
+                                      if (p.key === 'per_diem' && config.per_diem?.rate) label = `Per Diem (${formatCurrency(config.per_diem.rate)}/day)`
+                                      if (p.key === 'pension' && config.pension?.rate) amount = (entryGross(e) * Number(config.pension.rate) / 100).toFixed(2)
+                                      return (
+                                        <button key={p.key}
+                                          onClick={() => updateEntry(i, kind, [...(e[kind] || []), { label: p.label, amount }])}
+                                          className="rounded-full border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-500 hover:border-brand-300 hover:text-brand-600 dark:border-slate-700 dark:text-slate-400">
+                                          + {label}
+                                        </button>
+                                      )
+                                    })}
                                   {kind === 'deductions' && outstandingByUser[e.user_id] > 0 && (features.advances !== false || features.ewa) && (
                                     <button
                                       onClick={() => updateEntry(i, 'deductions', [...(e.deductions || []), { label: 'Advance Recovery', amount: outstandingByUser[e.user_id].toFixed(2) }])}
@@ -960,6 +1010,16 @@ export default function HR() {
               <input type="text" value={advForm.reason} placeholder="Reason (optional)"
                 onChange={e => setAdvForm(f => ({ ...f, reason: e.target.value }))} className={inp} />
             </div>
+            {(() => {
+              const member = staff.find((m) => m.id === advForm.user_id)
+              const pct = advForm.kind === 'ewa' ? config.ewa?.maxPercent : config.advances?.maxPercent
+              const cap = member && pct ? (parseFloat(member.base_pay) || 0) * Number(pct) / 100 : null
+              return cap ? (
+                <p className="mt-2 text-xs text-slate-500">
+                  Cap for {member.name}: {formatCurrency(cap)} ({pct}% of base pay — set in Payroll elements)
+                </p>
+              ) : null
+            })()}
             <button onClick={handleCreateAdvance}
               className="mt-4 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700">
               Record
@@ -1026,16 +1086,35 @@ export default function HR() {
           </p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {Object.entries(FEATURE_LABELS).map(([key, f]) => (
-              <label key={key}
-                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${features[key] !== false ? 'border-brand-300 bg-brand-50/50 dark:border-brand-800 dark:bg-brand-900/10' : 'border-slate-200 dark:border-slate-700'}`}>
-                <input type="checkbox" checked={features[key] !== false}
-                  onChange={e => setFeatures(prev => ({ ...prev, [key]: e.target.checked }))}
-                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600" />
-                <span>
-                  <span className="block text-sm font-semibold text-slate-900 dark:text-white">{f.label}</span>
-                  <span className="block text-xs text-slate-500">{f.desc}</span>
-                </span>
-              </label>
+              <div key={key}
+                className={`rounded-xl border p-3 transition-colors ${features[key] !== false ? 'border-brand-300 bg-brand-50/50 dark:border-brand-800 dark:bg-brand-900/10' : 'border-slate-200 dark:border-slate-700'}`}>
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input type="checkbox" checked={features[key] !== false}
+                    onChange={e => setFeatures(prev => ({ ...prev, [key]: e.target.checked }))}
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600" />
+                  <span>
+                    <span className="block text-sm font-semibold text-slate-900 dark:text-white">{f.label}</span>
+                    <span className="block text-xs text-slate-500">{f.desc}</span>
+                  </span>
+                </label>
+                {features[key] !== false && (CONFIG_FIELDS[key] || []).map((field) => {
+                  const raw = config[key]?.[field.key]
+                  const value = Array.isArray(raw) ? raw.join(', ') : (raw ?? '')
+                  return (
+                    <div key={field.key} className="mt-2 pl-7">
+                      <label className="mb-0.5 block text-[10px] font-medium text-slate-500">
+                        {field.label} <span className="text-slate-400">— {field.hint}</span>
+                      </label>
+                      <input
+                        type={field.type || 'number'} value={value}
+                        step={field.step} min={field.min} max={field.max}
+                        onChange={e => setConfig(prev => ({ ...prev, [key]: { ...prev[key], [field.key]: e.target.value } }))}
+                        className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                      />
+                    </div>
+                  )
+                })}
+              </div>
             ))}
           </div>
           <p className="mt-4 text-xs text-slate-400">

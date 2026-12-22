@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase'
 import { generateReceiptNumber, generateDocNumber, parseOptionalNumber, parseOptionalMoney } from '@/utils/formatters'
 import { isStaleJwtError, refreshSessionOnce } from '@/lib/authRetry'
 import { generateUUID } from '@/lib/uuid'
+import { fetchAllRows } from '@/lib/pagedRead'
 
 // process_checkout errors matching one of these are things the cashier can
 // actually do something about (re-check stock, get a manager, re-scan an
@@ -542,27 +543,31 @@ export async function declinePaymentSession(sessionId, userId, note = '') {
 export const ORDERS_PAGE_SELECT =
   '*, order_items(*, products(category_id, attributes, categories(name))), users(name), transactions(type, method, created_at)'
 
-export async function fetchOrders(tenantId, filters = {}) {
-  let q = supabase
-    .from('orders')
-    .select(ORDERS_PAGE_SELECT)
-    .eq('tenant_id', tenantId)
-    .order('created_at', { ascending: false })
+const newestFirst = (rows) => rows.sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
 
-  if (filters.posMode) q = q.eq('pos_mode', filters.posMode)
-  if (filters.status) q = q.eq('status', filters.status)
-  if (filters.notStatus) q = q.neq('status', filters.notStatus)
-  if (filters.servedBy) q = q.eq('served_by', filters.servedBy)
-  if (filters.fromDate) q = q.gte('created_at', filters.fromDate)
-  if (filters.toDate) q = q.lte('created_at', filters.toDate)
+export async function fetchOrders(tenantId, filters = {}) {
+  const buildQuery = () => {
+    let q = supabase
+      .from('orders')
+      .select(ORDERS_PAGE_SELECT)
+      .eq('tenant_id', tenantId)
+
+    if (filters.posMode) q = q.eq('pos_mode', filters.posMode)
+    if (filters.status) q = q.eq('status', filters.status)
+    if (filters.notStatus) q = q.neq('status', filters.notStatus)
+    if (filters.servedBy) q = q.eq('served_by', filters.servedBy)
+    if (filters.fromDate) q = q.gte('created_at', filters.fromDate)
+    if (filters.toDate) q = q.lte('created_at', filters.toDate)
+    return q
+  }
   // The 200-row cap only makes sense for unbounded callers (Orders.jsx,
   // POS.jsx's recent-staff-orders, etc). Callers that scope by date range
   // (Ledger/Financial Reports) rely on that range to bound the result
   // instead -- otherwise a busy tenant's "This Year" report would silently
   // drop older rows within the very range it's supposed to total.
-  if (!filters.fromDate && !filters.toDate) q = q.limit(200)
+  if (filters.fromDate || filters.toDate) return newestFirst(await fetchAllRows(buildQuery))
 
-  const { data, error } = await q
+  const { data, error } = await buildQuery().order('created_at', { ascending: false }).limit(200)
   if (error) throw error
   return data
 }
@@ -578,21 +583,23 @@ export async function deleteOrder(orderId) {
 // ─── Transactions ─────────────────────────────────────────────────────────────
 
 export async function fetchTransactions(tenantId, filters = {}) {
-  let q = supabase
-    .from('transactions')
-    .select('*, orders(order_no, subtotal, tax_amount, total, order_items(product_id, name, qty, unit_price)), users(name), branches(name)')
-    .eq('tenant_id', tenantId)
-    .is('archived_at', null)
-    .order('created_at', { ascending: false })
+  const buildQuery = () => {
+    let q = supabase
+      .from('transactions')
+      .select('*, orders(order_no, subtotal, tax_amount, total, order_items(product_id, name, qty, unit_price)), users(name), branches(name)')
+      .eq('tenant_id', tenantId)
+      .is('archived_at', null)
 
-  if (filters.fromDate) q = q.gte('created_at', filters.fromDate)
-  if (filters.toDate) q = q.lte('created_at', filters.toDate)
+    if (filters.fromDate) q = q.gte('created_at', filters.fromDate)
+    if (filters.toDate) q = q.lte('created_at', filters.toDate)
+    return q
+  }
   // Same rule as fetchOrders: the cap protects unbounded callers only --
   // a selected date range bounds the result itself, otherwise rows fall
   // silently out of the very window the user asked for.
-  if (!filters.fromDate && !filters.toDate) q = q.limit(500)
+  if (filters.fromDate || filters.toDate) return newestFirst(await fetchAllRows(buildQuery))
 
-  const { data, error } = await q
+  const { data, error } = await buildQuery().order('created_at', { ascending: false }).limit(500)
   if (error) throw error
   return data
 }
@@ -1439,10 +1446,10 @@ export async function fetchRefundAuditData(tenantId, { startDate, endDate } = {}
   const start = startDate || new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
   const end = endDate || now.toISOString()
 
-  const [ordersRes, returnsRes, voidsRes] = await Promise.all([
-    supabase.from('orders')
-      .select('served_by, total, created_at, users(name)')
-      .eq('tenant_id', tenantId).gte('created_at', start).lte('created_at', end),
+  const [orders, returnsRes, voidsRes] = await Promise.all([
+    fetchAllRows(() => supabase.from('orders')
+      .select('id, served_by, total, created_at, users(name)')
+      .eq('tenant_id', tenantId).gte('created_at', start).lte('created_at', end)),
     supabase.from('returns')
       .select('id, refund_amount, requested_by, approved_by, validated_at, orders(order_no, served_by, users(name))')
       .eq('tenant_id', tenantId).eq('status', 'validated').gte('validated_at', start).lte('validated_at', end),
@@ -1450,7 +1457,6 @@ export async function fetchRefundAuditData(tenantId, { startDate, endDate } = {}
       .select('id, requested_by, approved_by, validated_at, orders(order_no, total, served_by, users(name))')
       .eq('tenant_id', tenantId).eq('status', 'validated').gte('validated_at', start).lte('validated_at', end),
   ])
-  if (ordersRes.error) throw ordersRes.error
   if (returnsRes.error) throw returnsRes.error
   if (voidsRes.error) throw voidsRes.error
 
@@ -1461,7 +1467,7 @@ export async function fetchRefundAuditData(tenantId, { startDate, endDate } = {}
     return byCashier[userId]
   }
 
-  for (const o of ordersRes.data || []) {
+  for (const o of orders) {
     const row = ensure(o.served_by, o.users?.name)
     if (row) row.salesTotal += parseFloat(o.total || 0)
   }
@@ -2075,118 +2081,86 @@ function withTimeout(promise, ms, label) {
 }
 const REPORT_QUERY_TIMEOUT_MS = 30000
 
+// Sales totals come from the sales_rollup RPC, never from summing downloaded
+// rows -- see pagedRead.js for the 1000-row cap that made those totals wrong.
+// bucketStarts are the chart's period starts plus a closing bound.
+//
+// Query failures throw instead of zeroing out: a swallowed PostgREST/RLS
+// error renders as "No sales data yet" -- indistinguishable from a genuinely
+// empty ledger (live incident, Dec 2026). Throwing lets the page show its
+// error+retry state and lets withOfflineCache fall back to the last good fetch.
+async function fetchSalesRollup(tenantId, { start, end = null, bucketStarts, processedBy = null }, _retried = false) {
+  const { data, error } = await supabase.rpc('sales_rollup', {
+    p_tenant_id: tenantId,
+    p_start: start,
+    p_end: end,
+    p_buckets: bucketStarts.map((d) => d.toISOString()),
+    p_processed_by: processedBy,
+  })
+  if (error) {
+    if (!_retried && isStaleJwtError(error.message) && await refreshSessionOnce(supabase)) {
+      return fetchSalesRollup(tenantId, { start, end, bucketStarts, processedBy }, true)
+    }
+    throw error
+  }
+  const buckets = bucketStarts.slice(0, -1).map((date, i) => {
+    const b = data.buckets.find((x) => x.index === i + 1)
+    return { date, revenue: b?.revenue ?? 0, orders: b?.orders ?? 0 }
+  })
+  return { ...data, buckets }
+}
+
+// Midnights of the last 7 days (today last), plus tomorrow as closing bound
+function lastSevenDayStarts() {
+  const now = new Date()
+  return Array.from({ length: 8 }, (_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i))
+}
+
+const toWeekData = (buckets) => buckets.map(({ date, revenue, orders }) => (
+  { name: date.toLocaleDateString('en-US', { weekday: 'short' }), revenue, orders }
+))
+
 // Summary cards + branch breakdown respect the selected period (defaults to
 // month-to-date when no range is given); the 6-month trend chart stays a
 // fixed rolling window regardless, since it's a trend, not a period total.
 export async function fetchReportMetrics(tenantId, { startDate, endDate } = {}) {
   const now = new Date()
   const mtdStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
-  const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1).toISOString()
-  const periodStart = startDate || mtdStart
-  const periodEnd = endDate || now.toISOString()
+  // Always the rolling 6-month window, independent of the period filter
+  const monthStarts = Array.from({ length: 7 }, (_, i) => new Date(now.getFullYear(), now.getMonth() - 5 + i, 1))
 
-  const [mtdTx, monthlyTx, branchTx, productsSoldRes] = await withTimeout(Promise.all([
-    // Period summary (MTD by default, or the selected range)
-    supabase
-      .from('transactions')
-      .select('amount')
-      .eq('tenant_id', tenantId)
-      .eq('status', 'completed')
-      .gte('created_at', periodStart)
-      .lte('created_at', periodEnd),
+  const rollup = await withTimeout(fetchSalesRollup(tenantId, {
+    start: startDate || mtdStart,
+    end: endDate || now.toISOString(),
+    bucketStarts: monthStarts,
+  }), REPORT_QUERY_TIMEOUT_MS, 'Report query')
 
-    // Last 6 months, grouped by month (fetch raw, group client-side) -
-    // always the rolling window, independent of the period filter
-    supabase
-      .from('transactions')
-      .select('amount, created_at')
-      .eq('tenant_id', tenantId)
-      .eq('status', 'completed')
-      .gte('created_at', sixMonthsAgo),
-
-    // Branch breakdown for the same period
-    supabase
-      .from('transactions')
-      .select('amount, branches(name)')
-      .eq('tenant_id', tenantId)
-      .eq('status', 'completed')
-      .gte('created_at', periodStart)
-      .lte('created_at', periodEnd),
-
-    // Products sold in the same period, via order_items
-    supabase
-      .from('order_items')
-      .select('qty, orders!inner(tenant_id, created_at)')
-      .eq('orders.tenant_id', tenantId)
-      .gte('orders.created_at', periodStart)
-      .lte('orders.created_at', periodEnd),
-  ]), REPORT_QUERY_TIMEOUT_MS, 'Report query')
-
-  // Surface query failures instead of zeroing them out: every report metric
-  // sums these rows, so a swallowed PostgREST/RLS error renders as "No sales
-  // data yet" -- indistinguishable from a genuinely empty ledger (live
-  // incident, Dec 2026). Throwing lets the page show its error+retry state
-  // and lets withOfflineCache fall back to the last good fetch.
-  for (const res of [mtdTx, monthlyTx, branchTx, productsSoldRes]) {
-    if (res.error) throw res.error
+  return {
+    mtdRevenue: rollup.revenue,
+    mtdOrders: rollup.orders,
+    avgOrderValue: rollup.orders > 0 ? rollup.revenue / rollup.orders : 0,
+    productsSold: rollup.products_sold,
+    monthlyData: rollup.buckets.map(({ date, revenue, orders }) => (
+      { month: date.toLocaleDateString('en-US', { month: 'short' }), revenue, orders }
+    )),
+    branchData: rollup.branches.map(({ branch, revenue, orders }) => ({ branch, revenue, orders })),
   }
-
-  const mtd = mtdTx.data ?? []
-  const allTx = monthlyTx.data ?? []
-  const branchRows = branchTx.data ?? []
-  const itemRows = productsSoldRes.data ?? []
-
-  const mtdRevenue = mtd.reduce((s, t) => s + parseFloat(t.amount), 0)
-  const mtdOrders = mtd.length
-  const avgOrderValue = mtdOrders > 0 ? mtdRevenue / mtdOrders : 0
-  const productsSold = itemRows.reduce((s, r) => s + (r.qty || 0), 0)
-
-  // Group by calendar month label
-  const monthMap = {}
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-    const label = d.toLocaleDateString('en-US', { month: 'short' })
-    monthMap[key] = { month: label, revenue: 0, orders: 0 }
-  }
-  for (const t of allTx) {
-    const d = new Date(t.created_at)
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-    if (monthMap[key]) {
-      monthMap[key].revenue += parseFloat(t.amount)
-      monthMap[key].orders += 1
-    }
-  }
-  const monthlyData = Object.values(monthMap)
-
-  // Branch breakdown
-  const bMap = {}
-  for (const r of branchRows) {
-    const name = r.branches?.name || 'Unassigned'
-    if (!bMap[name]) bMap[name] = { branch: name, revenue: 0, orders: 0 }
-    bMap[name].revenue += parseFloat(r.amount)
-    bMap[name].orders += 1
-  }
-  const branchData = Object.values(bMap)
-
-  return { mtdRevenue, mtdOrders, avgOrderValue, productsSold, monthlyData, branchData }
 }
 
 // ─── AI Insights (real, per-product performance) ──────────────────────────────
 
 export async function fetchProductPerformance(tenantId, sinceISO) {
-  const [{ data: items, error }, { data: products }] = await Promise.all([
-    supabase
+  const [items, { data: products }] = await Promise.all([
+    fetchAllRows(() => supabase
       .from('order_items')
-      .select('product_id, name, qty, total, orders!inner(tenant_id, created_at)')
+      .select('id, product_id, name, qty, total, orders!inner(tenant_id, created_at)')
       .eq('orders.tenant_id', tenantId)
-      .gte('orders.created_at', sinceISO),
+      .gte('orders.created_at', sinceISO)),
     supabase
       .from('products')
       .select('id, cost_price, categories(name)')
       .eq('tenant_id', tenantId),
   ])
-  if (error) throw error
 
   const meta = {}
   ;(products || []).forEach((p) => {
@@ -2194,7 +2168,7 @@ export async function fetchProductPerformance(tenantId, sinceISO) {
   })
 
   const agg = {}
-  ;(items || []).forEach((it) => {
+  items.forEach((it) => {
     const key = it.product_id || it.name
     if (!agg[key]) {
       agg[key] = {
@@ -2213,40 +2187,30 @@ export async function fetchProductPerformance(tenantId, sinceISO) {
 // ─── Data export (download everything, like "download your data") ────────────
 
 export async function fetchAllTenantData(tenantId) {
-  const [products, orders, orderItems, transactions, staff, branches, tasks] = await Promise.all([
-    supabase.from('products').select('*').eq('tenant_id', tenantId),
-    supabase.from('orders').select('*').eq('tenant_id', tenantId),
-    supabase.from('order_items').select('*, orders!inner(tenant_id)').eq('orders.tenant_id', tenantId),
-    supabase.from('transactions').select('*').eq('tenant_id', tenantId),
-    supabase.from('users').select('id, name, email, role, is_active, created_at').eq('tenant_id', tenantId),
-    supabase.from('branches').select('*').eq('tenant_id', tenantId),
-    supabase.from('tasks').select('*').eq('tenant_id', tenantId),
+  const all = (table, select = '*') => fetchAllRows(() => supabase.from(table).select(select).eq('tenant_id', tenantId))
+  const [products, orders, order_items, transactions, staff, branches, tasks] = await Promise.all([
+    all('products'),
+    all('orders'),
+    fetchAllRows(() => supabase.from('order_items').select('*, orders!inner(tenant_id)').eq('orders.tenant_id', tenantId)),
+    all('transactions'),
+    all('users', 'id, name, email, role, is_active, created_at'),
+    all('branches'),
+    all('tasks'),
   ])
 
-  return {
-    exported_at: new Date().toISOString(),
-    products: products.data || [],
-    orders: orders.data || [],
-    order_items: orderItems.data || [],
-    transactions: transactions.data || [],
-    staff: staff.data || [],
-    branches: branches.data || [],
-    tasks: tasks.data || [],
-  }
+  return { exported_at: new Date().toISOString(), products, orders, order_items, transactions, staff, branches, tasks }
 }
 
 // Raw transactions for a specific date range, used for formatted report
 // exports (custom range or quick presets like "This Week", "Yesterday").
 export async function fetchTransactionsInRange(tenantId, startISO, endISO) {
-  const { data, error } = await supabase
+  const rows = await fetchAllRows(() => supabase
     .from('transactions')
-    .select('reference, amount, method, status, created_at, branches(name), orders(order_items(qty))')
+    .select('id, reference, amount, method, status, created_at, branches(name), orders(order_items(qty))')
     .eq('tenant_id', tenantId)
     .gte('created_at', startISO)
-    .lte('created_at', endISO)
-    .order('created_at', { ascending: false })
-  if (error) throw error
-  return (data || []).map((t) => ({
+    .lte('created_at', endISO))
+  return newestFirst(rows).map((t) => ({
     reference: t.reference,
     date: new Date(t.created_at).toLocaleDateString('en-GB'),
     time: new Date(t.created_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
@@ -2261,28 +2225,20 @@ export async function fetchTransactionsInRange(tenantId, startISO, endISO) {
 // ─── Dashboard metrics ────────────────────────────────────────────────────────
 
 export async function fetchDashboardMetrics(tenantId) {
-  const todayStart = new Date()
-  todayStart.setHours(0, 0, 0, 0)
-  const weekStart = new Date(todayStart)
-  weekStart.setDate(weekStart.getDate() - 6)
+  const dayStarts = lastSevenDayStarts()
 
-  const [txRes, weekTxRes, productRes, staffRes, recentRes, itemsRes] = await withTimeout(Promise.all([
+  const [txs, week, productRes, staffRes, recentRes] = await withTimeout(Promise.all([
     // Today's transactions, reference + order_id power the dashboard's
     // end-of-day "verify by receipt number" drill-down, and order_id lets
     // workshop mode tell job-card billings apart from counter sales.
-    supabase
+    fetchAllRows(() => supabase
       .from('transactions')
-      .select('reference, amount, method, created_at, order_id')
+      .select('id, reference, amount, method, created_at, order_id')
       .eq('tenant_id', tenantId)
       .eq('status', 'completed')
-      .gte('created_at', todayStart.toISOString()),
-    // Last 7 days, for the weekly chart
-    supabase
-      .from('transactions')
-      .select('amount, created_at')
-      .eq('tenant_id', tenantId)
-      .eq('status', 'completed')
-      .gte('created_at', weekStart.toISOString()),
+      .gte('created_at', dayStarts[6].toISOString())),
+    // Last 7 days, for the weekly chart and top products
+    fetchSalesRollup(tenantId, { start: dayStarts[0].toISOString(), bucketStarts: dayStarts }),
     // Product count + low stock + category
     supabase
       .from('products')
@@ -2303,58 +2259,21 @@ export async function fetchDashboardMetrics(tenantId) {
       .eq('status', 'completed')
       .order('created_at', { ascending: false })
       .limit(5),
-    // Top products this week, via order_items
-    supabase
-      .from('order_items')
-      .select('name, qty, total, orders!inner(tenant_id, created_at)')
-      .eq('orders.tenant_id', tenantId)
-      .gte('orders.created_at', weekStart.toISOString()),
   ]), REPORT_QUERY_TIMEOUT_MS, 'Dashboard query')
 
-  // Same no-silent-zeros rule as fetchReportMetrics: a swallowed query error
+  // Same no-silent-zeros rule as fetchSalesRollup: a swallowed query error
   // reads as an empty dashboard, which is wrong and undiagnosable.
-  for (const res of [txRes, weekTxRes, productRes, staffRes, recentRes, itemsRes]) {
+  for (const res of [productRes, staffRes, recentRes]) {
     if (res.error) throw res.error
   }
 
-  const txs = txRes.data ?? []
-  const weekTxs = weekTxRes.data ?? []
   const products = productRes.data ?? []
   const staff = staffRes.data ?? []
   const recent = recentRes.data ?? []
-  const items = itemsRes.data ?? []
 
   const todayRevenue = txs.reduce((s, t) => s + parseFloat(t.amount), 0)
   const todayOrders = txs.length
   const lowStock = products.filter(p => p.stock_qty <= (p.low_stock_threshold ?? 10))
-
-  // Weekly chart: last 7 days, aggregated from real transactions
-  const weekData = []
-  const dayBuckets = {}
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(todayStart)
-    d.setDate(d.getDate() - i)
-    const key = d.toDateString()
-    const label = d.toLocaleDateString('en-US', { weekday: 'short' })
-    dayBuckets[key] = { name: label, revenue: 0, orders: 0 }
-  }
-  for (const t of weekTxs) {
-    const key = new Date(t.created_at).toDateString()
-    if (dayBuckets[key]) {
-      dayBuckets[key].revenue += parseFloat(t.amount)
-      dayBuckets[key].orders += 1
-    }
-  }
-  weekData.push(...Object.values(dayBuckets))
-
-  // Top products this week
-  const productAgg = {}
-  for (const it of items) {
-    if (!productAgg[it.name]) productAgg[it.name] = { name: it.name, sold: 0, revenue: 0 }
-    productAgg[it.name].sold += it.qty || 0
-    productAgg[it.name].revenue += Number(it.total) || 0
-  }
-  const topProducts = Object.values(productAgg).sort((a, b) => b.revenue - a.revenue).slice(0, 5)
 
   // Category breakdown, by product count (proxy for stock mix)
   const catCounts = {}
@@ -2376,8 +2295,8 @@ export async function fetchDashboardMetrics(tenantId) {
     activeStaff: staff.length,
     lowStockItems: lowStock,
     recentTransactions: recent,
-    weekData,
-    topProducts,
+    weekData: toWeekData(week.buckets),
+    topProducts: week.top_products,
     categoryData,
   }
 }
@@ -2388,17 +2307,17 @@ export async function fetchDashboardMetrics(tenantId) {
 // previously this page rendered hardcoded zeros.
 export async function fetchBranchOverview(tenantId) {
   const since90 = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString()
-  const [txRes, staffRes, userGrantsRes, prodRes, prodGrantsRes, itemsRes, expRes] = await Promise.all([
-    supabase.from('transactions').select('branch_id, amount').eq('tenant_id', tenantId).eq('status', 'completed'),
+  const [txs, staffRes, userGrantsRes, prodRes, prodGrantsRes, expRes, items] = await Promise.all([
+    fetchAllRows(() => supabase.from('transactions').select('id, branch_id, amount').eq('tenant_id', tenantId).eq('status', 'completed')),
     supabase.from('users').select('id, branch_id, is_active').eq('tenant_id', tenantId).eq('is_active', true),
     supabase.from('user_branches').select('user_id, branch_id, users!inner(tenant_id)').eq('users.tenant_id', tenantId),
     supabase.from('products').select('id, branch_id, name, stock_qty, low_stock_threshold, sku').eq('tenant_id', tenantId).eq('is_active', true),
     supabase.from('product_branches').select('product_id, branch_id, products!inner(tenant_id)').eq('products.tenant_id', tenantId),
     supabase.from('expenses').select('branch_id, amount').eq('tenant_id', tenantId),
-    supabase.from('order_items')
-      .select('name, qty, total, orders!inner(branch_id, tenant_id, created_at)')
+    fetchAllRows(() => supabase.from('order_items')
+      .select('id, name, qty, total, orders!inner(branch_id, tenant_id, created_at)')
       .eq('orders.tenant_id', tenantId)
-      .gte('orders.created_at', since90),
+      .gte('orders.created_at', since90)),
   ])
 
   const out = {}
@@ -2408,7 +2327,7 @@ export async function fetchBranchOverview(tenantId) {
     return out[branchId]
   }
 
-  for (const t of txRes.data || []) {
+  for (const t of txs) {
     const b = bucket(t.branch_id)
     if (b) { b.revenue += parseFloat(t.amount) || 0; b.orders += 1 }
   }
@@ -2437,7 +2356,7 @@ export async function fetchBranchOverview(tenantId) {
     const b = bucket(g.branch_id)
     if (b) b.productIds.add(g.product_id)
   }
-  for (const it of itemsRes.data || []) {
+  for (const it of items) {
     const b = bucket(it.orders?.branch_id)
     if (!b) continue
     const key = it.name
@@ -2468,26 +2387,10 @@ export async function fetchBranchOverview(tenantId) {
 // fetchDashboardMetrics above, filtered to transactions.processed_by
 // instead of the whole tenant.
 export async function fetchMyDashboardMetrics(tenantId, userId) {
-  const todayStart = new Date()
-  todayStart.setHours(0, 0, 0, 0)
-  const weekStart = new Date(todayStart)
-  weekStart.setDate(weekStart.getDate() - 6)
+  const dayStarts = lastSevenDayStarts()
 
-  const [txRes, weekTxRes, recentRes] = await withTimeout(Promise.all([
-    supabase
-      .from('transactions')
-      .select('amount, created_at')
-      .eq('tenant_id', tenantId)
-      .eq('processed_by', userId)
-      .eq('status', 'completed')
-      .gte('created_at', todayStart.toISOString()),
-    supabase
-      .from('transactions')
-      .select('amount, created_at, order_id')
-      .eq('tenant_id', tenantId)
-      .eq('processed_by', userId)
-      .eq('status', 'completed')
-      .gte('created_at', weekStart.toISOString()),
+  const [week, recentRes] = await withTimeout(Promise.all([
+    fetchSalesRollup(tenantId, { start: dayStarts[0].toISOString(), bucketStarts: dayStarts, processedBy: userId }),
     supabase
       .from('transactions')
       .select('reference, amount, method, created_at, orders(order_items(qty))')
@@ -2498,49 +2401,18 @@ export async function fetchMyDashboardMetrics(tenantId, userId) {
       .limit(5),
   ]), REPORT_QUERY_TIMEOUT_MS, 'Dashboard query')
 
-  for (const res of [txRes, weekTxRes, recentRes]) {
-    if (res.error) throw res.error
+  if (recentRes.error) throw recentRes.error
+
+  const today = week.buckets[6]
+  return {
+    todayRevenue: today.revenue,
+    todayOrders: today.orders,
+    weekRevenue: week.revenue,
+    weekOrders: week.orders,
+    weekData: toWeekData(week.buckets),
+    topProducts: week.top_products,
+    recentTransactions: recentRes.data ?? [],
   }
-
-  const txs = txRes.data ?? []
-  const weekTxs = weekTxRes.data ?? []
-  const recent = recentRes.data ?? []
-
-  const todayRevenue = txs.reduce((s, t) => s + parseFloat(t.amount), 0)
-  const todayOrders = txs.length
-  const weekRevenue = weekTxs.reduce((s, t) => s + parseFloat(t.amount), 0)
-  const weekOrders = weekTxs.length
-
-  const weekData = []
-  const dayBuckets = {}
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(todayStart)
-    d.setDate(d.getDate() - i)
-    dayBuckets[d.toDateString()] = { name: d.toLocaleDateString('en-US', { weekday: 'short' }), revenue: 0, orders: 0 }
-  }
-  for (const t of weekTxs) {
-    const key = new Date(t.created_at).toDateString()
-    if (dayBuckets[key]) {
-      dayBuckets[key].revenue += parseFloat(t.amount)
-      dayBuckets[key].orders += 1
-    }
-  }
-  weekData.push(...Object.values(dayBuckets))
-
-  const orderIds = [...new Set(weekTxs.map((t) => t.order_id).filter(Boolean))]
-  let topProducts = []
-  if (orderIds.length > 0) {
-    const { data: items } = await supabase.from('order_items').select('name, qty, total').in('order_id', orderIds)
-    const agg = {}
-    for (const it of items || []) {
-      if (!agg[it.name]) agg[it.name] = { name: it.name, sold: 0, revenue: 0 }
-      agg[it.name].sold += it.qty || 0
-      agg[it.name].revenue += Number(it.total) || 0
-    }
-    topProducts = Object.values(agg).sort((a, b) => b.revenue - a.revenue).slice(0, 5)
-  }
-
-  return { todayRevenue, todayOrders, weekRevenue, weekOrders, weekData, topProducts, recentTransactions: recent }
 }
 
 // ─── HR & Payroll ──────────────────────────────────────────────────────────────
@@ -2561,23 +2433,42 @@ export const PAYROLL_FEATURE_DEFAULTS = {
   pension:    true,
 }
 
+// Per-element parameters, vendor-editable on the Payroll elements
+// settings tab. Every value is optional -- blank means "no constraint"
+// (e.g. advances.maxPercent unset = advances of any size allowed).
+export const PAYROLL_CONFIG_DEFAULTS = {
+  overtime:   { rate: 1.5 },                                        // × multiplier shown on the quick-add chip
+  allowances: { types: ['Housing', 'Food', 'Transport', 'Welfare'] }, // drives the staff-allowance datalist
+  per_diem:   { rate: '' },                                         // default $/day shown on the quick-add chip
+  advances:   { maxPercent: '' },                                   // optional cap, % of base pay per advance
+  ewa:        { maxPercent: 50 },                                   // max % of base pay drawable early
+  pension:    { rate: '' },                                         // optional % of gross, prefills the deduction line
+}
+
 export async function fetchPayrollSettings(tenantId) {
   const { data, error } = await supabase
     .from('payroll_settings')
-    .select('features')
+    .select('features, config')
     .eq('tenant_id', tenantId)
     .maybeSingle()
   // A missing table (migration not applied yet) behaves as all-defaults
   // rather than breaking payroll -- same graceful pattern as features
   // behind feature flags elsewhere.
-  if (error) return { ...PAYROLL_FEATURE_DEFAULTS }
-  return { ...PAYROLL_FEATURE_DEFAULTS, ...(data?.features || {}) }
+  if (error) return { features: { ...PAYROLL_FEATURE_DEFAULTS }, config: { ...PAYROLL_CONFIG_DEFAULTS } }
+  const config = { ...PAYROLL_CONFIG_DEFAULTS, ...(data?.config || {}) }
+  for (const key of Object.keys(PAYROLL_CONFIG_DEFAULTS)) {
+    config[key] = { ...PAYROLL_CONFIG_DEFAULTS[key], ...(data?.config?.[key] || {}) }
+  }
+  return {
+    features: { ...PAYROLL_FEATURE_DEFAULTS, ...(data?.features || {}) },
+    config,
+  }
 }
 
-export async function savePayrollSettings(tenantId, userId, features) {
+export async function savePayrollSettings(tenantId, userId, features, config) {
   const { error } = await supabase
     .from('payroll_settings')
-    .upsert({ tenant_id: tenantId, features, updated_by: userId, updated_at: new Date().toISOString() }, { onConflict: 'tenant_id' })
+    .upsert({ tenant_id: tenantId, features, config, updated_by: userId, updated_at: new Date().toISOString() }, { onConflict: 'tenant_id' })
   if (error) throw error
 }
 
@@ -3919,28 +3810,24 @@ export async function deleteEquityEntry(id) {
 export async function fetchProfitAndLoss(tenantId, { fromDate, toDate } = {}) {
   const fromISO = new Date(fromDate).toISOString()
   const toISO = new Date(toDate).toISOString()
-  const [txRes, ordRes, expRes, pettyRes] = await Promise.all([
-    supabase.from('transactions')
-      .select('type, method, amount, status, order_id, branch_id')
-      .eq('tenant_id', tenantId).gte('created_at', fromISO).lte('created_at', toISO),
-    supabase.from('orders')
+  const [transactions, orders, expenses, pettyExpenses] = await Promise.all([
+    fetchAllRows(() => supabase.from('transactions')
+      .select('id, type, method, amount, status, order_id, branch_id')
+      .eq('tenant_id', tenantId).gte('created_at', fromISO).lte('created_at', toISO)),
+    fetchAllRows(() => supabase.from('orders')
       .select('id, status, branch_id, order_items(qty, products(cost_price))')
       .eq('tenant_id', tenantId).gte('created_at', fromISO).lte('created_at', toISO)
-      .not('status', 'in', '(cancelled,voided)'),
-    supabase.from('expenses')
-      .select('category, amount, branch_id, cost_type')
+      .not('status', 'in', '(cancelled,voided)')),
+    fetchAllRows(() => supabase.from('expenses')
+      .select('id, category, amount, branch_id, cost_type')
       .eq('tenant_id', tenantId)
-      .gte('expense_date', toLocalDateStr(fromDate)).lte('expense_date', toLocalDateStr(toDate)),
-    supabase.from('petty_cash_transactions')
-      .select('amount, branch_id')
+      .gte('expense_date', toLocalDateStr(fromDate)).lte('expense_date', toLocalDateStr(toDate))),
+    fetchAllRows(() => supabase.from('petty_cash_transactions')
+      .select('id, amount, branch_id')
       .eq('tenant_id', tenantId).eq('type', 'expense')
-      .gte('created_at', fromISO).lte('created_at', toISO),
+      .gte('created_at', fromISO).lte('created_at', toISO)),
   ])
-  if (txRes.error) throw txRes.error
-  if (ordRes.error) throw ordRes.error
-  if (expRes.error) throw expRes.error
-  if (pettyRes.error) throw pettyRes.error
-  return { transactions: txRes.data || [], orders: ordRes.data || [], expenses: expRes.data || [], pettyExpenses: pettyRes.data || [] }
+  return { transactions, orders, expenses, pettyExpenses }
 }
 
 // ─── Bar Mode: Tabs / Happy Hour / Door Charge ─────────────────────────────
