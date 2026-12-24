@@ -4,6 +4,70 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
+// Fallback copy of the plan feature matrix (canonical: src/lib/planCatalog.js
+// DEFAULT_FEATURES; source of truth at runtime: platform_settings
+// 'plan_features', edited on the Super Admin Pricing Tiers page). Only used
+// when the settings row is unreachable.
+const DEFAULT_PLAN_FEATURES: Record<string, Record<string, unknown>> = {
+  byod_monthly: {
+    pos: true, inventory: true, transactions: true,
+    reports: 'basic', staff: false, tasks: true,
+    kitchen: false, orders: false, dining_board: false,
+    drive_through: false, fiscalisation: false,
+    branches: 1, max_users: 3, api_access: false,
+  },
+  standard_plan: {
+    pos: true, inventory: true, transactions: true,
+    reports: 'basic', staff: true, tasks: true,
+    kitchen: true, orders: true, dining_board: false,
+    drive_through: false, fiscalisation: false,
+    branches: 3, max_users_per_branch: 2, api_access: false,
+  },
+  pro_package: {
+    pos: true, inventory: true, transactions: true,
+    reports: 'advanced', staff: true, tasks: true,
+    kitchen: true, orders: true, dining_board: true,
+    drive_through: true, fiscalisation: false,
+    branches: 5, max_users_per_branch: 4, api_access: false,
+  },
+  business: {
+    pos: true, inventory: true, transactions: true,
+    reports: 'advanced', staff: true, tasks: true,
+    kitchen: true, orders: true, dining_board: true,
+    drive_through: true, fiscalisation: false,
+    branches: 10, max_users: 25, api_access: true,
+  },
+  enterprise: {
+    pos: true, inventory: true, transactions: true,
+    reports: 'advanced', staff: true, tasks: true,
+    kitchen: true, orders: true, dining_board: true,
+    drive_through: true, fiscalisation: false,
+    branches: -1, max_users: -1, api_access: true,
+    custom_integrations: true,
+  },
+}
+
+// Bake the plan's feature matrix on FIRST activation only. Self-signup
+// tenants are provisioned with empty features (the signup trigger writes
+// none), so nothing enforced their plan's staff/branch caps. The matrix
+// comes from platform_settings (Super Admin-edited) with the hardcoded
+// fallback above. Renewals skip this: a matrix already present means the
+// tenant activated before or the Super Admin hand-tuned their features --
+// neither is ours to clobber. Keys already in features (paid add-on flags
+// like accounting_erp/ai_insights/backups) win the merge.
+// deno-lint-ignore no-explicit-any
+async function bakePlanFeaturesOnFirstActivation(admin: any, tenantId: string, planType: string) {
+  const { data: tFeat } = await admin.from('tenants').select('features').eq('id', tenantId).maybeSingle()
+  const cur = (tFeat?.features || {}) as Record<string, unknown>
+  if (cur.pos !== undefined || cur.branches !== undefined) return {}
+  const { data: pfRow } = await admin.from('platform_settings').select('value').eq('key', 'plan_features').maybeSingle()
+  // byod_yearly is a billing variant of byod_monthly -- same feature matrix.
+  const matrixKey = planType === 'byod_yearly' ? 'byod_monthly' : planType
+  const configured = pfRow?.value?.[matrixKey] || null
+  const matrix = { ...(DEFAULT_PLAN_FEATURES[matrixKey] || {}), ...(configured || {}) }
+  return { features: { ...matrix, ...cur } }
+}
+
 const PLAN_MONTHS: Record<string, number> = {
   byod_monthly: 1,
   standard_plan: 6,
@@ -347,12 +411,14 @@ serve(async (req) => {
       // indistinguishable from an existing pre-hosting-fee tenant who's
       // rightfully exempt forever.
       const isHostingSubjectPlan = ['standard_plan', 'pro_package', 'byod_monthly', 'byod_yearly'].includes(planType)
+      const featuresBake = await bakePlanFeaturesOnFirstActivation(admin, tenantId, planType)
       await admin.from('tenants').update({
         status: 'active',
         plan_type: planType,
         plan_start_date: now.toISOString(),
         next_renewal_date: renewal.toISOString(),
         approved_at: now.toISOString(),
+        ...featuresBake,
         ...(isHostingSubjectPlan ? { hosting_expires_at: now.toISOString() } : {}),
       }).eq('id', tenantId)
     }

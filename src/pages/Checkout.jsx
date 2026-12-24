@@ -10,6 +10,7 @@ import stripeBanner from '@/assets/stripe-banner.png'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/authStore'
 import { usePlanPricing } from '@/lib/platformSettings'
+import { usePlanFeatures } from '@/lib/planCatalog'
 import toast from 'react-hot-toast'
 
 const PLANS = [
@@ -21,7 +22,6 @@ const PLANS = [
     desc: 'Use your own device',
     onboardingEligible: true,
     hosting: { monthly: 20, yearly: 200 },
-    features: ['POS & Inventory', 'Transactions & Reports', 'Task manager', '1 branch · 3 users'],
   },
   {
     key: 'byod_yearly',
@@ -31,7 +31,6 @@ const PLANS = [
     desc: 'Use your own device',
     onboardingEligible: true,
     hosting: { monthly: 20, yearly: 200 },
-    features: ['Everything in BYOD Monthly'],
   },
   {
     key: 'standard_plan',
@@ -41,7 +40,6 @@ const PLANS = [
     desc: '10″ tablet + thermal printer + software',
     popular: true,
     hosting: { monthly: 20, yearly: 200 },
-    features: ['Everything in BYOD', 'Kitchen display & Orders', 'Staff management · 5 users'],
   },
   {
     key: 'pro_package',
@@ -50,15 +48,47 @@ const PLANS = [
     cycle: 'once-off hardware · 6 months included',
     desc: '12″ tablet + thermal printer + software',
     hosting: { monthly: 35, yearly: 300 },
-    features: ['Everything in Standard', 'Dining board & Drive-through', 'Advanced reports · 3 branches'],
   },
 ]
+
+// Feature bullets are derived from the plan matrix the Super Admin edits on
+// Pricing Tiers (platform_settings 'plan_features') -- the hardcoded strings
+// they replace had already drifted from what the plans actually enforce
+// (Pro advertised 3 branches while the matrix enforced 5). byod_yearly is a
+// billing variant of byod_monthly, same matrix.
+const FEATURE_BULLET_LABELS = [
+  ['pos', 'POS & Sales'],
+  ['inventory', 'Inventory'],
+  ['transactions', 'Transactions'],
+  ['tasks', 'Task manager'],
+  ['staff', 'Staff management'],
+  ['kitchen', 'Kitchen display'],
+  ['orders', 'Orders board'],
+  ['dining_board', 'Dining board'],
+  ['drive_through', 'Drive-through'],
+  ['fiscalisation', 'ZIMRA Fiscalisation'],
+  ['api_access', 'API access'],
+  ['custom_integrations', 'Custom integrations'],
+]
+
+function bulletsForMatrix(matrix) {
+  if (!matrix) return []
+  const bullets = FEATURE_BULLET_LABELS.filter(([k]) => matrix[k]).map(([, label]) => label)
+  const branches = matrix.branches === -1 ? 'Unlimited branches' : `${matrix.branches} branch${matrix.branches === 1 ? '' : 'es'}`
+  const users = matrix.max_users_per_branch !== undefined
+    ? `${matrix.max_users_per_branch} users/branch`
+    : matrix.max_users === -1 ? 'unlimited users' : `${matrix.max_users} users`
+  bullets.push(`${branches} · ${users}`)
+  bullets.push(`${matrix.reports === 'advanced' ? 'Advanced' : 'Basic'} reports`)
+  return bullets
+}
 
 export default function Checkout() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const { isAuthenticated, tenant, initAuth } = useAuthStore()
   const { pricing } = usePlanPricing()
+  const planFeatures = usePlanFeatures()
   const planPrice = (plan) => pricing[plan.key]?.price ?? plan.price
   // Set server-side by notify_trial_reminders() from day 4 of the trial-
   // expired reminder sequence -- automatic, no promo code to type in. The
@@ -299,7 +329,7 @@ export default function Checkout() {
                 </p>
               )}
               <ul className="mt-4 space-y-1.5">
-                {plan.features.map((f) => (
+                {bulletsForMatrix(planFeatures[plan.key === 'byod_yearly' ? 'byod_monthly' : plan.key]).map((f) => (
                   <li key={f} className="flex items-start gap-1.5 text-xs text-slate-300">
                     <CheckCircle className="mt-0.5 h-3 w-3 flex-shrink-0 text-green-400" />
                     {f}
