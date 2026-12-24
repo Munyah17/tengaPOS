@@ -105,3 +105,24 @@ it points to.
 
 ## Note — 2026-12-22 (WEB)
 Reports "No sales data yet" — honest error state added (an errored metrics query previously rendered identically to empty data). Migration 1798500000 adds `audit_sales_ledger` + `repair_sales_ledger` (vendor-run duplicate-leg detection/repair, flags surplus legs status='corrected', activity-logged). APPLIED to prod + history repaired.
+
+## zimra-fdms SDK adoption — paused at user-verification gate (commit fd16342)
+
+State: `zimra-submit-receipt-v2` shadow-deployed to prod but INERT (nothing calls it;
+legacy zimra-submit-receipt untouched, production unaffected). Verified: 29/29 conformance
+vectors, live FDMS test-env day cycle, SQL layer as service_role, v2 boots on edge runtime.
+
+Next steps when resumed:
+1. USER live-sandbox verification: point local dev fiscalSubmit.js at zimra-submit-receipt-v2,
+   user runs test sales on Valdo Investments test tenant (device 40760, fdms_environment=test),
+   verify FDMS acceptance + ledger + hash chain server-side.
+2. Phase 3b: rebuild zimra-open-day/close-day/get-status/get-config/register-device/
+   issue-certificate on the SDK (close-day should derive counters from fiscal_receipts ledger —
+   state-independent, handles mid-day cutover).
+3. Phase 4: cutover — repoint frontend to v2 semantics, redeploy as zimra-submit-receipt proper,
+   delete v2 shadow.
+
+Key facts: FDMS wire amounts are MAJOR units not cents; credit notes carry POSITIVE amounts
+per ZIMRA vectors (legacy sign-flip was wrong); moneyType enum validated; fractional prices
+must use exact-decimal conversion; device-cert.pem/device-key.pem in repo root = test device
+40760 — NEVER commit. deno.exe at ~/deno-bin/deno.exe for script runs.
