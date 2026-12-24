@@ -492,7 +492,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
   }
 
   const deleteTenantPermanently = async () => {
-    if (dangerInput.trim() !== tenant.name) { toast.error('Type the exact business name to confirm'); return }
+    if (dangerInput.trim() !== tenant.name.trim()) { toast.error('Type the exact business name to confirm'); return }
     setDangerBusy(true)
     await supabase.from('audit_logs').insert({
       actor_id: user?.id,
