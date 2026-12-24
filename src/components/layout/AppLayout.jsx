@@ -26,6 +26,7 @@ const DEMO_SWITCHABLE_ROLES = ['vendor', 'shop_manager', 'supervisor', 'cashier'
 export default function AppLayout() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
   const { tenant, branch, role, user, profile } = useAuthStore()
+  const fiscalTestMode = useFiscalStore((f) => f.isEnabled && f.isRegistered && f.environment === 'test')
   const location = useLocation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -313,6 +314,24 @@ export default function AppLayout() {
                 Exit Demo
               </button>
             </div>
+          </div>
+        )}
+        {/* Test-environment fiscalisation prints real-looking receipts that
+            ZIMRA does not recognise — a tenant can trade for months believing
+            they are compliant when nothing counts. This banner stays up for
+            the entire session; it is deliberately not dismissible. */}
+        {fiscalTestMode && (
+          <div className="flex flex-shrink-0 flex-wrap items-center justify-between gap-2 bg-red-600 px-4 py-2 text-sm font-medium text-white">
+            <span>
+              <b>TEST fiscalisation is active.</b> Receipts are going to the ZIMRA test sandbox and are
+              <b> not legally valid</b> — switch this device to production with a live ZIMRA activation key.
+            </span>
+            <button
+              onClick={() => navigate('/app/fiscalisation')}
+              className="rounded-lg bg-white/15 px-3 py-1 text-xs font-bold hover:bg-white/25"
+            >
+              Open fiscal settings
+            </button>
           </div>
         )}
         {impersonatingTenant && (

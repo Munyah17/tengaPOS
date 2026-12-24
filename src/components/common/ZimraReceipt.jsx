@@ -149,6 +149,7 @@ export default function ZimraReceipt({ receipt, onClose }) {
     const fiscalHtml = showFiscalSection ? `
       <div class="center">
         <div class="fiscal-badge">ZIMRA FISCAL RECEIPT</div>
+        ${fiscal.environment === 'test' ? '<div class="tiny" style="font-weight:bold">*** TEST mode — not fiscally valid ***</div>' : ''}
         ${fiscalLine ? `<div class="tiny">${esc(fiscalLine)}</div>` : ''}
         ${qrDataUrl
           ? `<img src="${qrDataUrl}" alt="QR" style="width:32mm;height:32mm;display:block;margin:2mm auto;image-rendering:pixelated;" />`
@@ -329,6 +330,10 @@ export default function ZimraReceipt({ receipt, onClose }) {
       if (showFiscalSection) {
         dash()
         lines.push({ text: 'ZIMRA FISCAL RECEIPT', bold: true, center: true })
+        if (fiscal.environment === 'test') {
+          lines.push({ text: '*** TEST MODE ***', bold: true, center: true })
+          lines.push({ text: 'NOT FISCALLY VALID', bold: true, center: true })
+        }
         if (fiscalLine) lines.push({ text: fiscalLine, center: true })
         if (fdmsQrUrl) lines.push({ qr: fdmsQrUrl })
       }
@@ -580,6 +585,9 @@ export default function ZimraReceipt({ receipt, onClose }) {
                 <div className="my-2 border-t border-dashed border-black" />
                 <div className="text-center">
                   <div className="font-bold uppercase">ZIMRA Fiscal Receipt</div>
+                  {fiscal.environment === 'test' && (
+                    <div className="mt-0.5 font-bold uppercase text-red-600">*** TEST mode — not fiscally valid ***</div>
+                  )}
                   {fiscalLine && <div className="text-[8px] leading-tight">{fiscalLine}</div>}
                   {qrDataUrl ? (
                     <img src={qrDataUrl} alt="Receipt verification QR" className="mx-auto my-1 h-24 w-24" style={{ imageRendering: 'pixelated' }} />
