@@ -80,6 +80,12 @@ function bulletsForMatrix(matrix) {
     : matrix.max_users === -1 ? 'unlimited users' : `${matrix.max_users} users`
   bullets.push(`${branches} · ${users}`)
   bullets.push(`${matrix.reports === 'advanced' ? 'Advanced' : 'Basic'} reports`)
+  // Admin-typed custom rows from Pricing Tiers (display-only marketing
+  // entries like 'Priority support') ride the same matrix.
+  for (const cf of matrix.custom_features || []) {
+    const trimmed = String(cf || '').trim()
+    if (trimmed) bullets.push(trimmed)
+  }
   return bullets
 }
 

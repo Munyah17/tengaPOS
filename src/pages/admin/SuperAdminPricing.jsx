@@ -75,6 +75,26 @@ export default function SuperAdminPricing() {
     setPlanFeatures((pf) => ({ ...pf, [planKey]: { ...pf[planKey], [featureKey]: !pf[planKey]?.[featureKey] } }))
   const setPlanFeatureValue = (planKey, field, value) =>
     setPlanFeatures((pf) => ({ ...pf, [planKey]: { ...pf[planKey], [field]: value } }))
+  // Custom feature rows are admin-typed marketing entries (e.g. 'Priority
+  // support', 'Free installation') -- display-only, they cannot gate app
+  // functionality since enforcement keys are defined in code. They ride
+  // the plan matrix so they bake into tenants and render on Checkout.
+  const addCustomFeature = (planKey) =>
+    setPlanFeatureValue(planKey, 'custom_features', [...(planFeatures[planKey]?.custom_features || []), ''])
+  const setCustomFeature = (planKey, index, value) =>
+    setPlanFeatures((pf) => {
+      const rows = [...(pf[planKey]?.custom_features || [])]
+      rows[index] = value
+      return { ...pf, [planKey]: { ...pf[planKey], custom_features: rows } }
+    })
+  const removeCustomFeature = (planKey, index) =>
+    setPlanFeatures((pf) => ({
+      ...pf,
+      [planKey]: {
+        ...pf[planKey],
+        custom_features: (pf[planKey]?.custom_features || []).filter((_, i) => i !== index),
+      },
+    }))
 
   const saveAll = async () => {
     setSaving(true)
@@ -83,7 +103,17 @@ export default function SuperAdminPricing() {
         await updateSetting('plan_pricing', planPricing, user?.id)
         await updateSetting('fiscalisation_pricing', fiscalPricing, user?.id)
         await updateSetting('branch_pricing', branchPricing, user?.id)
-        await updateSetting('plan_features', planFeatures, user?.id)
+        // Strip blank custom rows so they never bake into tenants.
+        const sanitizedFeatures = Object.fromEntries(
+          Object.entries(planFeatures).map(([pk, matrix]) => [
+            pk,
+            matrix?.custom_features
+              ? { ...matrix, custom_features: matrix.custom_features.map((c) => String(c).trim()).filter(Boolean) }
+              : matrix,
+          ])
+        )
+        await updateSetting('plan_features', sanitizedFeatures, user?.id)
+        setPlanFeatures(sanitizedFeatures)
       }
       if (canEditBanner) {
         await updateSetting('site_banner', banner, user?.id)
@@ -349,6 +379,45 @@ export default function SuperAdminPricing() {
                     </button>
                   )
                 })}
+                {(features?.custom_features || []).length > 0 || isSuperAdmin ? (
+                  <div className="mt-2 space-y-1.5 border-t border-slate-200/50 pt-2 dark:border-white/10">
+                    {(features?.custom_features || []).map((cf, i) => (
+                      <div key={i} className="flex items-center gap-1.5">
+                        <Check className="h-3.5 w-3.5 flex-shrink-0 text-green-500" />
+                        {isSuperAdmin ? (
+                          <>
+                            <input
+                              type="text"
+                              value={cf}
+                              placeholder="Type a custom feature..."
+                              onChange={(e) => setCustomFeature(key, i, e.target.value)}
+                              className="w-full rounded border border-slate-200 bg-white px-1.5 py-0.5 text-xs text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => removeCustomFeature(key, i)}
+                              title="Remove"
+                              className="flex-shrink-0 text-slate-400 hover:text-red-500"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </>
+                        ) : (
+                          <span className="text-slate-700 dark:text-slate-300">{cf}</span>
+                        )}
+                      </div>
+                    ))}
+                    {isSuperAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => addCustomFeature(key)}
+                        className="mt-1 text-[11px] font-semibold text-brand-600 hover:text-brand-500 dark:text-brand-400"
+                      >
+                        + Add custom feature
+                      </button>
+                    )}
+                  </div>
+                ) : null}
                 <div className="pt-2 text-xs text-slate-500">
                   {isSuperAdmin ? (
                     <div className="grid grid-cols-3 gap-2">
