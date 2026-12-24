@@ -9,7 +9,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { buildShadeScale, INDUSTRIES } from '@/lib/whitelabelTheme'
 import { invokeEdgeFunction } from '@/lib/edgeFunction'
 import { usePlanPricing, priceLabelFor } from '@/lib/platformSettings'
-import { PLANS, DEFAULT_FEATURES } from '@/lib/planCatalog'
+import { PLANS, DEFAULT_FEATURES, usePlanFeatures } from '@/lib/planCatalog'
 import toast from 'react-hot-toast'
 
 
@@ -105,6 +105,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
   const [decisionReason, setDecisionReason] = useState('')
   const [decisionBusy, setDecisionBusy] = useState(false)
 
+  const planFeatures = usePlanFeatures()
   const [planType, setPlanType] = useState(tenant.plan_type || 'standard_plan')
   const [features, setFeatures] = useState({ ...DEFAULT_FEATURES[tenant.plan_type || 'standard_plan'], ...(tenant.features || {}) })
   const [posMode, setPosModeField] = useState(tenant.pos_mode || 'retail')
@@ -158,7 +159,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
 
   const applyPlanDefaults = (plan) => {
     setPlanType(plan)
-    setFeatures(DEFAULT_FEATURES[plan])
+    setFeatures(planFeatures[plan] || DEFAULT_FEATURES[plan])
     setBackupConfig(DEFAULT_BACKUP[plan])
     if (!['business', 'enterprise'].includes(plan)) {
       setWhitelabel({})
@@ -1282,6 +1283,7 @@ export function TenantModal({ tenant, technicians, onClose, onSaved }) {
 // 'active' immediately since the Super Admin creating it directly is itself
 // the approval.
 function CreateTenantModal({ onClose, onCreated }) {
+  const planFeatures = usePlanFeatures()
   const [form, setForm] = useState({
     businessName: '', ownerName: '', email: '', password: '', phone: '',
     posMode: 'retail', planType: 'standard_plan', currency: 'USD',
@@ -1302,7 +1304,7 @@ function CreateTenantModal({ onClose, onCreated }) {
         phone: form.phone.trim() || null,
         posMode: form.posMode,
         planType: form.planType,
-        features: DEFAULT_FEATURES[form.planType] || {},
+        features: planFeatures[form.planType] || DEFAULT_FEATURES[form.planType] || {},
         currency: form.currency,
       })
       toast.success(`${form.businessName} created ${form.ownerName} can sign in now`)

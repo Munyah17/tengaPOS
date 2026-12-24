@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Smartphone, Star, Zap, Briefcase, Crown } from 'lucide-react'
 
 // ─── Plan metadata ────────────────────────────────────────────────────────────
@@ -112,4 +113,32 @@ export const DEFAULT_FEATURES = {
     branches: -1, max_users: -1, api_access: true,
     custom_integrations: true,
   },
+}
+
+// The Super Admin edits the per-plan feature matrix on the Pricing Tiers
+// page; it persists in platform_settings under 'plan_features'. Readers
+// merge it over DEFAULT_FEATURES so keys added in code later still appear
+// for matrices saved before they existed. DEFAULT_FEATURES stays the
+// offline/unreachable fallback -- it is NOT the editable source of truth.
+export async function fetchPlanFeatures() {
+  const { getSetting } = await import('./platformSettings')
+  const saved = await getSetting('plan_features', null)
+  if (!saved) return DEFAULT_FEATURES
+  const merged = {}
+  for (const plan of Object.keys(DEFAULT_FEATURES)) {
+    merged[plan] = { ...DEFAULT_FEATURES[plan], ...(saved[plan] || {}) }
+  }
+  return merged
+}
+
+// React accessor for the configured matrix: DEFAULT_FEATURES until the
+// platform setting resolves, so rendering never blocks on the fetch.
+export function usePlanFeatures() {
+  const [matrix, setMatrix] = useState(DEFAULT_FEATURES)
+  useEffect(() => {
+    let live = true
+    fetchPlanFeatures().then((v) => { if (live) setMatrix(v) })
+    return () => { live = false }
+  }, [])
+  return matrix
 }

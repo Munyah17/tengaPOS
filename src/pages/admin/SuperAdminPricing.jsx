@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Check, X, Save, Loader2, DollarSign, Megaphone, Image, Trash2 } from 'lucide-react'
-import { PLANS, DEFAULT_FEATURES } from '@/lib/planCatalog'
+import { PLANS, DEFAULT_FEATURES, fetchPlanFeatures } from '@/lib/planCatalog'
 import { getSetting, updateSetting, DEFAULT_PLAN_PRICING, DEFAULT_FISCAL_PRICING, DEFAULT_BRANCH_PRICING } from '@/lib/platformSettings'
 import { stripLeadingZero } from '@/utils/formatters'
 import { useAuthStore } from '@/stores/authStore'
@@ -20,11 +20,13 @@ const FEATURE_LABELS = [
   { key: 'drive_through', label: 'Drive-Through' },
   { key: 'fiscalisation', label: 'ZIMRA Fiscalisation' },
   { key: 'api_access', label: 'API Access' },
+  { key: 'custom_integrations', label: 'Custom Integrations' },
 ]
 
 export default function SuperAdminPricing() {
   const { user, role } = useAuthStore()
   const [planPricing, setPlanPricing] = useState(DEFAULT_PLAN_PRICING)
+  const [planFeatures, setPlanFeatures] = useState(DEFAULT_FEATURES)
   const [fiscalPricing, setFiscalPricing] = useState(DEFAULT_FISCAL_PRICING)
   const [branchPricing, setBranchPricing] = useState(DEFAULT_BRANCH_PRICING)
   const [banner, setBanner] = useState({ enabled: false, title: '', text: '', type: 'info', imageUrl: '', buttons: [] })
@@ -50,6 +52,7 @@ export default function SuperAdminPricing() {
 
   useEffect(() => {
     getSetting('plan_pricing', DEFAULT_PLAN_PRICING).then((v) => setPlanPricing({ ...DEFAULT_PLAN_PRICING, ...(v || {}) }))
+    fetchPlanFeatures().then(setPlanFeatures)
     getSetting('fiscalisation_pricing', DEFAULT_FISCAL_PRICING).then((v) => setFiscalPricing({ ...DEFAULT_FISCAL_PRICING, ...(v || {}) }))
     getSetting('branch_pricing', DEFAULT_BRANCH_PRICING).then((v) => setBranchPricing({ ...DEFAULT_BRANCH_PRICING, ...(v || {}) }))
     getSetting('site_banner', null).then((v) => v && setBanner((b) => ({ ...b, ...v, buttons: v.buttons || [] })))
@@ -68,6 +71,10 @@ export default function SuperAdminPricing() {
     setFiscalPricing((p) => ({ ...p, [key]: { ...p[key], price: Number(price) || 0 } }))
   const setBranchPrice = (key, price) =>
     setBranchPricing((p) => ({ ...p, [key]: Number(price) || 0 }))
+  const togglePlanFeature = (planKey, featureKey) =>
+    setPlanFeatures((pf) => ({ ...pf, [planKey]: { ...pf[planKey], [featureKey]: !pf[planKey]?.[featureKey] } }))
+  const setPlanFeatureValue = (planKey, field, value) =>
+    setPlanFeatures((pf) => ({ ...pf, [planKey]: { ...pf[planKey], [field]: value } }))
 
   const saveAll = async () => {
     setSaving(true)
@@ -76,6 +83,7 @@ export default function SuperAdminPricing() {
         await updateSetting('plan_pricing', planPricing, user?.id)
         await updateSetting('fiscalisation_pricing', fiscalPricing, user?.id)
         await updateSetting('branch_pricing', branchPricing, user?.id)
+        await updateSetting('plan_features', planFeatures, user?.id)
       }
       if (canEditBanner) {
         await updateSetting('site_banner', banner, user?.id)
@@ -285,7 +293,7 @@ export default function SuperAdminPricing() {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {Object.entries(PLANS).map(([key, plan]) => {
           const Icon = plan.icon
-          const features = DEFAULT_FEATURES[key]
+          const features = planFeatures[key]
           const priced = planPricing[key]
           return (
             <div key={key} className={`rounded-2xl border p-5 ${plan.border} ${plan.bg}`}>
@@ -324,18 +332,60 @@ export default function SuperAdminPricing() {
                 {FEATURE_LABELS.map(({ key: fk, label }) => {
                   const on = !!features?.[fk]
                   return (
-                    <div key={fk} className="flex items-center gap-2 text-xs">
+                    <button
+                      key={fk}
+                      type="button"
+                      disabled={!isSuperAdmin}
+                      onClick={() => togglePlanFeature(key, fk)}
+                      title={isSuperAdmin ? (on ? 'Click to remove from this plan' : 'Click to include in this plan') : undefined}
+                      className={`flex items-center gap-2 text-xs ${isSuperAdmin ? 'cursor-pointer rounded px-1 -mx-1 hover:bg-black/5 dark:hover:bg-white/10' : 'cursor-default'}`}
+                    >
                       {on
                         ? <Check className="h-3.5 w-3.5 text-green-500" />
                         : <X className="h-3.5 w-3.5 text-slate-400 dark:text-slate-600" />}
                       <span className={on ? 'text-slate-700 dark:text-slate-300' : 'text-slate-400 dark:text-slate-600'}>
                         {label}
                       </span>
-                    </div>
+                    </button>
                   )
                 })}
                 <div className="pt-2 text-xs text-slate-500">
-                  {['business', 'enterprise'].includes(key) ? (
+                  {isSuperAdmin ? (
+                    <div className="grid grid-cols-3 gap-2">
+                      <label className="block">
+                        <span className="mb-0.5 block font-semibold">Branches</span>
+                        <input
+                          type="number"
+                          value={features?.branches ?? 0}
+                          onChange={(e) => setPlanFeatureValue(key, 'branches', parseInt(e.target.value, 10) || 0)}
+                          className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-bold text-slate-900 dark:border-white/10 dark:bg-white/5 dark:text-white"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="mb-0.5 block font-semibold">
+                          {features?.max_users_per_branch !== undefined ? 'Users/Branch' : 'Users'}
+                        </span>
+                        <input
+                          type="number"
+                          value={features?.max_users_per_branch !== undefined ? features.max_users_per_branch : (features?.max_users ?? 0)}
+                          onChange={(e) => setPlanFeatureValue(key, features?.max_users_per_branch !== undefined ? 'max_users_per_branch' : 'max_users', parseInt(e.target.value, 10) || 0)}
+                          className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-bold text-slate-900 dark:border-white/10 dark:bg-white/5 dark:text-white"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="mb-0.5 block font-semibold">Reports</span>
+                        <select
+                          value={features?.reports || 'basic'}
+                          onChange={(e) => setPlanFeatureValue(key, 'reports', e.target.value)}
+                          className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-bold text-slate-900 dark:border-white/10 dark:bg-slate-800 dark:text-white"
+                        >
+                          <option value="basic">basic</option>
+                          <option value="advanced">advanced</option>
+                        </select>
+                      </label>
+                      <p className="col-span-3 text-[10px] text-slate-400">-1 means unlimited. Changes apply to new signups & plan changes, existing tenants keep what they bought.</p>
+                    </div>
+                  ) : ['business', 'enterprise'].includes(key) ? (
                     <>Branches, users & reports are <b>negotiated on a need basis</b></>
                   ) : features?.max_users_per_branch !== undefined ? (
                     <>
