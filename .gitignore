@@ -41,3 +41,23 @@ update-device-cert.sql
 *.apk
 nul
 lintbase/
+
+# skills-cli per-agent symlink farms (machine-local; canonical skills live in .agents/)
+.adal/
+.aider-desk/
+.bob/
+.codeartsdoer/
+.codebuddy/
+.codemaker/
+.continue/
+.forge/
+.inferencesh/
+.jazz/
+.kode/
+.lingma/
+.moxby/
+.neovate/
+.terramind/
+.tinycloud/
+.trae/
+data/
