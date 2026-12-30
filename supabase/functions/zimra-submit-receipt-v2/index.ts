@@ -283,8 +283,35 @@ Deno.serve(async (req) => {
     // by getConfig), windowed by receiptDate validity (RCPT025); exempt
     // lines carry null percent per spec.
     const vatRate = receiptInput.vatRate ?? 15.5
-    const applicableTaxes: { taxID?: number; taxPercent?: number | null; taxCode?: string; taxValidFrom?: string; taxValidTill?: string }[] =
+    let applicableTaxes: { taxID?: number; taxPercent?: number | null; taxCode?: string; taxValidFrom?: string; taxValidTill?: string }[] =
       Array.isArray(cfg.applicable_taxes) ? cfg.applicable_taxes : []
+    // applicable_taxes on the tenant row is populated by the legacy getConfig
+    // sync — a v2-only tenant (or one that never ran the legacy path) has an
+    // empty table, and every line then silently falls back to taxID=2 which
+    // red-flags RCPT021/025. Lazy-sync from the device instead: a submitted
+    // receipt with a wrong tax is worse than a hard error, it consumes a
+    // global number AND sits in the day flagged.
+    if (applicableTaxes.length === 0 && serverReachable !== false) {
+      try {
+        const devCfg = await device.getConfig()
+        const fetched = (devCfg?.applicableTaxes || []) as typeof applicableTaxes
+        if (fetched.length > 0) {
+          applicableTaxes = fetched
+          await supabase.from('tenant_fiscal_configs')
+            .update({
+              applicable_taxes: fetched,
+              device_operating_mode: devCfg.deviceOperatingMode ?? null,
+              taxpayer_day_max_hrs: devCfg.taxPayerDayMaxHrs ?? null,
+              certificate_valid_till: devCfg.certificateValidTill ?? null,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('tenant_id', tenant_id)
+        }
+      } catch {
+        // getConfig unreachable — fall through; the no-match guard below
+        // still stops us submitting a wrong taxID blind.
+      }
+    }
     const nowMs = Date.now()
     const inWindow = (t: { taxValidFrom?: string; taxValidTill?: string }) => {
       return (!t.taxValidFrom || new Date(t.taxValidFrom).getTime() <= nowMs)
@@ -293,12 +320,14 @@ Deno.serve(async (req) => {
     const pickTax = (treatment?: string) => {
       if (treatment === 'exempt') {
         const t = applicableTaxes.find((x) => x.taxPercent == null && inWindow(x))
-        return { taxId: t?.taxID ?? 2, taxPercent: null as number | null }
+        if (!t) throw new Error(`No exempt tax configured on this device (RCPT025)`)
+        return { taxId: t.taxID as number, taxPercent: null as number | null }
       }
       const pct = treatment === 'zero_rated' ? 0 : vatRate
       const t = applicableTaxes.find((x) => x.taxPercent === pct && inWindow(x))
         ?? applicableTaxes.find((x) => x.taxPercent === pct)
-      return { taxId: t?.taxID ?? 2, taxPercent: pct }
+      if (!t) throw new Error(`No ${pct}% tax configured on this device — VAT rate does not match the taxpayer's applicable taxes (RCPT021/025)`)
+      return { taxId: t.taxID as number, taxPercent: pct }
     }
 
     interface InputItem { name: string; price: number; quantity: number; hsCode?: string; vatTreatment?: string }
@@ -311,7 +340,14 @@ Deno.serve(async (req) => {
     // RCPT020/021/026/027 hold by construction. Prices arrive as JSON floats;
     // receiptInputFromJson converts exact decimals to integer cents and
     // refuses anything finer (a float 1.25 is NOT safely 125 cents).
-    const sdkInput: ReceiptInput = receiptInputFromJson({
+    // Credit notes carry NEGATIVE amounts on the wire — verified live on the
+    // test server: positive credit-note lines red-flag RCPT022 ("less than 0
+    // for Credit note"). The legacy client's sign-flip was correct; callers
+    // may send magnitudes, so normalize the sign here the same way.
+    const amountSign = receiptType === 'CreditNote' ? -1 : 1
+    let sdkInput: ReceiptInput
+    try {
+      sdkInput = receiptInputFromJson({
       receiptType,
       currency: receiptInput.currency || 'USD',
       invoiceNo: receiptInput.receiptNumber || `RCP-${Date.now()}`,
@@ -320,7 +356,8 @@ Deno.serve(async (req) => {
         const lt = pickTax(item.vatTreatment)
         return {
           name: item.name,
-          price: item.price,
+          price: amountSign * Math.abs(Number(item.price) || 0),
+          quantity: item.quantity,
           quantity: item.quantity,
           taxId: lt.taxId,
           taxPercent: lt.taxPercent,
@@ -333,16 +370,25 @@ Deno.serve(async (req) => {
       payments: Array.isArray(receiptInput.payments) && receiptInput.payments.length > 0
         ? receiptInput.payments.map((p: { method?: string; amount?: number }) => ({
             moneyType: MONEY_TYPE_MAP[p.method || ''] || 'Cash',
-            amount: Number(p.amount) || 0,
+            amount: amountSign * Math.abs(Number(p.amount) || 0),
           }))
         : [{
             moneyType: MONEY_TYPE_MAP[receiptInput.paymentMethod] || 'Cash',
-            amount: Math.abs(Number(receiptInput.total) || 0),
+            amount: amountSign * Math.abs(Number(receiptInput.total) || 0),
           }],
       ...(receiptInput.notes ? { notes: receiptInput.notes } : {}),
-      ...(isCreditDebit ? { creditDebitNote: receiptInput.creditDebitNote } : {}),
+      ...(isCreditDebit ? {
+        creditDebitNote: {
+          deviceID: receiptInput.creditDebitNote?.deviceID ?? cfg.device_id,
+          fiscalDayNo: receiptInput.creditDebitNote?.fiscalDayNo ?? null,
+          receiptGlobalNo: receiptInput.creditDebitNote?.receiptGlobalNo ?? null,
+        },
+      } : {}),
       ...(receiptInput.buyerData ? { buyer: receiptInput.buyerData } : {}),
-    })
+      })
+    } catch (e) {
+      return json({ error: (e as Error).message }, 400)
+    }
 
     // ── Sign + submit (or journal) ─────────────────────────────────────────
     // FIFO discipline first: anything already journaled flushes before this
