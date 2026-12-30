@@ -1,4 +1,13 @@
 {
+  "functions": {
+    "api/ops.js": {
+      "includeFiles": "supabase/migrations/**",
+      "maxDuration": 60
+    }
+  },
+  "crons": [
+    { "path": "/api/ops?op=backup", "schedule": "30 3 * * *" }
+  ],
   "rewrites": [
     {
       "source": "/((?!assets/|sw\\.js|workbox-|registerSW\\.js|manifest\\.webmanifest|favicon).*)",

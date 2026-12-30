@@ -70,7 +70,7 @@ function ItemsPreview({ items }) {
 function ConfirmModal({ session, action, onConfirm, onCancel }) {
   const [note, setNote] = useState('')
   const [loading, setLoading] = useState(false)
-  const isApprove = action === 'approve'
+  const isApprove = action === 'approve' || action === 'book'
 
   const handleConfirm = async () => {
     setLoading(true)
@@ -89,7 +89,7 @@ function ConfirmModal({ session, action, onConfirm, onCancel }) {
           </div>
           <div>
             <h3 className="font-bold text-slate-900 dark:text-white">
-              {isApprove ? 'Approve Payment' : 'Decline Payment'}
+              {action === 'book' ? 'Book Sale' : isApprove ? 'Approve Payment' : 'Decline Payment'}
             </h3>
             <p className="text-xs text-slate-500">{session.reference}</p>
           </div>
@@ -129,7 +129,7 @@ function ConfirmModal({ session, action, onConfirm, onCancel }) {
               isApprove ? 'bg-green-600 hover:bg-green-700' : 'bg-red-600 hover:bg-red-700'
             }`}
           >
-            {loading ? 'Saving…' : isApprove ? 'Confirm Approved' : 'Confirm Declined'}
+            {loading ? 'Saving…' : action === 'book' ? 'Book Sale' : isApprove ? 'Confirm Approved' : 'Confirm Declined'}
           </button>
           <button
             onClick={onCancel}
@@ -245,21 +245,38 @@ export default function Payments() {
     return s.status === filter
   })
 
+  const describeBooking = (res) => {
+    if (!res) return 'Payment recorded'
+    if (res.booked === 'order') return `Sale booked — order ${res.receipt_no}`
+    if (res.booked === 'invoice' || res.matched) return `Settled invoice ${res.doc_number}`
+    if (res.booked === 'platform_purchase') return 'Platform purchase — nothing to book'
+    if (res.booked === 'already') return 'Already booked'
+    if (res.booked === 'failed') return null
+    return 'Payment recorded as an unmatched receipt'
+  }
+
   const handleConfirm = async (session, note) => {
     try {
-      if (modal.action === 'approve') {
+      if (modal.action === 'approve' || modal.action === 'book') {
         const res = await approvePaymentSession(session.id, note)
-        toast.success(res?.matched
-          ? `Payment approved — settled invoice ${res.doc_number}`
-          : 'Payment approved, transaction recorded')
+        if (res?.booked === 'failed') {
+          toast.error(`Paid but not booked: ${res.reason || 'catalogue changed'} — retry or book it by hand`, { duration: 8000 })
+        } else {
+          toast.success(describeBooking(res))
+        }
+        const booked = res?.booked !== 'failed'
+        setSessions(prev => prev.map(s => s.id === session.id
+          ? { ...s, status: 'paid', manually_confirmed: true, booked_at: booked ? (s.booked_at || new Date().toISOString()) : s.booked_at }
+          : s
+        ))
       } else {
         await declinePaymentSession(session.id, note)
         toast.success('Payment declined')
+        setSessions(prev => prev.map(s => s.id === session.id
+          ? { ...s, status: 'cancelled', manually_confirmed: true }
+          : s
+        ))
       }
-      setSessions(prev => prev.map(s => s.id === session.id
-        ? { ...s, status: modal.action === 'approve' ? 'paid' : 'cancelled', manually_confirmed: true }
-        : s
-      ))
       setModal(null)
     } catch (err) {
       toast.error(err.message || 'Operation failed')
@@ -398,7 +415,15 @@ export default function Payments() {
                       <StatusBadge status={s.status} />
                     </td>
                     <td className="px-4 py-3">
-                      {s.status === 'pending' || s.status === 'awaiting_delivery' ? (
+                      {s.status === 'paid' && !s.booked_at ? (
+                        <button
+                          onClick={() => setModal({ session: s, action: 'book' })}
+                          className="flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-700"
+                        >
+                          <CheckCircle className="h-3.5 w-3.5" />
+                          Book sale
+                        </button>
+                      ) : s.status === 'pending' || s.status === 'awaiting_delivery' ? (
                         <div className="flex items-center gap-2">
                           <button
                             onClick={() => setModal({ session: s, action: 'approve' })}
@@ -415,6 +440,10 @@ export default function Payments() {
                             Decline
                           </button>
                         </div>
+                      ) : s.status === 'paid' && s.booked_at ? (
+                        <span className="text-xs font-medium text-slate-400 dark:text-slate-500">
+                          Booked{s.booked_order_id ? ` · ${s.booked_order_id.slice(0, 8)}` : ''}
+                        </span>
                       ) : (
                         <span className="text-xs text-slate-400">-</span>
                       )}

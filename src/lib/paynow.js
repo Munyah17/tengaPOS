@@ -13,7 +13,21 @@ export async function initiatePaynowCheckout({ tenantId, amount, items }) {
     body: {
       tenant_id:  tenantId,
       amount:     Number(amount).toFixed(2),
-      items:      items.map((i) => ({ name: i.name, qty: i.quantity || i.qty || 1, price: i.price })),
+      // order_data is what approve_payment_session books the sale from, so
+      // product_id and the pricing fields have to survive the round-trip --
+      // without them a paid session can only be booked as a bare receipt
+      // and the stock never moves.
+      items:      items.map((i) => ({
+        product_id:    i.id || i.product_id || null,
+        name:          i.name,
+        qty:           i.quantity || i.qty || 1,
+        price:         i.price,
+        sku:           i.sku || null,
+        discount:      i.itemDiscount || i.discount || 0,
+        pour_variant:  i.pourVariant?.label || i.pour_variant || null,
+        pack:          i.pack ? 'true' : 'false',
+        vat_treatment: i.vat_treatment || null,
+      })),
       return_url: returnUrl,
     },
   })

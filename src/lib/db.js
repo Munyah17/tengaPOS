@@ -2799,7 +2799,9 @@ export async function fetchVendorRequests(tenantId) {
     receiptConfigs: (configs || []).filter((c) => c.pending_approval),
     voids: (voids || []).filter((v) => ['requested', 'approved'].includes(v.status)),
     returns: (returns || []).filter((r) => ['requested', 'approved'].includes(r.status)),
-    payments: (sessions || []).filter((s) => ['pending', 'awaiting_delivery'].includes(s.status)),
+    payments: (sessions || []).filter((s) =>
+      ['pending', 'awaiting_delivery'].includes(s.status)
+      || (s.status === 'paid' && !s.booked_at)),
     configChanges: (configChanges || []).filter((c) => c.status === 'pending'),
   }
   result.total = result.receiptConfigs.length + result.voids.length + result.returns.length + result.payments.length + result.configChanges.length
