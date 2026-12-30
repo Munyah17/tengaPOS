@@ -43,7 +43,9 @@ function authorized(req) {
 }
 
 async function db() {
-  const raw = process.env.POSTGRES_URL_NON_POOLING || process.env.POSTGRES_URL
+  // TENGAPOS_DB_URL wins: the Vercel<->Supabase integration vars point at a
+  // different (dead) project's pooler, so POSTGRES_* alone can't be trusted.
+  const raw = process.env.TENGAPOS_DB_URL || process.env.POSTGRES_URL_NON_POOLING || process.env.POSTGRES_URL
   if (!raw) throw new Error('No Postgres connection string in env')
   // The integration URL carries sslmode=*, which pg-connection-string uses to
   // build its own ssl options and can override rejectUnauthorized -- strip the
