@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import { generateReceiptNumber, generateDocNumber, parseOptionalNumber, parseOptionalMoney } from '@/utils/formatters'
-import { isStaleJwtError, refreshSessionOnce } from '@/lib/authRetry'
+import { isNetworkError, isStaleJwtError, refreshSessionOnce } from '@/lib/authRetry'
 import { generateUUID } from '@/lib/uuid'
 import { fetchAllRows } from '@/lib/pagedRead'
 
@@ -33,6 +33,12 @@ export function productVisibleAtBranch(product, branchId) {
   if (product?.branch_id) return product.branch_id === branchId || grants.includes(branchId)
   return grants.length === 0 || grants.includes(branchId)
 }
+
+// A dropped connection often hangs instead of failing, which would leave the
+// cashier stuck on a spinner. Giving up is safe even if the server did get
+// the sale: the queued replay carries the same clientRef, so it can't
+// double-post. Longer than the server's own 8s statement timeout.
+const CHECKOUT_TIMEOUT_MS = 12000
 
 // ─── Products ────────────────────────────────────────────────────────────────
 
@@ -368,7 +374,7 @@ export async function saveCheckout({ tenantId, branchId, userId, cartItems, paym
     total: item.price * item.quantity * (1 - (item.itemDiscount || 0) / 100),
   }))
 
-  const { data, error } = await supabase.rpc('process_checkout', {
+  const { data, error } = await withTimeout(supabase.rpc('process_checkout', {
     p_tenant_id: tenantId,
     p_branch_id: branchId || null,
     p_user_id: userId || null,
@@ -394,8 +400,13 @@ export async function saveCheckout({ tenantId, branchId, userId, cartItems, paym
     // later but keep their real sale date on orders/transactions (migration
     // 1798400000). NULL for callers that don't send it → server uses now().
     p_sold_at: soldAt || null,
-  })
+  }), CHECKOUT_TIMEOUT_MS, 'Checkout')
   if (error) {
+    // Must reach the caller as-is: POS.jsx queues the sale offline only when
+    // it can recognise a connection failure. Masking it as "Checkout failed"
+    // below made every offline sale look like a server rejection, so nothing
+    // was ever queued and the sale was lost.
+    if (isNetworkError(error)) throw error
     // A session token minted before a JWT signing-key rotation fails
     // verification here identically every time (autoRefreshToken only
     // refreshes on expiry, not on a retired signing key) -- misclassifying

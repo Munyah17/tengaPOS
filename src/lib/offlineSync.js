@@ -7,6 +7,7 @@ import {
   receiveStock, adjustStockByDelta, transferStock, requestStockTransfer, requestVoid, requestReturn, recordStockTakeCount,
 } from '@/lib/db'
 import { generateUUID } from '@/lib/uuid'
+import { isNetworkError } from '@/lib/authRetry'
 
 // A business-logic failure (out of stock by the time this replayed) can
 // never be fixed by retrying it again -- looping forever accomplishes
@@ -123,11 +124,21 @@ const REPLAY_ACTIONS = {
  *  number of tries. A permanent, business-logic failure is pulled out of
  *  the retry pool instead (see PERMANENT_ERROR_PATTERNS) since retrying it
  *  can never succeed on its own. */
-export async function processSyncQueue() {
+export function processSyncQueue() {
+  // One drain at a time: the 15s tick, the 'online' event and the manual
+  // buttons can overlap on a slow connection, and stock/void/return replays
+  // have no idempotency key -- two drains would post the same item twice.
+  activeDrain ??= drainSyncQueue().finally(() => { activeDrain = null })
+  return activeDrain
+}
+let activeDrain = null
+
+async function drainSyncQueue() {
   const items = await getSyncQueueItems()
   let synced = 0
   let retried = 0
   let permanentlyFailed = 0
+  let networkFailures = 0
   for (const item of items) {
     try {
       if (item.table_name === 'checkout') {
@@ -166,6 +177,10 @@ export async function processSyncQueue() {
       } else {
         await db.syncQueue.update(item.id, { retries: (item.retries || 0) + 1 })
         retried += 1
+        // Clearly offline -- don't sit through a timeout for every item. Not
+        // on the first failure: one item that always times out must not block
+        // the sales queued behind it.
+        if (isNetworkError(err) && ++networkFailures >= 3) break
       }
     }
   }

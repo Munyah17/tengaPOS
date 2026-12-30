@@ -35,5 +35,5 @@ export function isNetworkError(err) {
   // never a connectivity problem, whatever the message says.
   if (err.code) return false
   const msg = String(err.message || '')
-  return /failed to fetch|networkerror|network request failed|load failed|timeout|ERR_INTERNET_DISCONNECTED|ERR_NETWORK|ERR_CONNECTION/i.test(msg)
+  return /failed to fetch|networkerror|network request failed|load failed|timeout|timed out|ERR_INTERNET_DISCONNECTED|ERR_NETWORK|ERR_CONNECTION/i.test(msg)
 }
