@@ -115,6 +115,25 @@ export const DEFAULT_FEATURES = {
   },
 }
 
+// Canonical customer-facing bullet text per feature key. The Super Admin can
+// override any label per plan (feature_labels in the matrix); these are the
+// fallback copy. ONE list shared by the Pricing Tiers editor and Checkout --
+// they had already drifted into two slightly different versions.
+export const FEATURE_LABELS = [
+  ['pos', 'POS & Sales'],
+  ['inventory', 'Inventory'],
+  ['transactions', 'Transactions'],
+  ['tasks', 'Task manager'],
+  ['staff', 'Staff management'],
+  ['kitchen', 'Kitchen display'],
+  ['orders', 'Orders board'],
+  ['dining_board', 'Dining board'],
+  ['drive_through', 'Drive-through'],
+  ['fiscalisation', 'ZIMRA Fiscalisation'],
+  ['api_access', 'API access'],
+  ['custom_integrations', 'Custom integrations'],
+]
+
 // The Super Admin edits the per-plan feature matrix on the Pricing Tiers
 // page; it persists in platform_settings under 'plan_features'. Readers
 // merge it over DEFAULT_FEATURES so keys added in code later still appear

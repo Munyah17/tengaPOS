@@ -1,3 +1,4 @@
+import { FEATURE_LABELS } from '@/lib/planCatalog'
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
@@ -56,24 +57,10 @@ const PLANS = [
 // they replace had already drifted from what the plans actually enforce
 // (Pro advertised 3 branches while the matrix enforced 5). byod_yearly is a
 // billing variant of byod_monthly, same matrix.
-const FEATURE_BULLET_LABELS = [
-  ['pos', 'POS & Sales'],
-  ['inventory', 'Inventory'],
-  ['transactions', 'Transactions'],
-  ['tasks', 'Task manager'],
-  ['staff', 'Staff management'],
-  ['kitchen', 'Kitchen display'],
-  ['orders', 'Orders board'],
-  ['dining_board', 'Dining board'],
-  ['drive_through', 'Drive-through'],
-  ['fiscalisation', 'ZIMRA Fiscalisation'],
-  ['api_access', 'API access'],
-  ['custom_integrations', 'Custom integrations'],
-]
-
 function bulletsForMatrix(matrix) {
   if (!matrix) return []
-  const bullets = FEATURE_BULLET_LABELS.filter(([k]) => matrix[k]).map(([, label]) => label)
+  // Per-plan label overrides typed on Pricing Tiers win over canonical copy.
+  const bullets = FEATURE_LABELS.filter(([k]) => matrix[k]).map(([k, label]) => matrix.feature_labels?.[k] || label)
   const branches = matrix.branches === -1 ? 'Unlimited branches' : `${matrix.branches} branch${matrix.branches === 1 ? '' : 'es'}`
   const users = matrix.max_users_per_branch !== undefined
     ? `${matrix.max_users_per_branch} users/branch`

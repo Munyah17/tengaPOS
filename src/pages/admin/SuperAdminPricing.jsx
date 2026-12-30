@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Check, X, Save, Loader2, DollarSign, Megaphone, Image, Trash2 } from 'lucide-react'
-import { PLANS, DEFAULT_FEATURES, fetchPlanFeatures } from '@/lib/planCatalog'
+import { PLANS, DEFAULT_FEATURES, FEATURE_LABELS as FEATURE_LABEL_ENTRIES, fetchPlanFeatures } from '@/lib/planCatalog'
 import { getSetting, updateSetting, DEFAULT_PLAN_PRICING, DEFAULT_FISCAL_PRICING, DEFAULT_BRANCH_PRICING } from '@/lib/platformSettings'
 import { stripLeadingZero } from '@/utils/formatters'
 import { useAuthStore } from '@/stores/authStore'
@@ -8,20 +8,8 @@ import { supabase } from '@/lib/supabase'
 import { uploadSiteAsset } from '@/lib/db'
 import toast from 'react-hot-toast'
 
-const FEATURE_LABELS = [
-  { key: 'pos', label: 'POS / Sales' },
-  { key: 'inventory', label: 'Inventory' },
-  { key: 'transactions', label: 'Transactions' },
-  { key: 'staff', label: 'Staff Management' },
-  { key: 'tasks', label: 'Tasks' },
-  { key: 'kitchen', label: 'Kitchen Display' },
-  { key: 'orders', label: 'Orders Board' },
-  { key: 'dining_board', label: 'Dining Board' },
-  { key: 'drive_through', label: 'Drive-Through' },
-  { key: 'fiscalisation', label: 'ZIMRA Fiscalisation' },
-  { key: 'api_access', label: 'API Access' },
-  { key: 'custom_integrations', label: 'Custom Integrations' },
-]
+// Shared canonical labels (planCatalog) re-shaped for this page's mapping.
+const FEATURE_LABELS = FEATURE_LABEL_ENTRIES.map(([key, label]) => ({ key, label }))
 
 export default function SuperAdminPricing() {
   const { user, role } = useAuthStore()
@@ -87,6 +75,17 @@ export default function SuperAdminPricing() {
       rows[index] = value
       return { ...pf, [planKey]: { ...pf[planKey], custom_features: rows } }
     })
+  // Feature bullet TEXT is editable per plan as a marketing override stored
+  // in feature_labels -- the underlying key (pos, inventory, ...) is the
+  // enforcement truth and never renamed. Blank input drops the override and
+  // the canonical label returns.
+  const setFeatureLabel = (planKey, featureKey, value, canonical) =>
+    setPlanFeatures((pf) => {
+      const overrides = { ...(pf[planKey]?.feature_labels || {}) }
+      if (!value.trim() || value.trim() === canonical) delete overrides[featureKey]
+      else overrides[featureKey] = value
+      return { ...pf, [planKey]: { ...pf[planKey], feature_labels: overrides } }
+    })
   const removeCustomFeature = (planKey, index) =>
     setPlanFeatures((pf) => ({
       ...pf,
@@ -107,8 +106,16 @@ export default function SuperAdminPricing() {
         const sanitizedFeatures = Object.fromEntries(
           Object.entries(planFeatures).map(([pk, matrix]) => [
             pk,
-            matrix?.custom_features
-              ? { ...matrix, custom_features: matrix.custom_features.map((c) => String(c).trim()).filter(Boolean) }
+            matrix?.custom_features || matrix?.feature_labels
+              ? {
+                  ...matrix,
+                  ...(matrix.custom_features
+                    ? { custom_features: matrix.custom_features.map((c) => String(c).trim()).filter(Boolean) }
+                    : {}),
+                  ...(matrix.feature_labels
+                    ? { feature_labels: Object.fromEntries(Object.entries(matrix.feature_labels).filter(([, v]) => String(v).trim())) }
+                    : {}),
+                }
               : matrix,
           ])
         )
@@ -361,22 +368,36 @@ export default function SuperAdminPricing() {
               <div className="mt-4 space-y-1.5 border-t border-slate-200/50 pt-4 dark:border-white/10">
                 {FEATURE_LABELS.map(({ key: fk, label }) => {
                   const on = !!features?.[fk]
+                  const displayLabel = features?.feature_labels?.[fk] || label
                   return (
-                    <button
-                      key={fk}
-                      type="button"
-                      disabled={!isSuperAdmin}
-                      onClick={() => togglePlanFeature(key, fk)}
-                      title={isSuperAdmin ? (on ? 'Click to remove from this plan' : 'Click to include in this plan') : undefined}
-                      className={`flex items-center gap-2 text-xs ${isSuperAdmin ? 'cursor-pointer rounded px-1 -mx-1 hover:bg-black/5 dark:hover:bg-white/10' : 'cursor-default'}`}
-                    >
-                      {on
-                        ? <Check className="h-3.5 w-3.5 text-green-500" />
-                        : <X className="h-3.5 w-3.5 text-slate-400 dark:text-slate-600" />}
-                      <span className={on ? 'text-slate-700 dark:text-slate-300' : 'text-slate-400 dark:text-slate-600'}>
-                        {label}
-                      </span>
-                    </button>
+                    <div key={fk} className="flex items-center gap-2 text-xs">
+                      <button
+                        type="button"
+                        disabled={!isSuperAdmin}
+                        onClick={() => togglePlanFeature(key, fk)}
+                        title={isSuperAdmin ? (on ? 'Click to remove from this plan' : 'Click to include in this plan') : undefined}
+                        className={`flex-shrink-0 ${isSuperAdmin ? 'cursor-pointer rounded hover:bg-black/5 dark:hover:bg-white/10' : 'cursor-default'}`}
+                      >
+                        {on
+                          ? <Check className="h-3.5 w-3.5 text-green-500" />
+                          : <X className="h-3.5 w-3.5 text-slate-400 dark:text-slate-600" />}
+                      </button>
+                      {isSuperAdmin ? (
+                        <input
+                          type="text"
+                          value={displayLabel}
+                          onChange={(e) => setFeatureLabel(key, fk, e.target.value, label)}
+                          title="Edit the bullet text customers see on checkout"
+                          className={`w-full rounded border border-transparent bg-transparent px-1 py-0.5 text-xs hover:border-slate-200 focus:border-indigo-400 focus:bg-white focus:outline-none dark:hover:border-white/15 dark:focus:bg-white/5 ${
+                            on ? 'text-slate-700 dark:text-slate-300' : 'text-slate-400 dark:text-slate-600'
+                          }`}
+                        />
+                      ) : (
+                        <span className={on ? 'text-slate-700 dark:text-slate-300' : 'text-slate-400 dark:text-slate-600'}>
+                          {displayLabel}
+                        </span>
+                      )}
+                    </div>
                   )
                 })}
                 {(features?.custom_features || []).length > 0 || isSuperAdmin ? (
