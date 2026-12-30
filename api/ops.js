@@ -43,8 +43,12 @@ function authorized(req) {
 }
 
 async function db() {
-  const url = process.env.POSTGRES_URL_NON_POOLING || process.env.POSTGRES_URL
-  if (!url) throw new Error('No Postgres connection string in env')
+  const raw = process.env.POSTGRES_URL_NON_POOLING || process.env.POSTGRES_URL
+  if (!raw) throw new Error('No Postgres connection string in env')
+  // The integration URL carries sslmode=*, which pg-connection-string uses to
+  // build its own ssl options and can override rejectUnauthorized -- strip the
+  // ssl params and control TLS ourselves.
+  const url = raw.replace(/([?&])(sslmode|sslcert|sslkey|sslrootcert|sslcrl|ssl_min_protocol_version)=[^&]*/g, '$1').replace(/[?&]$/, '')
   const client = new Client({ connectionString: url, ssl: { rejectUnauthorized: false } })
   await client.connect()
   return client
