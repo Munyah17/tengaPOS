@@ -127,7 +127,7 @@ Deno.serve(async (req) => {
     let statusReachable = false
     try {
       const st = await fdmsFetch(
-        `${fdmsBaseUrl(cfg?.fdms_environment)}/Device/v1/${cfg.device_id}/GetStatus`,
+        `${fdmsBaseUrl()}/Device/v1/${cfg.device_id}/GetStatus`,
         { method: 'GET', headers: fdmsHeaders(cfg) }, mtls)
       if (st.ok) {
         statusReachable = true
@@ -192,7 +192,7 @@ Deno.serve(async (req) => {
         const wantNo = (serverDayNo ?? cfg.fiscal_day_no ?? 0) + 1
         try {
           const op = await fdmsFetch(
-            `${fdmsBaseUrl(cfg?.fdms_environment)}/Device/v1/${cfg.device_id}/OpenDay`,
+            `${fdmsBaseUrl()}/Device/v1/${cfg.device_id}/OpenDay`,
             {
               method: 'POST',
               headers: { 'Content-Type': 'application/json', ...fdmsHeaders(cfg) },
@@ -415,7 +415,7 @@ Deno.serve(async (req) => {
     }
 
     // ── Submit to FDMS ───────────────────────────────────────────────────────
-    const fdmsUrl = `${fdmsBaseUrl(cfg?.fdms_environment)}/Device/v1/${deviceId}/SubmitReceipt`
+    const fdmsUrl = `${fdmsBaseUrl()}/Device/v1/${deviceId}/SubmitReceipt`
 
     let fdmsSuccess  = false
     let fdmsResponse: Record<string, unknown> | null = null

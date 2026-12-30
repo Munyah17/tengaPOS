@@ -223,16 +223,12 @@ export default function AdminSettings() {
                   <span className="font-mono text-xs text-slate-700 dark:text-slate-300">fdmsapi.zimra.co.zw</span>
                 </div>
                 <div className="flex items-center justify-between rounded-xl border border-slate-100 px-4 py-2.5 dark:border-white/5">
-                  <span className="text-slate-500">Test gateway</span>
-                  <span className="font-mono text-xs text-slate-700 dark:text-slate-300">fdmsapitest.zimra.co.zw</span>
-                </div>
-                <div className="flex items-center justify-between rounded-xl border border-slate-100 px-4 py-2.5 dark:border-white/5">
                   <span className="text-slate-500">Receipt validation portal</span>
                   <span className="font-mono text-xs text-slate-700 dark:text-slate-300">fdms.zimra.co.zw</span>
                 </div>
                 <p className="pt-1 text-xs text-slate-500">
-                  Per-tenant device credentials and the test/production choice are managed by each tenant under
-                  Settings → ZIMRA Fiscal — a device's certificate is bound to the gateway it was registered on.
+                  Per-tenant device credentials are managed by each tenant under
+                  Settings → ZIMRA Fiscal — all devices run against the production FDMS gateway.
                   Receipt QR links use the <b>qrUrl</b> returned by ZIMRA GetConfig. Platform-wide status is on
                   the <b>ZIMRA Compliance</b> page.
                 </p>

@@ -21,9 +21,6 @@ export const useFiscalStore = create((set) => ({
   isRegistered:         false,
   certificateValidTill: null,
   qrUrl:                'https://www.zimra.co.zw/verify',
-  // Which FDMS gateway the device cert is bound to: 'test' | 'production'
-  environment:          'production',
-
   // Runtime state (volatile, per-session)
   fiscalDayStatus:        'closed',
   fiscalDayNo:            0,
@@ -49,7 +46,6 @@ export const useFiscalStore = create((set) => ({
     isRegistered:         row.is_registered         ?? false,
     certificateValidTill: row.certificate_valid_till ?? null,
     qrUrl:                row.qr_url               || 'https://www.zimra.co.zw/verify',
-    environment:          row.fdms_environment      || 'production',
     fiscalDayStatus:      row.fiscal_day_status     || 'closed',
     fiscalDayNo:          row.fiscal_day_no         ?? 0,
     lastReceiptGlobalNo:  row.last_receipt_global_no ?? 0,

@@ -57,7 +57,7 @@ export async function buildDevice(db: AnyClient, cfg: FiscalConfigRow): Promise<
   const transport = new DenoMtlsTransport(cfg.device_certificate, cfg.device_private_key)
   const storage = new KvStorage(db, cfg.tenant_id)
   const journal = new PgJournal(db, cfg.tenant_id, storage)
-  const environment: FdmsEnvironment = cfg.fdms_environment === 'test' ? 'test' : 'production'
+  const environment: FdmsEnvironment = 'production'
   const device = new FiscalDevice(
     {
       deviceId: Number(cfg.device_id),

@@ -29,7 +29,6 @@ export default function Fiscalisation() {
     branchName: fiscal.branchName,
     branchAddress: fiscal.branchAddress,
     branchContacts: fiscal.branchContacts,
-    environment: fiscal.environment || 'production',
   })
   const [pingLoading, setPingLoading] = useState(false)
   const [dayLoading, setDayLoading] = useState(false)
@@ -59,7 +58,6 @@ export default function Fiscalisation() {
             branchName:           data.branch_name           || '',
             branchAddress:        data.branch_address        || '',
             branchContacts:       data.branch_contacts       || '',
-            environment:          data.fdms_environment      || 'production',
           })
 
           // FDMS is the source of truth for day status + counters — local
@@ -151,7 +149,7 @@ export default function Fiscalisation() {
         branch_name:            fiscalForm.branchName            || null,
         branch_address:         fiscalForm.branchAddress         || null,
         branch_contacts:        fiscalForm.branchContacts        || null,
-        fdms_environment:       fiscalForm.environment           || 'production',
+        fdms_environment:       'production',
         updated_at:             new Date().toISOString(),
       }, { onConflict: 'tenant_id' })
     if (error) throw error
@@ -250,7 +248,7 @@ export default function Fiscalisation() {
     } catch (err) {
       const msg = err?.message || ''
       toast.error(msg.includes('FunctionNotFound') || msg.includes('404')
-        ? 'ZIMRA service unavailable, contact support. Check: 1) Edge functions deployed 2) ZIMRA_BASE_URL set 3) Device exists'
+        ? 'ZIMRA service unavailable, contact support. Check: 1) Edge functions deployed 2) Device exists'
         : `Connection failed: ${msg || 'Unknown error'}`
       )
     } finally {
@@ -376,28 +374,6 @@ export default function Fiscalisation() {
               <h2 className="font-bold text-slate-900 dark:text-white">Device Credentials</h2>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <label className={labelClass}>FDMS Environment</label>
-                <select
-                  value={fiscalForm.environment}
-                  onChange={updateForm('environment')}
-                  disabled={locked || fiscal.isRegistered}
-                  className={inputClass}
-                >
-                  <option value="test">Test (fdmsapitest) — development only</option>
-                  <option value="production">Production (fdmsapi) — live fiscalization</option>
-                </select>
-                {fiscalForm.environment === 'test' && (
-                  <p className="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">
-                    Receipts sent to the TEST gateway are NOT legally fiscalised. Only use this while ZIMRA is provisioning the device — switch to Production once a live activation key is issued.
-                  </p>
-                )}
-                {fiscal.isRegistered && (
-                  <p className="mt-1.5 text-xs text-slate-500">
-                    Locked to the environment this device's certificate was issued on — a test cert will fail every call against production (401) and vice versa. Changing it requires re-registration.
-                  </p>
-                )}
-              </div>
               <div>
                 <label className={labelClass}>Device ID</label>
                 <input

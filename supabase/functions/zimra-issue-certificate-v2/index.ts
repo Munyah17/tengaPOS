@@ -31,7 +31,7 @@ Deno.serve(async (req) => {
       cfg.device_certificate as string,
       cfg.device_private_key as string,
     )
-    const base = cfg.fdms_environment === 'test' ? 'https://fdmsapitest.zimra.co.zw' : 'https://fdmsapi.zimra.co.zw'
+    const base = 'https://fdmsapi.zimra.co.zw'
     const res = await transport.request({
       method: 'POST',
       url: `${base}/Device/v1/${deviceId}/IssueCertificate`,

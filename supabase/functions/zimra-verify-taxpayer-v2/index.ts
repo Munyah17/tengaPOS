@@ -21,7 +21,7 @@ Deno.serve(async (req) => {
 
     // Public pre-registration check — no client certificate needed and the
     // activation key is NOT consumed by this call.
-    const base = cfg.fdms_environment === 'test' ? 'https://fdmsapitest.zimra.co.zw' : 'https://fdmsapi.zimra.co.zw'
+    const base = 'https://fdmsapi.zimra.co.zw'
     const res = await fetch(`${base}/Public/v1/${cfg.device_id}/VerifyTaxpayerInformation`, {
       method: 'POST',
       headers: {

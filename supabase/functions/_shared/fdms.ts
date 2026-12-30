@@ -5,13 +5,14 @@
  * Contracts verified against the official "Fiscal Device Gateway API
  * Specification" v7.2 and the live swagger at fdmsapitest.zimra.co.zw:
  *
- *   - Base URLs: https://fdmsapitest.zimra.co.zw (test),
- *     https://fdmsapi.zimra.co.zw (production).
+ *   - Base URL: https://fdmsapi.zimra.co.zw (production only — the test
+ *     gateway was retired from this codebase; receipts sent there are not
+ *     legally fiscalised anyway).
  *   - Every request needs DeviceModelName + DeviceModelVersion headers.
  *   - registerDevice/verifyTaxpayerInformation/getServerCertificate live
  *     under /Public/v1; everything else under /Device/v1/{deviceID} and
- *     requires the issued client certificate (mTLS). The test gateway
- *     does not enforce mTLS; we attach the cert when the runtime allows.
+ *     requires the issued client certificate (mTLS) — attached whenever
+ *     the stored cert is present and the runtime allows client certs.
  *   - Signatures: fields are converted to strings, concatenated with NO
  *     separator, SHA-256 hashed, then signed with the device private key
  *     (spec §13). Amounts in the signature are integer cents; taxPercent
@@ -21,21 +22,13 @@
 
 import { md5 } from 'https://esm.sh/js-md5@0.8.3'
 
-/** FDMS gateways. Each issued device certificate is bound to ONE of them —
- *  a test-issued cert 401s on production and vice versa, so the gateway a
- *  tenant uses must come from THEIR config (fdms_environment), not a global. */
+/** Production FDMS gateway — the only environment this deployment uses. */
 export const FDMS_PROD_URL = 'https://fdmsapi.zimra.co.zw'
-export const FDMS_TEST_URL = 'https://fdmsapitest.zimra.co.zw'
 /** @deprecated kept for back-compat, use FDMS_PROD_URL */
 export const FDMS_BASE_URL = FDMS_PROD_URL
 
-export function fdmsBaseUrl(env?: string | null): string {
-  // Per-tenant fdms_environment is authoritative (the device cert is
-  // environment-bound). ZIMRA_BASE_URL only fills in for configs that
-  // predate the column — it must never override an explicit tenant choice.
-  if (env === 'test') return FDMS_TEST_URL
-  if (env === 'production') return FDMS_PROD_URL
-  try { return Deno.env.get('ZIMRA_BASE_URL') || FDMS_PROD_URL } catch { return FDMS_PROD_URL }
+export function fdmsBaseUrl(): string {
+  return FDMS_PROD_URL
 }
 
 /** FDMS wants local datetime without a timezone suffix (YYYY-MM-DDTHH:mm:ss).

@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
       },
       String(key),
       signer,
-      { environment: cfg.fdms_environment === 'test' ? 'test' : 'production' },
+      { environment: 'production' },
     )
 
     const { error: updateErr } = await supabase
