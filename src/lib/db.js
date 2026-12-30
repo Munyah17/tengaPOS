@@ -2808,6 +2808,24 @@ export async function fetchVendorRequests(tenantId) {
   return result
 }
 
+// Which gateways can this tenant take payment through right now: the
+// platform switch (platform_settings.payment_gateways, super admin) AND the
+// vendor's own credentials must both be present for a gateway to be offered.
+export async function fetchGatewayAvailability(tenantId) {
+  const [gw, tenant] = await Promise.all([
+    supabase.from('platform_settings').select('value').eq('key', 'payment_gateways').maybeSingle(),
+    supabase.from('tenants').select('paynow_integration_id, zeepay_api_key').eq('id', tenantId).single(),
+  ])
+  const flags = gw.data?.value || {}
+  const t = tenant.data || {}
+  return {
+    // No flags row yet (pre-migration) means the world as it was: Paynow on.
+    // New gateways default OFF until the super admin switches them on.
+    paynow: (flags.paynow ? flags.paynow.enabled === true : true) && !!t.paynow_integration_id,
+    zeepay: flags.zeepay?.enabled === true && !!t.zeepay_api_key,
+  }
+}
+
 export async function approveReceiptConfig(configId) {
   const { error } = await supabase.rpc('approve_receipt_config', { p_config_id: configId })
   if (error) throw error

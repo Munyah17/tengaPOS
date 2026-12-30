@@ -61,6 +61,18 @@ serve(async (req) => {
       return json({ error: 'Amount must be greater than zero' }, 400)
     }
 
+    // Platform master switch (platform_settings.payment_gateways, super
+    // admin). A missing row predates the switches: Paynow stays on, same as
+    // the client-side default in fetchGatewayAvailability.
+    const { data: gw } = await supabase
+      .from('platform_settings')
+      .select('value')
+      .eq('key', 'payment_gateways')
+      .maybeSingle()
+    if (gw?.value?.paynow && gw.value.paynow.enabled !== true) {
+      return json({ error: 'Paynow is currently disabled by the platform.' }, 403)
+    }
+
     // Fetch the vendor's Paynow credentials from tenants table (server-side only)
     const { data: tenant, error: tenantErr } = await supabase
       .from('tenants')

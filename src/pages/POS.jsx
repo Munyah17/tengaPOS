@@ -16,8 +16,9 @@ import { PAYMENT_METHODS } from '@/utils/constants'
 import { formatCurrency, formatUnitPrice, generateReceiptNumber, stripLeadingZero } from '@/utils/formatters'
 import { FRACTIONAL_UNITS, unitStep } from '@/lib/units'
 import { initiatePaynowCheckout } from '@/lib/paynow'
+import { initiateZeePayCheckout } from '@/lib/zeepay'
 import { fetchProducts, saveCheckout, fetchStaff, completeJobCard, recordPrescriptionDispense, recordAgeVerification } from '@/lib/dataLayer'
-import { authorizeDiscountOverride, fetchPrescriptions, logDrawerOpen, triggerSosAlert, findOrCreateCustomer, createVehicle, productVisibleAtBranch, fetchHappyHourRules, fetchBarVenueSettings, fetchPriceLists, fetchCustomers } from '@/lib/db'
+import { authorizeDiscountOverride, fetchPrescriptions, logDrawerOpen, triggerSosAlert, findOrCreateCustomer, createVehicle, productVisibleAtBranch, fetchHappyHourRules, fetchBarVenueSettings, fetchPriceLists, fetchCustomers, fetchGatewayAvailability } from '@/lib/db'
 import { kickCashDrawer } from '@/lib/posPrinter'
 import { isDemoRoute } from '@/lib/demoMode'
 import { getOfflineProducts, queueOfflineSale } from '@/lib/offlineSync'
@@ -106,6 +107,11 @@ export default function POS() {
   const [showReceipt, setShowReceipt] = useState(false)
   const [receiptData, setReceiptData] = useState(null)
   const [paynowLoading, setPaynowLoading] = useState(false)
+  const [zeepayLoading, setZeepayLoading] = useState(false)
+  // Which hosted gateways the platform switch + this tenant's credentials
+  // allow. Paynow defaults on (it pre-dates the switches); new gateways
+  // default off until the super admin enables them.
+  const [gateways, setGateways] = useState({ paynow: true, zeepay: false })
   const [showMobileCart, setShowMobileCart] = useState(false)
   const [showScanner, setShowScanner] = useState(false)
   const [searchFocused, setSearchFocused] = useState(false)
@@ -231,6 +237,15 @@ export default function POS() {
       .then((rows) => setStaffList(branch?.id ? rows.filter((r) => r.branch_id === branch.id) : rows))
       .catch((err) => console.warn('Failed to load staff list:', err))
   }, [tenant?.id, branch?.id])
+
+  // Gateway availability = platform switch (super admin) AND tenant creds.
+  // Fails soft to the defaults in state rather than blocking the till.
+  useEffect(() => {
+    if (!tenant?.id || isDemoRoute()) return
+    fetchGatewayAvailability(tenant.id)
+      .then(setGateways)
+      .catch((err) => console.warn('Failed to load gateway availability:', err))
+  }, [tenant?.id])
 
   // Bar Mode: happy-hour rules drive real repricing. process_checkout
   // reprices server-side against these same rows; the cart mirrors them via
@@ -571,7 +586,7 @@ export default function POS() {
       toast.error('Pick a trade customer before selling on account')
       return
     }
-    if (!cart.accountSale && PAYNOW_METHODS.includes(cart.paymentMethod)) {
+    if (!cart.accountSale && gateways.paynow && PAYNOW_METHODS.includes(cart.paymentMethod)) {
       // Redirect to Paynow, it completes the payment, our return page polls for 30s
       return handlePaynowCheckout()
     }
@@ -848,6 +863,27 @@ export default function POS() {
     } catch (err) {
       toast.error(err.message || 'Failed to initiate Paynow checkout')
       setPaynowLoading(false)
+    }
+  }
+
+  const handleZeePayCheckout = async () => {
+    if (cart.items.length === 0) { toast.error('Cart is empty'); return }
+    if (!tenant?.id) { toast.error('Not authenticated'); return }
+
+    setZeepayLoading(true)
+    try {
+      const { checkoutUrl } = await initiateZeePayCheckout({
+        tenantId: tenant.id,
+        amount:   cart.getGrandTotal(),
+        items:    cart.items,
+      })
+      // Clear cart before leaving the POS, the return page handles success/failure
+      cart.clearCart()
+      if (tenant) cart.setVatConfig(vatActive, tenant.vat_rate)
+      window.location.href = checkoutUrl
+    } catch (err) {
+      toast.error(err.message || 'Failed to initiate ZeePay checkout')
+      setZeepayLoading(false)
     }
   }
 
@@ -1575,13 +1611,15 @@ export default function POS() {
               ? 'Processing…'
               : cart.accountSale
                 ? 'Charge to Account'
-                : PAYNOW_METHODS.includes(cart.paymentMethod)
+                : gateways.paynow && PAYNOW_METHODS.includes(cart.paymentMethod)
                   ? 'Continue to Paynow'
                   : isRestaurant ? 'Place Order' : 'Complete Sale'}
           </Button>
 
-          {/* Paynow hosted checkout, redirects to Paynow, returns to /payment/return */}
-          {!cart.accountSale && (
+          {/* Hosted gateway checkouts, redirect to the gateway then return
+              to /payment/return. Each button only renders when the platform
+              switch is on AND this tenant has saved credentials for it. */}
+          {!cart.accountSale && gateways.paynow && (
           <>
           <button
             onClick={handlePaynowCheckout}
@@ -1595,6 +1633,24 @@ export default function POS() {
           </button>
           <p className="mt-1 text-center text-[10px] text-slate-400">
             EcoCash · OneMoney · InnBucks · Omari and more
+          </p>
+          </>
+          )}
+
+          {!cart.accountSale && gateways.zeepay && (
+          <>
+          <button
+            onClick={handleZeePayCheckout}
+            disabled={cart.items.length === 0 || zeepayLoading}
+            className="mt-1.5 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#4f46e5] bg-white py-2.5 text-sm font-bold text-[#4f46e5] transition-colors hover:bg-[#4f46e5] hover:text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-900 dark:hover:bg-[#4f46e5] dark:hover:text-white"
+          >
+            {zeepayLoading
+              ? <RefreshCw className="h-4 w-4 animate-spin" />
+              : <ExternalLink className="h-4 w-4" />}
+            {zeepayLoading ? 'Opening ZeePay…' : 'Pay with ZeePay'}
+          </button>
+          <p className="mt-1 text-center text-[10px] text-slate-400">
+            EcoCash · InnBucks · Omari · cards via ZeePay
           </p>
           </>
           )}

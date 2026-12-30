@@ -894,14 +894,6 @@ export default function Settings() {
   }
   useEffect(loadStripeConfig, [tenant?.id])
 
-  // "Refresh Online Updates" button, reload all of this page's network data
-  useEffect(() => {
-    const handler = () => { loadPendingFiscalRequest(); loadPaynowConfig(); loadStripeConfig() }
-    window.addEventListener('tengapos:force-refresh', handler)
-    return () => window.removeEventListener('tengapos:force-refresh', handler)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenant?.id])
-
   const handleSaveStripe = async () => {
     if (!stripePubKey.trim() || !stripeSecretKey.trim()) {
       toast.error('Both Publishable Key and Secret Key are required')
@@ -922,6 +914,70 @@ export default function Settings() {
       setStripeSaving(false)
     }
   }
+
+  // ZeePay integration state, tenant's own keys, mirrors the Paynow card.
+  // The webhook secret is what ZeePay signs payment events with -- without
+  // it, webhooks land but get rejected, and status falls back to polling.
+  const [zeepayKey, setZeepayKey] = useState('')
+  const [zeepayWebhook, setZeepayWebhook] = useState('')
+  const [showZeepayKey, setShowZeepayKey] = useState(false)
+  const [zeepaySaving, setZeepaySaving] = useState(false)
+  const [zeepayConfigured, setZeepayConfigured] = useState(false)
+
+  const loadZeePayConfig = () => {
+    if (!tenant?.id) return
+    loadWithOfflineCache(
+      ['zeepayConfig', tenant.id],
+      () => supabase
+        .from('tenants')
+        .select('zeepay_api_key, zeepay_webhook_secret')
+        .eq('id', tenant.id)
+        .single()
+        .then(({ data, error }) => { if (error) throw error; return data }),
+      {
+        onData: (data) => {
+          if (data?.zeepay_api_key) {
+            setZeepayKey(data.zeepay_api_key)
+            setZeepayWebhook(data.zeepay_webhook_secret || '')
+            setZeepayConfigured(true)
+          }
+        },
+      },
+    )
+  }
+  useEffect(loadZeePayConfig, [tenant?.id])
+
+  const handleSaveZeePay = async () => {
+    if (!zeepayKey.trim()) {
+      toast.error('API Key is required')
+      return
+    }
+    setZeepaySaving(true)
+    try {
+      const { error } = await supabase
+        .from('tenants')
+        .update({
+          zeepay_api_key:        zeepayKey.trim(),
+          zeepay_webhook_secret: zeepayWebhook.trim() || null,
+        })
+        .eq('id', tenant.id)
+      if (error) throw error
+      setZeepayConfigured(true)
+      toast.success('ZeePay credentials saved')
+    } catch (err) {
+      toast.error(err.message || 'Failed to save ZeePay settings')
+    } finally {
+      setZeepaySaving(false)
+    }
+  }
+
+  // "Refresh Online Updates" button, reload all of this page's network data
+  useEffect(() => {
+    const handler = () => { loadPendingFiscalRequest(); loadPaynowConfig(); loadStripeConfig(); loadZeePayConfig() }
+    window.addEventListener('tengapos:force-refresh', handler)
+    return () => window.removeEventListener('tengapos:force-refresh', handler)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenant?.id])
 
   // ─── General: business name, currency, VAT ───
   const [businessName, setBusinessName] = useState(tenant?.name || '')
@@ -1667,6 +1723,80 @@ export default function Settings() {
                       className="!bg-[#f7941d] hover:!bg-[#e0851a]"
                     >
                       {paynowSaving ? 'Saving…' : 'Save Paynow Settings'}
+                    </Button>
+                  </div>
+                </div>
+
+                {/* ZeePay Integration */}
+                <div className="rounded-2xl border border-[#4f46e5]/30 bg-[#4f46e5]/5 p-5 dark:border-[#4f46e5]/20 dark:bg-[#4f46e5]/10">
+                  <div className="mb-4 flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#4f46e5] text-white font-extrabold text-sm">ZP</div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h4 className="text-sm font-bold text-slate-900 dark:text-white">ZeePay Integration</h4>
+                        {zeepayConfigured && (
+                          <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-700 dark:bg-green-900/40 dark:text-green-400">
+                            Configured
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500">
+                        Accept EcoCash PIN push, InnBucks, Omari and cards via ZeePay hosted checkout. Each vendor uses their own ZeePay account.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        API Key
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showZeepayKey ? 'text' : 'password'}
+                          value={zeepayKey}
+                          onChange={(e) => setZeepayKey(e.target.value)}
+                          placeholder="zp_test_... or zp_live_..."
+                          className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 pr-10 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowZeepayKey(!showZeepayKey)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                        >
+                          {showZeepayKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        Webhook Secret <span className="font-normal text-slate-400">(recommended)</span>
+                      </label>
+                      <input
+                        type="password"
+                        value={zeepayWebhook}
+                        onChange={(e) => setZeepayWebhook(e.target.value)}
+                        placeholder="From your ZeePay webhook registration"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      />
+                    </div>
+
+                    <p className="text-xs text-slate-500">
+                      Get your API key from your ZeePay dashboard, then register this webhook URL there:
+                      <br />
+                      <code className="mt-1 block break-all rounded bg-slate-100 px-2 py-1 text-[11px] text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                        {import.meta.env.VITE_SUPABASE_URL}/functions/v1/zeepay-webhook
+                      </code>
+                      Use <b>zp_test_</b> keys while testing — no real money moves. Keys are stored securely and never exposed to the client.
+                    </p>
+
+                    <Button
+                      onClick={handleSaveZeePay}
+                      disabled={zeepaySaving}
+                      className="!bg-[#4f46e5] hover:!bg-[#4338ca]"
+                    >
+                      {zeepaySaving ? 'Saving…' : 'Save ZeePay Settings'}
                     </Button>
                   </div>
                 </div>
