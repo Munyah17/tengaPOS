@@ -12,6 +12,8 @@
 //   GET /api/ops?op=status              -> which repo migrations are applied
 //   GET /api/ops?op=migrate&version=N   -> run supabase/migrations/N_*.sql
 //                                          inside one transaction + record it
+//                                          (&force=1 re-runs a recorded one --
+//                                          migrations must be idempotent)
 //   GET /api/ops?op=backup              -> dump public+auth.users tables to
 //                                          gzipped JSON in the Blob store,
 //                                          keep the last 14 days
@@ -186,10 +188,11 @@ export default async function handler(req, res) {
         res.status(404).json({ error: `no migration file for version ${version}` })
         return
       }
+      const force = req.query.force === '1'
       const client = await db()
       try {
         const applied = await appliedVersions(client)
-        if (applied.has(version)) {
+        if (applied.has(version) && !force) {
           res.status(200).json({ applied: false, already_recorded: true, file: target.file })
           return
         }
