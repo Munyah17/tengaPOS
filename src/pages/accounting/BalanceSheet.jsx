@@ -3,8 +3,8 @@ import { RefreshCw, Plus, Trash2, Info } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import {
   fetchCashTransactions, fetchFixedAssets, fetchDocuments, fetchAllInvoicePaymentsForTenant,
-  fetchCreditorBills, fetchAllCreditorPaymentsForTenant, fetchOtherLiabilities, createOtherLiability, deleteOtherLiability,
-  fetchEquityEntries, createEquityEntry, deleteEquityEntry,
+  fetchCreditorBills, fetchAllCreditorPaymentsForTenant, fetchOtherLiabilities, createOtherLiability, voidOtherLiability,
+  fetchEquityEntries, createEquityEntry, voidEquityEntry,
 } from '@/lib/db'
 import { formatCurrency, stripLeadingZero } from '@/utils/formatters'
 import toast from 'react-hot-toast'
@@ -109,12 +109,12 @@ export default function BalanceSheet() {
     const created = await createOtherLiability(tenant.id, user?.id, { description, amount })
     setOtherLiabilities((prev) => [created, ...prev])
   }
-  const removeLiability = async (id) => { await deleteOtherLiability(id); setOtherLiabilities((prev) => prev.filter((l) => l.id !== id)) }
+  const removeLiability = async (id) => { await voidOtherLiability(id); setOtherLiabilities((prev) => prev.filter((l) => l.id !== id)) }
   const addEquity = async ({ description, amount }) => {
     const created = await createEquityEntry(tenant.id, user?.id, { description, amount })
     setEquityEntries((prev) => [created, ...prev])
   }
-  const removeEquity = async (id) => { await deleteEquityEntry(id); setEquityEntries((prev) => prev.filter((e) => e.id !== id)) }
+  const removeEquity = async (id) => { await voidEquityEntry(id); setEquityEntries((prev) => prev.filter((e) => e.id !== id)) }
 
   return (
     <div>

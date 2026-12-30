@@ -497,53 +497,46 @@ export async function fetchPaymentSessions(tenantId) {
   return data
 }
 
-export async function approvePaymentSession(sessionId, userId, note = '') {
-  const { data: session, error: fetchErr } = await supabase
-    .from('payment_sessions')
-    .select('*')
-    .eq('id', sessionId)
-    .single()
-  if (fetchErr) throw fetchErr
-
-  const { error: updateErr } = await supabase
-    .from('payment_sessions')
-    .update({
-      status: 'paid',
-      manually_confirmed: true,
-      confirmed_by: userId || null,
-      admin_note: note || null,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', sessionId)
-  if (updateErr) throw updateErr
-
-  // Create a transaction record so it shows in Transactions page
-  const receiptNo = session.reference
-  const { error: txErr } = await supabase
-    .from('transactions')
-    .insert({
-      tenant_id: session.tenant_id,
-      type: 'sale',
-      method: 'paynow',
-      amount: session.amount,
-      reference: receiptNo,
-      status: 'completed',
-    })
-  if (txErr) throw txErr
+// Server-side RPCs (1800100000): they flip the session inside a permission
+// check, write the transactions leg, and try to settle an open invoice whose
+// balance equals the payment. Returns { matched, doc_number?, ... }.
+export async function approvePaymentSession(sessionId, note = '') {
+  const { data, error } = await supabase.rpc('approve_payment_session', {
+    p_session_id: sessionId, p_note: note || null,
+  })
+  if (error) throw error
+  return data
 }
 
-export async function declinePaymentSession(sessionId, userId, note = '') {
-  const { error } = await supabase
-    .from('payment_sessions')
-    .update({
-      status: 'cancelled',
-      manually_confirmed: true,
-      confirmed_by: userId || null,
-      admin_note: note || null,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', sessionId)
+export async function declinePaymentSession(sessionId, note = '') {
+  const { error } = await supabase.rpc('decline_payment_session', {
+    p_session_id: sessionId, p_note: note || null,
+  })
   if (error) throw error
+}
+
+// Money that arrived off-ramp (an EcoCash transfer confirmed on the phone,
+// a ZIPIT, cash handed over) — recorded as a transactions row, and when an
+// open invoice's remaining balance equals the amount it's settled against
+// it automatically. Pass invoiceId to force a specific invoice.
+export async function recordMobilePayment({ amount, method, payerPhone, reference, note, invoiceId, paidAt, branchId }) {
+  const { data, error } = await supabase.rpc('record_mobile_payment', {
+    p_amount: amount, p_method: method, p_payer_phone: payerPhone || null,
+    p_reference: reference || null, p_note: note || null,
+    p_invoice_id: invoiceId || null, p_paid_at: paidAt || null,
+    p_branch_id: branchId || null,
+  })
+  if (error) throw error
+  return data
+}
+
+// Link a previously-recorded unmatched receipt to an invoice by hand.
+export async function matchTransactionToInvoice(transactionId, documentId) {
+  const { data, error } = await supabase.rpc('match_transaction_to_invoice', {
+    p_transaction_id: transactionId, p_document_id: documentId,
+  })
+  if (error) throw error
+  return data
 }
 
 // ─── Orders ──────────────────────────────────────────────────────────────────
@@ -2326,7 +2319,7 @@ export async function fetchBranchOverview(tenantId) {
     supabase.from('user_branches').select('user_id, branch_id, users!inner(tenant_id)').eq('users.tenant_id', tenantId),
     supabase.from('products').select('id, branch_id, name, stock_qty, low_stock_threshold, sku').eq('tenant_id', tenantId).eq('is_active', true),
     supabase.from('product_branches').select('product_id, branch_id, products!inner(tenant_id)').eq('products.tenant_id', tenantId),
-    supabase.from('expenses').select('branch_id, amount').eq('tenant_id', tenantId),
+    supabase.from('expenses').select('branch_id, amount').eq('tenant_id', tenantId).is('voided_at', null),
     fetchAllRows(() => supabase.from('order_items')
       .select('id, name, qty, total, orders!inner(branch_id, tenant_id, created_at)')
       .eq('orders.tenant_id', tenantId)
@@ -3022,8 +3015,10 @@ export async function updateDocument(id, updates) {
   return data
 }
 
-export async function deleteDocument(id) {
-  const { error } = await supabase.from('documents').delete().eq('id', id)
+// Documents are append-only: this cancels (status='cancelled'), it doesn't
+// erase. An invoice with payments must have them voided first.
+export async function cancelDocument(id) {
+  const { error } = await supabase.rpc('cancel_document', { p_document_id: id })
   if (error) throw error
 }
 
@@ -3427,7 +3422,7 @@ function toLocalDateStr(isoOrDate) {
 }
 
 export async function fetchExpenses(tenantId, { fromDate, toDate } = {}) {
-  let q = supabase.from('expenses').select('*, suppliers(name)').eq('tenant_id', tenantId).order('expense_date', { ascending: false })
+  let q = supabase.from('expenses').select('*, suppliers(name)').eq('tenant_id', tenantId).is('voided_at', null).order('expense_date', { ascending: false })
   if (fromDate) q = q.gte('expense_date', toLocalDateStr(fromDate))
   if (toDate) q = q.lte('expense_date', toLocalDateStr(toDate))
   const { data, error } = await q
@@ -3444,15 +3439,18 @@ export async function createExpense(tenantId, userId, expense) {
   if (error) throw error
   return data
 }
-export async function deleteExpense(id) {
-  const { error } = await supabase.from('expenses').delete().eq('id', id)
+// Financial tables are append-only (delete guard, 1800100000) — "deleting"
+// an entry stamps it voided so reports/balances ignore it but the trail
+// stays.
+export async function voidExpense(id) {
+  const { error } = await supabase.rpc('void_expense', { p_id: id })
   if (error) throw error
 }
 
 // ─── Accounting & ERP: Petty Cash ──────────────────────────────────────────
 
 export async function fetchPettyCashTransactions(tenantId, { fromDate, toDate } = {}) {
-  let q = supabase.from('petty_cash_transactions').select('*, users(name)').eq('tenant_id', tenantId).order('created_at', { ascending: false })
+  let q = supabase.from('petty_cash_transactions').select('*, users(name)').eq('tenant_id', tenantId).is('voided_at', null).order('created_at', { ascending: false })
   if (fromDate) q = q.gte('created_at', fromDate)
   if (toDate) q = q.lte('created_at', toDate)
   const { data, error } = await q
@@ -3491,8 +3489,8 @@ export async function reimbursePettyCashClaim(id) {
   if (error) throw error
 }
 
-export async function deletePettyCashTransaction(id) {
-  const { error } = await supabase.from('petty_cash_transactions').delete().eq('id', id)
+export async function voidPettyCashEntry(id) {
+  const { error } = await supabase.rpc('void_petty_cash_entry', { p_id: id })
   if (error) throw error
 }
 
@@ -3519,7 +3517,7 @@ export async function pettyCashReceiptUrl(path) {
 // ─── Accounting & ERP: Cash Management (Cash at Hand / Cash at Bank) ──────
 
 export async function fetchCashTransactions(tenantId, { fromDate, toDate } = {}) {
-  let q = supabase.from('cash_transactions').select('*, users(name)').eq('tenant_id', tenantId).order('created_at', { ascending: false })
+  let q = supabase.from('cash_transactions').select('*, users(name)').eq('tenant_id', tenantId).is('voided_at', null).order('created_at', { ascending: false })
   if (fromDate) q = q.gte('created_at', fromDate)
   if (toDate) q = q.lte('created_at', toDate)
   const { data, error } = await q
@@ -3730,7 +3728,7 @@ export async function unmatchBankStatementLine(lineId) {
 // ─── Accounting & ERP: Balance Sheet support (Other Liabilities / Equity) ──
 
 export async function fetchOtherLiabilities(tenantId) {
-  const { data, error } = await supabase.from('other_liabilities').select('*').eq('tenant_id', tenantId).order('created_at', { ascending: false })
+  const { data, error } = await supabase.from('other_liabilities').select('*').eq('tenant_id', tenantId).is('voided_at', null).order('created_at', { ascending: false })
   if (error) throw error
   return data
 }
@@ -3758,8 +3756,8 @@ export async function updateOtherLiability(id, l) {
   if (error) throw error
   return data
 }
-export async function deleteOtherLiability(id) {
-  const { error } = await supabase.from('other_liabilities').delete().eq('id', id)
+export async function voidOtherLiability(id) {
+  const { error } = await supabase.rpc('void_other_liability', { p_id: id })
   if (error) throw error
 }
 
@@ -3798,7 +3796,7 @@ export async function deleteDemandLetter(id) {
   if (error) throw error
 }
 export async function fetchEquityEntries(tenantId) {
-  const { data, error } = await supabase.from('equity_entries').select('*').eq('tenant_id', tenantId).order('created_at', { ascending: false })
+  const { data, error } = await supabase.from('equity_entries').select('*').eq('tenant_id', tenantId).is('voided_at', null).order('created_at', { ascending: false })
   if (error) throw error
   return data
 }
@@ -3807,8 +3805,8 @@ export async function createEquityEntry(tenantId, userId, { description, amount 
   if (error) throw error
   return data
 }
-export async function deleteEquityEntry(id) {
-  const { error } = await supabase.from('equity_entries').delete().eq('id', id)
+export async function voidEquityEntry(id) {
+  const { error } = await supabase.rpc('void_equity_entry', { p_id: id })
   if (error) throw error
 }
 
@@ -4347,6 +4345,7 @@ export async function fetchWholesaleAccounts(tenantId) {
     supabase.from('customer_payments')
       .select('*, users!created_by(name), customers(name)')
       .eq('tenant_id', tenantId)
+      .is('voided_at', null)
       .order('paid_at', { ascending: false }),
   ])
   if (orders.error) throw orders.error

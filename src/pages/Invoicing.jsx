@@ -10,7 +10,7 @@ import { useReceiptConfigStore } from '@/stores/receiptConfigStore'
 import { useFiscalStore } from '@/stores/fiscalStore'
 import { fiscaliseDocument } from '@/lib/fiscalApi'
 import {
-  fetchDocuments, insertDocument, updateDocument, deleteDocument, convertQuotationToInvoice,
+  fetchDocuments, insertDocument, updateDocument, cancelDocument, convertQuotationToInvoice,
   fetchProducts, fetchCustomers, findOrCreateCustomer, uploadDocumentLogo, submitReceiptConfig,
   recordInvoicePayment, voidInvoicePayment, fetchInvoicePayments,
 } from '@/lib/db'
@@ -365,10 +365,10 @@ export default function Invoicing({ standalone = false } = {}) {
 
   const handleDelete = async (doc) => {
     const prev = documents
-    setDocuments((d) => d.filter((x) => x.id !== doc.id))
+    setDocuments((d) => d.map((x) => x.id === doc.id ? { ...x, status: 'cancelled' } : x))
     try {
-      await deleteDocument(doc.id)
-      toast.success('Deleted')
+      await cancelDocument(doc.id)
+      toast.success('Cancelled')
     } catch (err) {
       toast.error(err.message || 'Failed to delete')
       setDocuments(prev)
@@ -418,6 +418,22 @@ export default function Invoicing({ standalone = false } = {}) {
   }
 
   const handleStatusChange = async (doc, status) => {
+    // 'cancelled' and 'paid' are ledger events, not edits — they go through
+    // their own functions so payments get checked/recorded properly (the
+    // document-status guard blocks a direct flip).
+    if (status === 'cancelled') {
+      try {
+        await cancelDocument(doc.id)
+        setDocuments((prev) => prev.map((d) => d.id === doc.id ? { ...d, status: 'cancelled' } : d))
+      } catch (err) {
+        toast.error(err.message || 'Failed to cancel')
+      }
+      return
+    }
+    if (status === 'paid') {
+      setPayingDoc(doc)
+      return
+    }
     try {
       const updated = await updateDocument(doc.id, {
         ...doc, status,

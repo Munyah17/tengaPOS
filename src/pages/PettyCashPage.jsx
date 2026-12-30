@@ -20,7 +20,7 @@ import ExportMenu from '@/components/common/ExportMenu'
 import DateInput, { TimeField } from '@/components/common/DateInput'
 import { useAuthStore } from '@/stores/authStore'
 import {
-  fetchPettyCashTransactions, createPettyCashTransaction, deletePettyCashTransaction,
+  fetchPettyCashTransactions, createPettyCashTransaction, voidPettyCashEntry,
   reimbursePettyCashClaim, fetchBranches, uploadPettyCashReceipt, pettyCashReceiptUrl,
 } from '@/lib/db'
 import { formatCurrency, formatDateTime, stripLeadingZero } from '@/utils/formatters'
@@ -193,12 +193,12 @@ export default function PettyCashPage() {
   }
 
   const remove = async (t) => {
-    if (!window.confirm(`Delete this ${t.type} of ${fmt(t.amount)}?`)) return
+    if (!window.confirm(`Void this ${t.type} of ${fmt(t.amount)}? It stays on record but no longer counts.`)) return
     try {
-      await deletePettyCashTransaction(t.id)
+      await voidPettyCashEntry(t.id)
       setTxns((prev) => prev.filter((x) => x.id !== t.id))
     } catch (err) {
-      toast.error(err.message || 'Failed to delete')
+      toast.error(err.message || 'Failed to void')
     }
   }
 
@@ -334,7 +334,7 @@ export default function PettyCashPage() {
                             </button>
                           )}
                           {canManage && (
-                            <button onClick={() => remove(t)} className="rounded-lg p-1.5 text-slate-300 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40" title="Delete entry">
+                            <button onClick={() => remove(t)} className="rounded-lg p-1.5 text-slate-300 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40" title="Void entry">
                               <Trash2 className="h-4 w-4" />
                             </button>
                           )}

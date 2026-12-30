@@ -3,7 +3,7 @@ import { Plus, RefreshCw, Trash2, Loader2, Pencil, CheckCircle2 } from 'lucide-r
 import Button from '@/components/common/Button'
 import Modal from '@/components/common/Modal'
 import { useAuthStore } from '@/stores/authStore'
-import { fetchOtherLiabilities, createOtherLiability, updateOtherLiability, deleteOtherLiability } from '@/lib/db'
+import { fetchOtherLiabilities, createOtherLiability, updateOtherLiability, voidOtherLiability } from '@/lib/db'
 import { formatCurrency, formatDate, toLocalDateStr, stripLeadingZero } from '@/utils/formatters'
 import toast from 'react-hot-toast'
 
@@ -94,10 +94,10 @@ export default function Liabilities() {
     if (!window.confirm(`Delete "${l.description}"?`)) return
     setDeletingId(l.id)
     try {
-      await deleteOtherLiability(l.id)
+      await voidOtherLiability(l.id)
       setItems((prev) => prev.filter((x) => x.id !== l.id))
     } catch (err) {
-      toast.error(err.message || 'Failed to delete')
+      toast.error(err.message || 'Failed to void')
     } finally {
       setDeletingId(null)
     }

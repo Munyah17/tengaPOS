@@ -7,7 +7,8 @@ import {
 import toast from 'react-hot-toast'
 import { useAuthStore } from '@/stores/authStore'
 import { formatCurrency, formatDateTime } from '@/utils/formatters'
-import { fetchPaymentSessions, approvePaymentSession, declinePaymentSession } from '@/lib/db'
+import { fetchPaymentSessions, approvePaymentSession, declinePaymentSession, recordMobilePayment } from '@/lib/db'
+import { PAYMENT_METHODS } from '@/utils/constants'
 import { loadWithOfflineCache } from '@/lib/offlineCache'
 
 const STATUS_CONFIG = {
@@ -142,12 +143,83 @@ function ConfirmModal({ session, action, onConfirm, onCancel }) {
   )
 }
 
+// Money that arrived outside Paynow (EcoCash transfer on the phone, ZIPIT,
+// cash). record_mobile_payment settles the open invoice whose remaining
+// balance equals the amount, or books an unmatched receipt for later linking.
+function RecordPaymentModal({ onClose, onSaved, currency }) {
+  const [form, setForm] = useState({ amount: '', method: 'ecocash', phone: '', reference: '', note: '' })
+  const [saving, setSaving] = useState(false)
+
+  const submit = async (e) => {
+    e.preventDefault()
+    const amt = Number(form.amount)
+    if (!amt || amt <= 0) { toast.error('Enter an amount greater than zero'); return }
+    setSaving(true)
+    try {
+      const res = await recordMobilePayment({
+        amount: amt, method: form.method,
+        payerPhone: form.phone.trim() || null,
+        reference: form.reference.trim() || null,
+        note: form.note.trim() || null,
+      })
+      toast.success(res?.matched
+        ? `Recorded and settled invoice ${res.doc_number}`
+        : 'Payment recorded — no matching invoice found', { duration: 6000 })
+      onSaved()
+    } catch (err) {
+      toast.error(err.message || 'Failed to record payment')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const input = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white'
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <form onSubmit={submit} className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+        <h3 className="mb-1 font-bold text-slate-900 dark:text-white">Record a Payment</h3>
+        <p className="mb-4 text-xs text-slate-500">If an open invoice owes exactly this amount, it is settled automatically.</p>
+        <div className="mb-3 grid grid-cols-2 gap-3">
+          <div>
+            <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Amount ({currency || 'USD'})</label>
+            <input type="number" min="0.01" step="0.01" required value={form.amount} onChange={(e) => setForm(f => ({ ...f, amount: e.target.value }))} className={input} />
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Method</label>
+            <select value={form.method} onChange={(e) => setForm(f => ({ ...f, method: e.target.value }))} className={input}>
+              {PAYMENT_METHODS.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
+            </select>
+          </div>
+        </div>
+        <div className="mb-3 grid grid-cols-2 gap-3">
+          <div>
+            <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Payer phone <span className="font-normal text-slate-400">(helps matching)</span></label>
+            <input type="tel" value={form.phone} onChange={(e) => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="0771 234 567" className={input} />
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Reference <span className="font-normal text-slate-400">(optional)</span></label>
+            <input type="text" value={form.reference} onChange={(e) => setForm(f => ({ ...f, reference: e.target.value }))} placeholder="EcoCash/SMS ref" className={input} />
+          </div>
+        </div>
+        <input type="text" value={form.note} onChange={(e) => setForm(f => ({ ...f, note: e.target.value }))} placeholder="Note (optional)" className={`${input} mb-4`} />
+        <div className="flex gap-2">
+          <button type="button" onClick={onClose} className="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">Cancel</button>
+          <button type="submit" disabled={saving} className="flex-1 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-50">
+            {saving ? 'Recording…' : 'Record Payment'}
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
 export default function Payments() {
-  const { tenant, user } = useAuthStore()
+  const { tenant } = useAuthStore()
   const [sessions, setSessions] = useState([])
   const [loading, setLoading] = useState(false)
   const [filter, setFilter] = useState('all')
   const [modal, setModal] = useState(null) // { session, action }
+  const [showRecord, setShowRecord] = useState(false)
 
   const load = () => {
     if (!tenant?.id) return
@@ -176,10 +248,12 @@ export default function Payments() {
   const handleConfirm = async (session, note) => {
     try {
       if (modal.action === 'approve') {
-        await approvePaymentSession(session.id, user?.id, note)
-        toast.success('Payment approved, transaction recorded')
+        const res = await approvePaymentSession(session.id, note)
+        toast.success(res?.matched
+          ? `Payment approved — settled invoice ${res.doc_number}`
+          : 'Payment approved, transaction recorded')
       } else {
-        await declinePaymentSession(session.id, user?.id, note)
+        await declinePaymentSession(session.id, note)
         toast.success('Payment declined')
       }
       setSessions(prev => prev.map(s => s.id === session.id
@@ -202,20 +276,36 @@ export default function Payments() {
           onCancel={() => setModal(null)}
         />
       )}
+      {showRecord && (
+        <RecordPaymentModal
+          currency={tenant?.currency}
+          onClose={() => setShowRecord(false)}
+          onSaved={() => { setShowRecord(false); load() }}
+        />
+      )}
 
       {/* Header */}
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Payments</h1>
-          <p className="text-sm text-slate-500">Manual confirmation for Paynow sessions</p>
+          <p className="text-sm text-slate-500">Confirm Paynow sessions, or record mobile-money receipts and match them to invoices</p>
         </div>
-        <button
-          onClick={load}
-          className="inline-flex items-center gap-1.5 self-start rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 sm:self-auto"
-        >
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <button
+            onClick={() => setShowRecord(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-2 text-sm font-bold text-white hover:bg-brand-700"
+          >
+            <CreditCard className="h-4 w-4" />
+            Record payment
+          </button>
+          <button
+            onClick={load}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {/* Info banner */}

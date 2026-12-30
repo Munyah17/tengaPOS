@@ -5,7 +5,7 @@ import Modal from '@/components/common/Modal'
 import ExportMenu from '@/components/common/ExportMenu'
 import DateInput from '@/components/common/DateInput'
 import { useAuthStore } from '@/stores/authStore'
-import { fetchExpenses, createExpense, deleteExpense, fetchSuppliers, fetchBranches } from '@/lib/db'
+import { fetchExpenses, createExpense, voidExpense, fetchSuppliers, fetchBranches } from '@/lib/db'
 import { formatCurrency, formatDate, toLocalDateStr, stripLeadingZero } from '@/utils/formatters'
 import { PAYMENT_METHODS } from '@/utils/constants'
 import toast from 'react-hot-toast'
@@ -61,13 +61,13 @@ export default function Expenses() {
   }
 
   const handleDelete = async (exp) => {
-    if (!window.confirm('Delete this expense?')) return
+    if (!window.confirm('Void this expense? It stays on record but no longer counts.')) return
     setDeletingId(exp.id)
     try {
-      await deleteExpense(exp.id)
+      await voidExpense(exp.id)
       setExpenses((prev) => prev.filter((e) => e.id !== exp.id))
     } catch (err) {
-      toast.error(err.message || 'Failed to delete')
+      toast.error(err.message || 'Failed to void')
     } finally {
       setDeletingId(null)
     }

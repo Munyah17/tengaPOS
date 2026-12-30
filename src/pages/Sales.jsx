@@ -152,14 +152,14 @@ export default function Sales() {
   }
 
   const handleDeleteSale = async (sale) => {
-    if (!window.confirm(`Delete sale ${sale.id}? This can't be undone.`)) return
+    if (!window.confirm(`Cancel sale ${sale.id}? Stock is restored and the sale is reversed — it stays on record for the audit trail.`)) return
     setDeletingId(sale._raw.id)
     try {
       await deleteOrder(sale._raw.id)
-      setRawOrders((prev) => prev.filter((o) => o.id !== sale._raw.id))
-      toast.success('Sale deleted')
+      setRawOrders((prev) => prev.map((o) => o.id === sale._raw.id ? { ...o, status: 'cancelled' } : o))
+      toast.success('Sale cancelled and reversed')
     } catch (err) {
-      toast.error(err.message || 'Failed to delete sale')
+      toast.error(err.message || 'Failed to cancel sale')
     } finally {
       setDeletingId(null)
     }
@@ -305,7 +305,7 @@ export default function Sales() {
                             onClick={() => handleDeleteSale(sale)}
                             disabled={deletingId === sale._raw.id}
                             className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-500 disabled:opacity-50 dark:hover:bg-red-950/40"
-                            title="Delete sale"
+                            title="Cancel sale (kept for audit)"
                           >
                             {deletingId === sale._raw.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                           </button>

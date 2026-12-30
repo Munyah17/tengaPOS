@@ -355,14 +355,14 @@ export default function Transactions() {
 
   const handleDeleteTransaction = async (t) => {
     if (!t.orderId) { toast.error('Unavailable for this record'); return }
-    if (!window.confirm(`Delete transaction ${t.id}? This can't be undone.`)) return
+    if (!window.confirm(`Cancel this sale? Stock is restored and the sale is reversed — it stays on record for the audit trail.`)) return
     setDeletingId(t.orderId)
     try {
       await deleteOrder(t.orderId)
       queryClient.invalidateQueries({ queryKey: ['transactions', tenant?.id] })
-      toast.success('Transaction deleted')
+      toast.success('Sale cancelled and reversed')
     } catch (err) {
-      toast.error(err.message || 'Failed to delete transaction')
+      toast.error(err.message || 'Failed to cancel sale')
     } finally {
       setDeletingId(null)
     }
@@ -610,7 +610,7 @@ export default function Transactions() {
                         onClick={() => handleDeleteTransaction(t)}
                         disabled={deletingId === t.orderId}
                         className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-500 disabled:opacity-50 dark:hover:bg-red-950/40"
-                        title="Delete transaction"
+                        title="Cancel sale (kept for audit)"
                       >
                         {deletingId === t.orderId ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                       </button>
