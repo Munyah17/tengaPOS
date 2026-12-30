@@ -1093,7 +1093,7 @@ export default function Settings() {
   }
 
   const confirmCleanup = async () => {
-    if (cleanupConfirmText !== 'DELETE') { toast.error('Type DELETE to confirm'); return }
+    if (cleanupConfirmText !== 'ARCHIVE') { toast.error('Type ARCHIVE to confirm'); return }
     setCleanupBusy(true)
     try {
       const { data, error } = await supabase.rpc('delete_test_transactions', {
@@ -1102,7 +1102,7 @@ export default function Settings() {
         p_dry_run: false,
       })
       if (error) throw error
-      toast.success(`Deleted ${data.orders} orders, ${data.transactions} transactions, ${data.documents} documents, ${data.job_cards} job cards`)
+      toast.success(`Archived ${data.orders} orders, ${data.documents} documents, ${data.job_cards} job cards — stock restored`)
       setCleanupPreview(null)
       setCleanupFrom('')
       setCleanupTo('')
@@ -3287,12 +3287,12 @@ export default function Settings() {
                 </div>
 
                 <div className="rounded-xl border-2 border-red-200 bg-red-50/50 p-4 dark:border-red-900/50 dark:bg-red-950/10">
-                  <span className="text-sm font-semibold text-red-700 dark:text-red-400">Delete Test Data</span>
+                  <span className="text-sm font-semibold text-red-700 dark:text-red-400">Archive Test Data</span>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    For clearing out test sales made while setting up, before you go live. Permanently deletes
-                    orders, transactions, quotations/invoices, and job cards created in the date range below -
-                    products, customers, staff, and branches are never touched. This does not restore stock
-                    quantities changed by the deleted sales. This cannot be undone.
+                    For clearing out test sales made while setting up, before you go live. Cancels the
+                    orders, quotations/invoices, and job cards created in the date range below, restores
+                    their stock, and records a reversing entry so the audit trail stays intact -
+                    products, customers, staff, and branches are never touched. This cannot be undone.
                   </p>
                   <div className="mt-3 flex flex-wrap items-end gap-2">
                     <div>
@@ -3311,23 +3311,23 @@ export default function Settings() {
                   {cleanupPreview && (
                     <div className="mt-4 rounded-xl border border-red-200 bg-white p-3 dark:border-red-900/50 dark:bg-slate-900">
                       {cleanupPreview.orders === 0 && cleanupPreview.transactions === 0 && cleanupPreview.documents === 0 && cleanupPreview.job_cards === 0 ? (
-                        <p className="text-sm text-slate-500">Nothing to delete in that range.</p>
+                        <p className="text-sm text-slate-500">Nothing to archive in that range.</p>
                       ) : (
                         <>
                           <p className="text-sm text-slate-700 dark:text-slate-300">
-                            This will permanently delete <b>{cleanupPreview.orders}</b> orders, <b>{cleanupPreview.transactions}</b> transactions,{' '}
-                            <b>{cleanupPreview.documents}</b> quotations/invoices, and <b>{cleanupPreview.job_cards}</b> job cards.
+                            This will cancel <b>{cleanupPreview.orders}</b> orders, <b>{cleanupPreview.documents}</b> quotations/invoices,
+                            and <b>{cleanupPreview.job_cards}</b> job cards, and restore their stock.
                           </p>
-                          <label className="mb-1 mt-3 block text-xs font-semibold text-slate-500">Type DELETE to confirm</label>
+                          <label className="mb-1 mt-3 block text-xs font-semibold text-slate-500">Type ARCHIVE to confirm</label>
                           <div className="flex items-center gap-2">
                             <input
                               value={cleanupConfirmText}
                               onChange={(e) => setCleanupConfirmText(e.target.value)}
-                              placeholder="DELETE"
+                              placeholder="ARCHIVE"
                               className="w-40 rounded-xl border border-red-300 bg-white px-3 py-2 text-sm dark:border-red-800 dark:bg-slate-800 dark:text-white"
                             />
-                            <Button variant="danger" onClick={confirmCleanup} disabled={cleanupBusy || cleanupConfirmText !== 'DELETE'}>
-                              {cleanupBusy ? 'Deleting…' : 'Delete Permanently'}
+                            <Button variant="danger" onClick={confirmCleanup} disabled={cleanupBusy || cleanupConfirmText !== 'ARCHIVE'}>
+                              {cleanupBusy ? 'Archiving…' : 'Archive'}
                             </Button>
                           </div>
                         </>
