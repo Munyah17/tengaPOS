@@ -112,7 +112,7 @@ Deno.serve(async (req) => {
     // Zero-value counters must NOT be submitted.
     const { data: ledgerRows, error: ledgerErr } = await supabase
       .from('fiscal_receipts')
-      .select('receipt_type, receipt_currency, receipt_taxes, receipt_payments, fdms_submitted, fdms_validation_errors')
+      .select('receipt_type, receipt_currency, receipt_taxes, receipt_payments, receipt_total, fdms_submitted, fdms_validation_errors')
       .eq('tenant_id', tenant_id)
       .eq('fiscal_day_no', cfg.fiscal_day_no)
     // A failed read previously fell through with zero counters — FDMS then
@@ -129,6 +129,10 @@ Deno.serve(async (req) => {
     let grossSales = 0
     let unsubmittedCount = 0
     let flaggedCount = 0
+
+    const dayStart = cfg.fiscal_day_opened_at
+      ? new Date(cfg.fiscal_day_opened_at)
+      : (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d })()
 
     if (ledgerRows && ledgerRows.length > 0) {
       const byTax: Record<string, { value: number; taxAmount: number; taxPercent?: number | null; taxID?: number | null; prefix: string }> = {}
@@ -181,10 +185,10 @@ Deno.serve(async (req) => {
       // Legacy fallback: day opened before the receipt ledger existed —
       // aggregate from completed transactions as before (counters may then
       // mismatch FDMS if any receipt failed to reach it, unavoidable here).
-      const dayStart = cfg.fiscal_day_opened_at
-        ? new Date(cfg.fiscal_day_opened_at)
-        : (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d })()
-
+      // dayStart is hoisted above this block — the signature section below
+      // references it whenever fiscal_day_opened_at is unset, and a
+      // block-scoped const threw "dayStart is not defined" (found via live
+      // probe 2026-12-30).
       const { data: txData } = await supabase
         .from('transactions')
         .select('amount, method')

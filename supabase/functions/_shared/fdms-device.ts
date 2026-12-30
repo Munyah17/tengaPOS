@@ -125,3 +125,62 @@ export async function mirrorFiscalStatus(db: AnyClient, tenantId: string, mirror
   const { error } = await db.from('tenant_fiscal_configs').update(update).eq('tenant_id', tenantId)
   if (error) console.error('fiscal status mirror failed:', error.message)
 }
+
+// ── Shared request preamble for the v2 function family ───────────────────────
+
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+
+export interface AuthorizedFiscalCall {
+  supabase: AnyClient
+  cfg: FiscalConfigRow
+  /** The already-parsed request body — req.json() may only be called once. */
+  body: Record<string, unknown>
+}
+
+/**
+ * The preamble every fiscal edge function shares: service client, caller
+ * auth + tenant membership, then the tenant's fiscal config row. Returns
+ * either the authorized context or a ready-made error Response — callers do
+ * `const auth = await authorizeFiscalCall(...); if (auth instanceof Response) return auth`.
+ * `requireRegistered` enforces the cert-bearing states (is_enabled +
+ * is_registered) the device-bound endpoints need; public/pre-registration
+ * endpoints pass false.
+ */
+export async function authorizeFiscalCall(
+  req: Request,
+  json: (body: unknown, status?: number) => Response,
+  opts: { requireRegistered?: boolean } = {},
+): Promise<AuthorizedFiscalCall | Response> {
+  const body = await req.json() as Record<string, unknown>
+  const { tenant_id } = body
+  if (!tenant_id) return json({ error: 'tenant_id required' }, 400)
+
+  const supabase = createClient(
+    Deno.env.get('SUPABASE_URL')!,
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+  )
+
+  // Caller must be a signed-in member of this tenant — every fiscal action
+  // is a regulatory action, not a free endpoint.
+  const jwt = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
+  const { data: { user: caller } } = await supabase.auth.getUser(jwt)
+  if (!caller) return json({ error: 'Not authenticated' }, 401)
+  const { data: callerRow } = await supabase
+    .from('users').select('tenant_id, is_active').eq('id', caller.id).maybeSingle()
+  if (!callerRow?.is_active || callerRow.tenant_id !== tenant_id) {
+    return json({ error: 'Not authorized for this tenant' }, 403)
+  }
+
+  const { data: cfg, error: cfgErr } = await supabase
+    .from('tenant_fiscal_configs').select('*').eq('tenant_id', tenant_id).maybeSingle()
+  if (cfgErr) throw cfgErr
+  if (!cfg?.device_id) {
+    return json({ error: 'Fiscal device not configured. Set up ZIMRA credentials in Settings → Fiscalisation.' }, 400)
+  }
+  if (opts.requireRegistered !== false) {
+    if (!cfg.is_registered) {
+      return json({ error: 'Device not registered with ZIMRA. Complete device registration first.' }, 400)
+    }
+  }
+  return { supabase, cfg: cfg as FiscalConfigRow, body }
+}
