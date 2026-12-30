@@ -64,6 +64,21 @@ export function useFiscalPricing() {
   return pricing
 }
 
+// Physical onboarding add-on (BYOD self-serve stays free either way). Read
+// server-side by signup-checkout when it computes the charge -- the amount
+// is operational billing data, so it lives in platform_settings, not code.
+export const DEFAULT_ONBOARDING_PRICING = { price: 30 }
+
+/** Live physical-onboarding price. */
+export function useOnboardingPricing() {
+  const [pricing, setPricing] = useState(DEFAULT_ONBOARDING_PRICING)
+  useEffect(() => {
+    getSetting('onboarding_pricing', DEFAULT_ONBOARDING_PRICING).then((v) =>
+      setPricing({ ...DEFAULT_ONBOARDING_PRICING, ...(v || {}) }))
+  }, [])
+  return pricing
+}
+
 // Additional branches: once-off setup + per-branch monthly hosting.
 export const DEFAULT_BRANCH_PRICING = { setup: 50, monthly: 10 }
 

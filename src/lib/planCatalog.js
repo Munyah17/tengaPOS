@@ -78,6 +78,7 @@ export const PLANS = {
 
 export const DEFAULT_FEATURES = {
   byod_monthly: {
+    custom_features: ['Offline-first operation', 'Cloud sync & backup', 'Email & chat support', 'Full POS functionality'],
     pos: true, inventory: true, transactions: true,
     reports: 'basic', staff: false, tasks: true,
     kitchen: false, orders: false, dining_board: false,
@@ -85,6 +86,7 @@ export const DEFAULT_FEATURES = {
     branches: 1, max_users: 3, api_access: false,
   },
   standard_plan: {
+    custom_features: ['Everything in BYOD', '10″ Android tablet included', 'Bluetooth thermal printer', 'Pre-configured out of box', 'Priority support', 'Free setup & onboarding'],
     pos: true, inventory: true, transactions: true,
     reports: 'basic', staff: true, tasks: true,
     kitchen: true, orders: true, dining_board: false,
@@ -92,6 +94,7 @@ export const DEFAULT_FEATURES = {
     branches: 3, max_users_per_branch: 2, api_access: false,
   },
   pro_package: {
+    custom_features: ['Everything in Standard', '12″ Android tablet included', 'Portable Bluetooth printer', 'Multi-branch ready', 'Dedicated support line', 'Hardware warranty included'],
     pos: true, inventory: true, transactions: true,
     reports: 'advanced', staff: true, tasks: true,
     kitchen: true, orders: true, dining_board: true,
@@ -99,6 +102,7 @@ export const DEFAULT_FEATURES = {
     branches: 5, max_users_per_branch: 4, api_access: false,
   },
   business: {
+    custom_features: ['Windows laptop', 'Card swipe / POS terminal machine', 'Professional installation', 'Desktop thermal/impact POS printer', 'Full tengaPOS license', 'Priority dedicated support line'],
     pos: true, inventory: true, transactions: true,
     reports: 'advanced', staff: true, tasks: true,
     kitchen: true, orders: true, dining_board: true,
@@ -106,6 +110,7 @@ export const DEFAULT_FEATURES = {
     branches: 10, max_users: 25, api_access: true,
   },
   enterprise: {
+    custom_features: ['Custom device & hardware configuration', 'Dedicated cloud infrastructure', 'White-label branding included', 'Custom integrations & API access', 'SLA-backed enterprise support'],
     pos: true, inventory: true, transactions: true,
     reports: 'advanced', staff: true, tasks: true,
     kitchen: true, orders: true, dining_board: true,
@@ -160,4 +165,124 @@ export function usePlanFeatures() {
     return () => { live = false }
   }, [])
   return matrix
+}
+
+
+// ─── Plan catalog: the configuration protocol ────────────────────────────────
+// ONE editable source of truth for everything a plan presents and bills:
+// price, billing cycle, display copy, hosting rates, onboarding eligibility,
+// landing-page presentation. It persists in platform_settings.plan_pricing
+// (entries are backward-compatible supersets of the original {price,
+// recurring, renewalMonths} shape, which signup-checkout still reads).
+// Anything customer-facing MUST come from here -- never hardcode plan
+// marketing or billing figures in pages.
+
+export const DEFAULT_PLAN_CATALOG = {
+  byod_monthly: {
+    price: 30, recurring: true, renewalMonths: 1,
+    name: 'Bring Your Own Device',
+    description: 'Use your own hardware. Full cloud POS access with all core features included.',
+    period: '/ month',
+    hostingMonthly: 20, hostingYearly: 200,
+    featured: false, badge: '', visible: true, onboardingEligible: true,
+    cta: 'Get Started',
+  },
+  byod_yearly: {
+    price: 600, recurring: true, renewalMonths: 12,
+    name: 'BYOD Yearly',
+    description: 'Use your own hardware, billed annually.',
+    period: '/ year',
+    hostingMonthly: 20, hostingYearly: 200,
+    featured: false, badge: '', visible: false, onboardingEligible: true,
+    cta: 'Get Started',
+  },
+  standard_plan: {
+    price: 170, recurring: false, renewalMonths: 6,
+    name: 'Standard Plan',
+    description: '10″ Android tablet + portable Bluetooth thermal printer + full system access.',
+    period: 'once-off',
+    hostingMonthly: 20, hostingYearly: 200,
+    featured: true, badge: 'Most Popular', visible: true, onboardingEligible: false,
+    cta: 'Get Started',
+  },
+  pro_package: {
+    price: 200, recurring: false, renewalMonths: 6,
+    name: 'Pro Package',
+    description: '12″ Android tablet + Bluetooth portable thermal printer + full system access.',
+    period: 'once-off',
+    hostingMonthly: 35, hostingYearly: 300,
+    featured: false, badge: '', visible: true, onboardingEligible: false,
+    cta: 'Get Started',
+  },
+  business: {
+    price: null, recurring: false, renewalMonths: 12,
+    name: 'Business Package',
+    description: 'Windows laptop + Business POS printer machine + Swipe Machine POS terminal + full system access. The complete counter-ready bundle for serious retail operations.',
+    period: '',
+    hostingMonthly: 0, hostingYearly: 0,
+    featured: false, badge: '', visible: true, onboardingEligible: false,
+    cta: 'Submit Inquiry for Quote',
+  },
+  enterprise: {
+    price: null, recurring: false, renewalMonths: 12,
+    name: 'Enterprise Package',
+    description: 'Custom solution designed for chain stores, franchises, large retailers, and multi-location businesses. Built to your exact operational requirements.',
+    period: '',
+    hostingMonthly: 0, hostingYearly: 0,
+    featured: false, badge: '', visible: true, onboardingEligible: false,
+    cta: 'Contact Enterprise Sales',
+  },
+}
+
+// Merged live catalog: platform_settings.plan_pricing entries override the
+// defaults per plan AND per field, so entries saved before a field existed
+// still render it. byod_yearly shares the byod_monthly feature matrix but is
+// its own billing/catalog entry.
+export async function fetchPlanCatalog() {
+  const { getSetting } = await import('./platformSettings')
+  const saved = await getSetting('plan_pricing', null)
+  const merged = {}
+  for (const plan of Object.keys(DEFAULT_PLAN_CATALOG)) {
+    merged[plan] = { ...DEFAULT_PLAN_CATALOG[plan], ...((saved && saved[plan]) || {}) }
+  }
+  return merged
+}
+
+export function usePlanCatalog() {
+  const [catalog, setCatalog] = useState(DEFAULT_PLAN_CATALOG)
+  useEffect(() => {
+    let live = true
+    fetchPlanCatalog().then((v) => { if (live) setCatalog(v) })
+    return () => { live = false }
+  }, [])
+  return catalog
+}
+
+// Feature bullets derived from the plan matrix -- enforcement truth plus
+// admin-typed marketing rows. Shared by Checkout and the landing page so the
+// two can never drift. Per-plan feature_labels overrides win over canonical
+// copy; custom_features rows are display-only marketing entries.
+export function bulletsForMatrix(matrix) {
+  if (!matrix) return []
+  const bullets = FEATURE_LABELS.filter(([k]) => matrix[k]).map(([k, label]) => matrix.feature_labels?.[k] || label)
+  // Limit bullets only when the matrix actually carries limits -- quoted
+  // plans (Business/Enterprise) and partial callers may omit them entirely.
+  const parts = []
+  if (matrix.branches !== undefined) {
+    parts.push(matrix.branches === -1 ? 'Unlimited branches' : `${matrix.branches} branch${matrix.branches === 1 ? '' : 'es'}`)
+  }
+  if (matrix.max_users_per_branch !== undefined) {
+    parts.push(matrix.max_users_per_branch === -1 ? 'unlimited users/branch' : `${matrix.max_users_per_branch} users/branch`)
+  } else if (matrix.max_users !== undefined) {
+    parts.push(matrix.max_users === -1 ? 'unlimited users' : `${matrix.max_users} users`)
+  }
+  if (parts.length) bullets.push(parts.join(' · '))
+  if (matrix.reports !== undefined) {
+    bullets.push(`${matrix.reports === 'advanced' ? 'Advanced' : 'Basic'} reports`)
+  }
+  for (const cf of matrix.custom_features || []) {
+    const trimmed = String(cf || '').trim()
+    if (trimmed) bullets.push(trimmed)
+  }
+  return bullets
 }

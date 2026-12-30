@@ -1,4 +1,3 @@
-import { FEATURE_LABELS } from '@/lib/planCatalog'
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
@@ -10,79 +9,43 @@ import paynowBanner from '@/assets/paynow-banner.svg'
 import stripeBanner from '@/assets/stripe-banner.png'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/authStore'
-import { usePlanPricing } from '@/lib/platformSettings'
-import { usePlanFeatures } from '@/lib/planCatalog'
+import { usePlanFeatures, usePlanCatalog, bulletsForMatrix } from '@/lib/planCatalog'
+import { useOnboardingPricing } from '@/lib/platformSettings'
 import toast from 'react-hot-toast'
-
-const PLANS = [
-  {
-    key: 'byod_monthly',
-    name: 'BYOD Monthly',
-    price: 50,
-    cycle: 'per month',
-    desc: 'Use your own device',
-    onboardingEligible: true,
-    hosting: { monthly: 20, yearly: 200 },
-  },
-  {
-    key: 'byod_yearly',
-    name: 'BYOD Yearly',
-    price: 600,
-    cycle: 'per year',
-    desc: 'Use your own device',
-    onboardingEligible: true,
-    hosting: { monthly: 20, yearly: 200 },
-  },
-  {
-    key: 'standard_plan',
-    name: 'Standard Plan',
-    price: 170,
-    cycle: 'once-off hardware · 6 months included',
-    desc: '10″ tablet + thermal printer + software',
-    popular: true,
-    hosting: { monthly: 20, yearly: 200 },
-  },
-  {
-    key: 'pro_package',
-    name: 'Pro Package',
-    price: 200,
-    cycle: 'once-off hardware · 6 months included',
-    desc: '12″ tablet + thermal printer + software',
-    hosting: { monthly: 35, yearly: 300 },
-  },
-]
 
 // Feature bullets are derived from the plan matrix the Super Admin edits on
 // Pricing Tiers (platform_settings 'plan_features') -- the hardcoded strings
 // they replace had already drifted from what the plans actually enforce
 // (Pro advertised 3 branches while the matrix enforced 5). byod_yearly is a
 // billing variant of byod_monthly, same matrix.
-function bulletsForMatrix(matrix) {
-  if (!matrix) return []
-  // Per-plan label overrides typed on Pricing Tiers win over canonical copy.
-  const bullets = FEATURE_LABELS.filter(([k]) => matrix[k]).map(([k, label]) => matrix.feature_labels?.[k] || label)
-  const branches = matrix.branches === -1 ? 'Unlimited branches' : `${matrix.branches} branch${matrix.branches === 1 ? '' : 'es'}`
-  const users = matrix.max_users_per_branch !== undefined
-    ? `${matrix.max_users_per_branch} users/branch`
-    : matrix.max_users === -1 ? 'unlimited users' : `${matrix.max_users} users`
-  bullets.push(`${branches} · ${users}`)
-  bullets.push(`${matrix.reports === 'advanced' ? 'Advanced' : 'Basic'} reports`)
-  // Admin-typed custom rows from Pricing Tiers (display-only marketing
-  // entries like 'Priority support') ride the same matrix.
-  for (const cf of matrix.custom_features || []) {
-    const trimmed = String(cf || '').trim()
-    if (trimmed) bullets.push(trimmed)
-  }
-  return bullets
-}
-
 export default function Checkout() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const { isAuthenticated, tenant, initAuth } = useAuthStore()
-  const { pricing } = usePlanPricing()
   const planFeatures = usePlanFeatures()
-  const planPrice = (plan) => pricing[plan.key]?.price ?? plan.price
+  const catalog = usePlanCatalog()
+  const onboardingPricing = useOnboardingPricing()
+  // Self-serve purchasable plans. All display copy, prices, hosting rates and
+  // eligibility flags come from the plan catalog (platform_settings, edited
+  // on Super Admin Pricing Tiers) -- nothing about plans is hardcoded here.
+  // Cycle text is derived from the billing truth (recurring/renewalMonths).
+  const cycleText = (c) => c.recurring
+    ? (c.renewalMonths >= 12 ? 'per year' : 'per month')
+    : `once-off hardware · ${c.renewalMonths} months included`
+  const PLANS = ['byod_monthly', 'byod_yearly', 'standard_plan', 'pro_package']
+    .filter((k) => catalog[k]?.price != null)
+    .map((k) => ({
+      key: k,
+      name: catalog[k].name,
+      price: catalog[k].price,
+      cycle: cycleText(catalog[k]),
+      desc: catalog[k].description,
+      popular: !!catalog[k].featured,
+      badge: catalog[k].badge,
+      onboardingEligible: !!catalog[k].onboardingEligible,
+      hosting: { monthly: catalog[k].hostingMonthly, yearly: catalog[k].hostingYearly },
+    }))
+  const planPrice = (plan) => catalog[plan.key]?.price ?? plan.price
   // Set server-side by notify_trial_reminders() from day 4 of the trial-
   // expired reminder sequence -- automatic, no promo code to type in. The
   // 10% math here must match signup-checkout's exactly (same rounding),
@@ -302,7 +265,7 @@ export default function Checkout() {
             >
               {plan.popular && (
                 <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full bg-brand-500 px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
-                  Popular
+                  {plan.badge || 'Popular'}
                 </span>
               )}
               <p className="font-bold text-white">{plan.name}</p>
@@ -359,7 +322,7 @@ export default function Checkout() {
                 className="mt-0.5 h-4 w-4"
               />
               <span>
-                <b className="text-white">Add physical onboarding, +$30</b>
+                <b className="text-white">{`Add physical onboarding, +${onboardingPricing.price}`}</b>
                 <br />
                 <span className="text-xs text-slate-400">Our team sets it up in person. The in-app self-serve walkthrough is free either way.</span>
               </span>
@@ -409,8 +372,8 @@ export default function Checkout() {
             {redirecting
               ? 'Redirecting to secure checkout…'
               : provider === 'cash'
-                ? `Request Cash Payment $${finalPrice(PLANS.find((p) => p.key === selectedPlan)) + (wantsOnboarding && PLANS.find((p) => p.key === selectedPlan)?.onboardingEligible ? 30 : 0)}`
-                : `Continue to secure checkout $${finalPrice(PLANS.find((p) => p.key === selectedPlan)) + (wantsOnboarding && PLANS.find((p) => p.key === selectedPlan)?.onboardingEligible ? 30 : 0)}`}
+                ? `Request Cash Payment $${finalPrice(PLANS.find((p) => p.key === selectedPlan)) + (wantsOnboarding && PLANS.find((p) => p.key === selectedPlan)?.onboardingEligible ? onboardingPricing.price : 0)}`
+                : `Continue to secure checkout $${finalPrice(PLANS.find((p) => p.key === selectedPlan)) + (wantsOnboarding && PLANS.find((p) => p.key === selectedPlan)?.onboardingEligible ? onboardingPricing.price : 0)}`}
           </button>
 
           <p className="mt-3 text-center text-xs text-white">

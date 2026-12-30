@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Check, X, Save, Loader2, DollarSign, Megaphone, Image, Trash2 } from 'lucide-react'
-import { PLANS, DEFAULT_FEATURES, FEATURE_LABELS as FEATURE_LABEL_ENTRIES, fetchPlanFeatures } from '@/lib/planCatalog'
-import { getSetting, updateSetting, DEFAULT_PLAN_PRICING, DEFAULT_FISCAL_PRICING, DEFAULT_BRANCH_PRICING } from '@/lib/platformSettings'
+import { PLANS, DEFAULT_FEATURES, FEATURE_LABELS as FEATURE_LABEL_ENTRIES, fetchPlanFeatures, DEFAULT_PLAN_CATALOG } from '@/lib/planCatalog'
+import { getSetting, updateSetting, DEFAULT_FISCAL_PRICING, DEFAULT_BRANCH_PRICING, DEFAULT_ONBOARDING_PRICING } from '@/lib/platformSettings'
 import { stripLeadingZero } from '@/utils/formatters'
 import { useAuthStore } from '@/stores/authStore'
 import { supabase } from '@/lib/supabase'
@@ -13,10 +13,11 @@ const FEATURE_LABELS = FEATURE_LABEL_ENTRIES.map(([key, label]) => ({ key, label
 
 export default function SuperAdminPricing() {
   const { user, role } = useAuthStore()
-  const [planPricing, setPlanPricing] = useState(DEFAULT_PLAN_PRICING)
+  const [planPricing, setPlanPricing] = useState(DEFAULT_PLAN_CATALOG)
   const [planFeatures, setPlanFeatures] = useState(DEFAULT_FEATURES)
   const [fiscalPricing, setFiscalPricing] = useState(DEFAULT_FISCAL_PRICING)
   const [branchPricing, setBranchPricing] = useState(DEFAULT_BRANCH_PRICING)
+  const [onboardingPricing, setOnboardingPricing] = useState(DEFAULT_ONBOARDING_PRICING)
   const [banner, setBanner] = useState({ enabled: false, title: '', text: '', type: 'info', imageUrl: '', buttons: [] })
   const [saving, setSaving] = useState(false)
   const [uploadingImage, setUploadingImage] = useState(false)
@@ -39,10 +40,15 @@ export default function SuperAdminPricing() {
   }
 
   useEffect(() => {
-    getSetting('plan_pricing', DEFAULT_PLAN_PRICING).then((v) => setPlanPricing({ ...DEFAULT_PLAN_PRICING, ...(v || {}) }))
+    // Per-plan AND per-field merge: entries saved before a catalog field
+    // existed still render it from the defaults.
+    getSetting('plan_pricing', DEFAULT_PLAN_CATALOG).then((v) => setPlanPricing(
+      Object.fromEntries(Object.entries(DEFAULT_PLAN_CATALOG).map(([pk, def]) => [pk, { ...def, ...((v || {})[pk] || {}) }]))
+    ))
     fetchPlanFeatures().then(setPlanFeatures)
     getSetting('fiscalisation_pricing', DEFAULT_FISCAL_PRICING).then((v) => setFiscalPricing({ ...DEFAULT_FISCAL_PRICING, ...(v || {}) }))
     getSetting('branch_pricing', DEFAULT_BRANCH_PRICING).then((v) => setBranchPricing({ ...DEFAULT_BRANCH_PRICING, ...(v || {}) }))
+    getSetting('onboarding_pricing', DEFAULT_ONBOARDING_PRICING).then((v) => setOnboardingPricing({ ...DEFAULT_ONBOARDING_PRICING, ...(v || {}) }))
     getSetting('site_banner', null).then((v) => v && setBanner((b) => ({ ...b, ...v, buttons: v.buttons || [] })))
   }, [])
 
@@ -55,6 +61,8 @@ export default function SuperAdminPricing() {
 
   const setPlanPrice = (key, price) =>
     setPlanPricing((p) => ({ ...p, [key]: { ...p[key], price: Number(price) || 0 } }))
+  const setPlanField = (key, field, value) =>
+    setPlanPricing((p) => ({ ...p, [key]: { ...p[key], [field]: value } }))
   const setFiscalPrice = (key, price) =>
     setFiscalPricing((p) => ({ ...p, [key]: { ...p[key], price: Number(price) || 0 } }))
   const setBranchPrice = (key, price) =>
@@ -102,6 +110,7 @@ export default function SuperAdminPricing() {
         await updateSetting('plan_pricing', planPricing, user?.id)
         await updateSetting('fiscalisation_pricing', fiscalPricing, user?.id)
         await updateSetting('branch_pricing', branchPricing, user?.id)
+        await updateSetting('onboarding_pricing', onboardingPricing, user?.id)
         // Strip blank custom rows so they never bake into tenants.
         const sanitizedFeatures = Object.fromEntries(
           Object.entries(planFeatures).map(([pk, matrix]) => [
@@ -326,6 +335,35 @@ export default function SuperAdminPricing() {
         </p>
       </div>
 
+      {/* Physical onboarding add-on */}
+      <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
+        <div className="mb-3 flex items-center gap-2">
+          <DollarSign className="h-5 w-5 text-emerald-500" />
+          <h2 className="font-bold text-slate-900 dark:text-white">Physical Onboarding (optional add-on)</h2>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-xl border border-slate-100 p-3 dark:border-white/5">
+            <p className="text-xs font-semibold text-slate-500">Once-off fee</p>
+            <div className="mt-1 flex items-center gap-1">
+              <span className="text-slate-500">$</span>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={onboardingPricing.price}
+                onChange={(e) => setOnboardingPricing((p2) => ({ ...p2, price: Number(stripLeadingZero(e.target.value)) || 0 }))}
+                disabled={!isSuperAdmin}
+                className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm font-bold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-white/10 dark:bg-white/5 dark:text-white"
+              />
+            </div>
+            <p className="mt-1 text-[10px] text-slate-400">BYOD plans only; in-app self-serve setup stays free</p>
+          </div>
+        </div>
+        <p className="mt-2 text-xs text-slate-400">
+          Charged server-side by checkout when a new signup opts in — the amount billed always comes from this setting, never the client.
+        </p>
+      </div>
+
       {/* Plan cards with editable prices */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {Object.entries(PLANS).map(([key, plan]) => {
@@ -342,7 +380,7 @@ export default function SuperAdminPricing() {
                 </div>
               </div>
 
-              {priced ? (
+              {priced?.price != null ? (
                 <div className="mt-3 flex items-center gap-2">
                   <span className="text-xl font-bold text-slate-500">$</span>
                   <input
@@ -363,6 +401,93 @@ export default function SuperAdminPricing() {
               )}
               {plan.renewalNote && (
                 <p className="mt-1 text-xs font-semibold text-green-500">{plan.renewalNote}</p>
+              )}
+
+              {/* Presentation & billing details -- everything customer-facing
+                  about the plan is configured here, never hardcoded in the
+                  landing/checkout pages. */}
+              {isSuperAdmin && priced && (
+                <div className="mt-3 space-y-2 rounded-xl border border-slate-200/70 bg-white/40 p-3 dark:border-white/10 dark:bg-white/5">
+                  <label className="block">
+                    <span className="mb-0.5 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Display name</span>
+                    <input
+                      type="text"
+                      value={priced.name || ''}
+                      onChange={(e) => setPlanField(key, 'name', e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 focus:border-indigo-400 focus:outline-none dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="mb-0.5 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Description (landing & checkout)</span>
+                    <textarea
+                      rows={2}
+                      value={priced.description || ''}
+                      onChange={(e) => setPlanField(key, 'description', e.target.value)}
+                      className="w-full resize-none rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 focus:border-indigo-400 focus:outline-none dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                    />
+                  </label>
+                  {!!priced.price && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="block">
+                        <span className="mb-0.5 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Hosting $/mo</span>
+                        <input
+                          type="number" min="0" step="0.01"
+                          value={priced.hostingMonthly ?? 0}
+                          onChange={(e) => setPlanField(key, 'hostingMonthly', Number(stripLeadingZero(e.target.value)) || 0)}
+                          className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 focus:border-indigo-400 focus:outline-none dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="mb-0.5 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Hosting $/yr</span>
+                        <input
+                          type="number" min="0" step="0.01"
+                          value={priced.hostingYearly ?? 0}
+                          onChange={(e) => setPlanField(key, 'hostingYearly', Number(stripLeadingZero(e.target.value)) || 0)}
+                          className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 focus:border-indigo-400 focus:outline-none dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                        />
+                      </label>
+                    </div>
+                  )}
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="block">
+                      <span className="mb-0.5 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Badge text</span>
+                      <input
+                        type="text"
+                        value={priced.badge || ''}
+                        placeholder="e.g. Most Popular"
+                        onChange={(e) => setPlanField(key, 'badge', e.target.value)}
+                        className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 focus:border-indigo-400 focus:outline-none dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="mb-0.5 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Button label</span>
+                      <input
+                        type="text"
+                        value={priced.cta || ''}
+                        placeholder="Get Started"
+                        onChange={(e) => setPlanField(key, 'cta', e.target.value)}
+                        className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 focus:border-indigo-400 focus:outline-none dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                      />
+                    </label>
+                  </div>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 pt-0.5">
+                    {[
+                      ['featured', 'Featured card'],
+                      ['visible', 'Show on website'],
+                      ['onboardingEligible', 'Onboarding upsell'],
+                    ].map(([field, lbl]) => (
+                      <label key={field} className="flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                        <input
+                          type="checkbox"
+                          checked={!!priced[field]}
+                          onChange={(e) => setPlanField(key, field, e.target.checked)}
+                          className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600"
+                        />
+                        {lbl}
+                      </label>
+                    ))}
+                  </div>
+                </div>
               )}
 
               <div className="mt-4 space-y-1.5 border-t border-slate-200/50 pt-4 dark:border-white/10">

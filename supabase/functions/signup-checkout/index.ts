@@ -185,7 +185,17 @@ serve(async (req) => {
       // actually on (Pro's is higher) -- read from the tenant row itself,
       // never trust a client-supplied plan for pricing.
       const tenantPlanType = (userRow.tenants as { plan_type?: string } | null)?.plan_type
-      const hostingTable = tenantPlanType ? HOSTING_PRICES[tenantPlanType] : undefined
+      // Live hosting rates ride inside the same plan_pricing rows the Super
+      // Admin edits on Pricing Tiers (hostingMonthly/hostingYearly fields,
+      // fallback HOSTING_PRICES when a saved row predates the catalog).
+      const { data: hpp } = await admin.from('platform_settings').select('value').eq('key', 'plan_pricing').maybeSingle()
+      const hostingLive = tenantPlanType
+        ? ((hpp?.value as Record<string, { hostingMonthly?: number; hostingYearly?: number }> | null)?.[tenantPlanType])
+        : undefined
+      const fallbackHosting = tenantPlanType ? HOSTING_PRICES[tenantPlanType] : undefined
+      const hostingTable = hostingLive?.hostingMonthly != null
+        ? { monthly: hostingLive.hostingMonthly, yearly: hostingLive.hostingYearly ?? (hostingLive.hostingMonthly * 10) }
+        : fallbackHosting
       if (!hostingTable) return json({ error: 'No hosting plan found for this account' }, 400)
       const months = period === 'yearly' ? 12 : period === 'monthly' ? 1 : 0
       const price = period === 'yearly' ? hostingTable.yearly : period === 'monthly' ? hostingTable.monthly : undefined
@@ -267,7 +277,9 @@ serve(async (req) => {
       // Optional physical onboarding -- BYOD only. The in-app self-serve
       // onboarding walkthrough stays free either way.
       if (onboarding && String(plan_type).startsWith('byod')) {
-        amount += BYOD_ONBOARDING_FEE
+        const { data: op } = await admin.from('platform_settings').select('value').eq('key', 'onboarding_pricing').maybeSingle()
+        const fee = Number((op?.value as { price?: number } | null)?.price) || BYOD_ONBOARDING_FEE
+        amount += fee
         label += ' + physical onboarding'
       }
       // Automatic post-trial win-back discount -- set by
