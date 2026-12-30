@@ -168,7 +168,7 @@ DECLARE
   caller_tenant UUID; caller_role TEXT; res jsonb;
 BEGIN
   SELECT tenant_id, role INTO caller_tenant, caller_role FROM public.users WHERE id = auth.uid();
-  IF caller_role NOT IN ('vendor', 'shop_manager', 'supervisor') THEN
+  IF caller_role IS NULL OR caller_role NOT IN ('vendor', 'shop_manager', 'supervisor') THEN
     RAISE EXCEPTION 'Not permitted to record payments';
   END IF;
   IF p_amount IS NULL OR p_amount <= 0 THEN
@@ -192,7 +192,7 @@ DECLARE
   caller_tenant UUID; caller_role TEXT; pmt RECORD; doc RECORD; paid_so_far NUMERIC;
 BEGIN
   SELECT tenant_id, role INTO caller_tenant, caller_role FROM public.users WHERE id = auth.uid();
-  IF caller_role NOT IN ('vendor', 'shop_manager') THEN
+  IF caller_role IS NULL OR caller_role NOT IN ('vendor', 'shop_manager') THEN
     RAISE EXCEPTION 'Not permitted to void payments';
   END IF;
 
@@ -297,7 +297,7 @@ DECLARE
   new_txn_id UUID;
 BEGIN
   SELECT tenant_id, role INTO caller_tenant, caller_role FROM public.users WHERE id = auth.uid();
-  IF caller_role NOT IN ('vendor', 'shop_manager', 'supervisor') THEN
+  IF caller_role IS NULL OR caller_role NOT IN ('vendor', 'shop_manager', 'supervisor') THEN
     RAISE EXCEPTION 'Not permitted to record payments';
   END IF;
   IF p_amount IS NULL OR p_amount <= 0 THEN
@@ -349,7 +349,7 @@ DECLARE
   caller_tenant UUID; caller_role TEXT; txn RECORD; res jsonb;
 BEGIN
   SELECT tenant_id, role INTO caller_tenant, caller_role FROM public.users WHERE id = auth.uid();
-  IF caller_role NOT IN ('vendor', 'shop_manager', 'supervisor') THEN
+  IF caller_role IS NULL OR caller_role NOT IN ('vendor', 'shop_manager', 'supervisor') THEN
     RAISE EXCEPTION 'Not permitted to record payments';
   END IF;
 
@@ -393,7 +393,7 @@ DECLARE
   v_invoice UUID; res jsonb; new_txn_id UUID;
 BEGIN
   SELECT tenant_id, role INTO caller_tenant, caller_role FROM public.users WHERE id = auth.uid();
-  IF caller_role NOT IN ('vendor', 'shop_manager', 'supervisor') AND NOT public.is_super_admin() THEN
+  IF caller_role IS NULL OR caller_role NOT IN ('vendor', 'shop_manager', 'supervisor') THEN
     RAISE EXCEPTION 'Not permitted to confirm payments';
   END IF;
 
@@ -447,7 +447,7 @@ DECLARE
   caller_tenant UUID; caller_role TEXT; sess RECORD;
 BEGIN
   SELECT tenant_id, role INTO caller_tenant, caller_role FROM public.users WHERE id = auth.uid();
-  IF caller_role NOT IN ('vendor', 'shop_manager', 'supervisor') AND NOT public.is_super_admin() THEN
+  IF caller_role IS NULL OR caller_role NOT IN ('vendor', 'shop_manager', 'supervisor') THEN
     RAISE EXCEPTION 'Not permitted to confirm payments';
   END IF;
 
@@ -487,7 +487,7 @@ AS $$
 DECLARE
   v_order RECORD;
 BEGIN
-  IF get_user_role() != 'vendor' THEN
+  IF COALESCE(get_user_role(), '') != 'vendor' THEN
     RAISE EXCEPTION 'Only the Vendor can cancel an order';
   END IF;
 
@@ -532,7 +532,7 @@ DECLARE
   v_documents INT;
   v_job_cards INT;
 BEGIN
-  IF get_user_role() != 'vendor' THEN
+  IF COALESCE(get_user_role(), '') != 'vendor' THEN
     RAISE EXCEPTION 'Only the Vendor can archive test data';
   END IF;
   IF p_from IS NULL OR p_to IS NULL THEN
@@ -605,7 +605,7 @@ RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE caller_tenant UUID; caller_role TEXT; r RECORD;
 BEGIN
   SELECT tenant_id, role INTO caller_tenant, caller_role FROM public.users WHERE id = auth.uid();
-  IF caller_role NOT IN ('vendor', 'shop_manager', 'supervisor') THEN RAISE EXCEPTION 'Not permitted to void entries'; END IF;
+  IF caller_role IS NULL OR caller_role NOT IN ('vendor', 'shop_manager', 'supervisor') THEN RAISE EXCEPTION 'Not permitted to void entries'; END IF;
   SELECT * INTO r FROM public.expenses WHERE id = p_id AND tenant_id = caller_tenant FOR UPDATE;
   IF r.id IS NULL THEN RAISE EXCEPTION 'Expense not found'; END IF;
   IF r.voided_at IS NOT NULL THEN RAISE EXCEPTION 'Already voided'; END IF;
@@ -621,7 +621,7 @@ RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE caller_tenant UUID; caller_role TEXT; r RECORD;
 BEGIN
   SELECT tenant_id, role INTO caller_tenant, caller_role FROM public.users WHERE id = auth.uid();
-  IF caller_role NOT IN ('vendor', 'shop_manager', 'supervisor') THEN RAISE EXCEPTION 'Not permitted to void entries'; END IF;
+  IF caller_role IS NULL OR caller_role NOT IN ('vendor', 'shop_manager', 'supervisor') THEN RAISE EXCEPTION 'Not permitted to void entries'; END IF;
   SELECT * INTO r FROM public.petty_cash_transactions WHERE id = p_id AND tenant_id = caller_tenant FOR UPDATE;
   IF r.id IS NULL THEN RAISE EXCEPTION 'Entry not found'; END IF;
   IF r.voided_at IS NOT NULL THEN RAISE EXCEPTION 'Already voided'; END IF;
@@ -637,7 +637,7 @@ RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE caller_tenant UUID; caller_role TEXT; r RECORD;
 BEGIN
   SELECT tenant_id, role INTO caller_tenant, caller_role FROM public.users WHERE id = auth.uid();
-  IF caller_role NOT IN ('vendor', 'shop_manager', 'supervisor') THEN RAISE EXCEPTION 'Not permitted to void entries'; END IF;
+  IF caller_role IS NULL OR caller_role NOT IN ('vendor', 'shop_manager', 'supervisor') THEN RAISE EXCEPTION 'Not permitted to void entries'; END IF;
   SELECT * INTO r FROM public.cash_transactions WHERE id = p_id AND tenant_id = caller_tenant FOR UPDATE;
   IF r.id IS NULL THEN RAISE EXCEPTION 'Entry not found'; END IF;
   IF r.voided_at IS NOT NULL THEN RAISE EXCEPTION 'Already voided'; END IF;
@@ -653,7 +653,7 @@ RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE caller_tenant UUID; caller_role TEXT; r RECORD;
 BEGIN
   SELECT tenant_id, role INTO caller_tenant, caller_role FROM public.users WHERE id = auth.uid();
-  IF caller_role NOT IN ('vendor', 'shop_manager', 'supervisor') THEN RAISE EXCEPTION 'Not permitted to void entries'; END IF;
+  IF caller_role IS NULL OR caller_role NOT IN ('vendor', 'shop_manager', 'supervisor') THEN RAISE EXCEPTION 'Not permitted to void entries'; END IF;
   SELECT * INTO r FROM public.equity_entries WHERE id = p_id AND tenant_id = caller_tenant FOR UPDATE;
   IF r.id IS NULL THEN RAISE EXCEPTION 'Entry not found'; END IF;
   IF r.voided_at IS NOT NULL THEN RAISE EXCEPTION 'Already voided'; END IF;
@@ -669,7 +669,7 @@ RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE caller_tenant UUID; caller_role TEXT; r RECORD;
 BEGIN
   SELECT tenant_id, role INTO caller_tenant, caller_role FROM public.users WHERE id = auth.uid();
-  IF caller_role NOT IN ('vendor', 'shop_manager', 'supervisor') THEN RAISE EXCEPTION 'Not permitted to void entries'; END IF;
+  IF caller_role IS NULL OR caller_role NOT IN ('vendor', 'shop_manager', 'supervisor') THEN RAISE EXCEPTION 'Not permitted to void entries'; END IF;
   SELECT * INTO r FROM public.other_liabilities WHERE id = p_id AND tenant_id = caller_tenant FOR UPDATE;
   IF r.id IS NULL THEN RAISE EXCEPTION 'Entry not found'; END IF;
   IF r.voided_at IS NOT NULL THEN RAISE EXCEPTION 'Already voided'; END IF;
@@ -690,7 +690,7 @@ DECLARE
   v_left NUMERIC; v_o RECORD; v_take NUMERIC;
 BEGIN
   SELECT tenant_id, role INTO caller_tenant, caller_role FROM public.users WHERE id = auth.uid();
-  IF caller_role NOT IN ('vendor', 'shop_manager') THEN RAISE EXCEPTION 'Not permitted to void payments'; END IF;
+  IF caller_role IS NULL OR caller_role NOT IN ('vendor', 'shop_manager') THEN RAISE EXCEPTION 'Not permitted to void payments'; END IF;
   SELECT * INTO r FROM public.customer_payments WHERE id = p_id AND tenant_id = caller_tenant FOR UPDATE;
   IF r.id IS NULL THEN RAISE EXCEPTION 'Payment not found'; END IF;
   IF r.voided_at IS NOT NULL THEN RAISE EXCEPTION 'Already voided'; END IF;
@@ -792,7 +792,7 @@ DECLARE
   caller_tenant UUID; caller_role TEXT; doc RECORD;
 BEGIN
   SELECT tenant_id, role INTO caller_tenant, caller_role FROM public.users WHERE id = auth.uid();
-  IF caller_role NOT IN ('vendor', 'shop_manager', 'supervisor') THEN
+  IF caller_role IS NULL OR caller_role NOT IN ('vendor', 'shop_manager', 'supervisor') THEN
     RAISE EXCEPTION 'Not permitted to cancel documents';
   END IF;
 
