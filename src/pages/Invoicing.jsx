@@ -155,6 +155,22 @@ const BLANK_FORM = {
   items: [{ ...BLANK_ITEM }], notes: '', validUntil: '', dueDate: '', vatEnabled: true,
 }
 
+// Invoices are issued anticipating payment — the due date is almost always
+// a standard credit term from issue day, not a date someone wants to hunt
+// for on a calendar (which opens on the CURRENT month, so near month-end
+// nearly every visible day is in the past and future months hide behind
+// the chevron). One tap sets due = today + N.
+const CREDIT_TERMS = [
+  { label: 'Receipt', days: 0 }, { label: 'Net 7', days: 7 },
+  { label: 'Net 14', days: 14 }, { label: 'Net 30', days: 30 },
+  { label: 'Net 60', days: 60 }, { label: 'Net 90', days: 90 },
+]
+function addDaysISO(days) {
+  const d = new Date()
+  d.setDate(d.getDate() + days)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 // `standalone` is set by Quotations.jsx (Workshop Mode's built-in
 // quotations page) -- same document engine, no Accounting & ERP add-on
 // gate, and locked to quotations only (invoices stay part of the paid add-on).
@@ -656,6 +672,20 @@ export default function Invoicing({ standalone = false } = {}) {
                 value={docType === 'invoice' ? form.dueDate : form.validUntil}
                 onChange={(e) => setForm((f) => ({ ...f, [docType === 'invoice' ? 'dueDate' : 'validUntil']: e.target.value }))}
               />
+              {docType === 'invoice' && (
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {CREDIT_TERMS.map((t) => (
+                    <button
+                      type="button"
+                      key={t.label}
+                      onClick={() => setForm((f) => ({ ...f, dueDate: addDaysISO(t.days) }))}
+                      className="rounded-full border border-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-500 transition-colors hover:border-brand-300 hover:text-brand-600 dark:border-slate-700 dark:text-slate-400 dark:hover:border-brand-700 dark:hover:text-brand-400"
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
           <div>
