@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Shield, Globe, KeyRound, User, CreditCard, Loader2, Activity, CheckCircle2, XCircle } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { supabase } from '@/lib/supabase'
@@ -16,6 +16,39 @@ export default function AdminSettings() {
   const [savingPassword, setSavingPassword] = useState(false)
   const [healthChecks, setHealthChecks] = useState(null)
   const [runningHealth, setRunningHealth] = useState(false)
+  // Master on/off per payment gateway (platform_settings.payment_gateways).
+  // A gateway shows at the till only when this is on AND the vendor saved
+  // their own credentials in Settings -> Payments.
+  const [gateways, setGateways] = useState(null)
+  const [savingGateway, setSavingGateway] = useState(null)
+
+  useEffect(() => {
+    if (!isSuperAdmin) return
+    supabase
+      .from('platform_settings')
+      .select('value')
+      .eq('key', 'payment_gateways')
+      .maybeSingle()
+      .then(({ data }) => { if (data?.value) setGateways(data.value) })
+  }, [isSuperAdmin])
+
+  const toggleGateway = async (code) => {
+    if (!gateways?.[code] || savingGateway) return
+    const next = { ...gateways, [code]: { ...gateways[code], enabled: !gateways[code].enabled } }
+    setGateways(next) // optimistic
+    setSavingGateway(code)
+    const { error } = await supabase
+      .from('platform_settings')
+      .update({ value: next, updated_by: user?.id })
+      .eq('key', 'payment_gateways')
+    if (error) {
+      setGateways(gateways) // roll back
+      toast.error(`Couldn't update ${gateways[code].label || code}: ${error.message}`)
+    } else {
+      toast.success(`${next[code].label || code} ${next[code].enabled ? 'enabled' : 'disabled'}`)
+    }
+    setSavingGateway(null)
+  }
 
   const runHealthChecks = async () => {
     setRunningHealth(true)
@@ -209,20 +242,41 @@ export default function AdminSettings() {
             <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
               <div className="mb-4 flex items-center gap-2">
                 <CreditCard className="h-5 w-5 text-indigo-500" />
-                <h2 className="font-bold text-slate-900 dark:text-white">Payment Providers</h2>
+                <h2 className="font-bold text-slate-900 dark:text-white">Payment Gateways</h2>
               </div>
               <div className="space-y-2 text-sm">
-                <div className="flex items-center justify-between rounded-xl border border-slate-100 px-4 py-2.5 dark:border-white/5">
-                  <span className="text-slate-500">Stripe (cards)</span>
-                  <span className="text-xs text-slate-600 dark:text-slate-400">Hosted checkout · keys in Supabase secrets</span>
-                </div>
-                <div className="flex items-center justify-between rounded-xl border border-slate-100 px-4 py-2.5 dark:border-white/5">
-                  <span className="text-slate-500">Paynow (EcoCash)</span>
-                  <span className="text-xs text-slate-600 dark:text-slate-400">Hosted checkout · keys in Supabase secrets</span>
-                </div>
+                {gateways === null && (
+                  <p className="text-xs text-slate-400">Loading…</p>
+                )}
+                {Object.entries(gateways || {}).map(([code, gw]) => (
+                  <div key={code} className="flex items-center justify-between rounded-xl border border-slate-100 px-4 py-2.5 dark:border-white/5">
+                    <div>
+                      <p className="font-semibold text-slate-800 dark:text-slate-200">{gw.label || code}</p>
+                      <p className="text-xs text-slate-500">{gw.tagline || 'Hosted checkout'}</p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={gw.enabled === true}
+                      onClick={() => toggleGateway(code)}
+                      disabled={savingGateway === code}
+                      className={`relative h-6 w-11 flex-shrink-0 rounded-full transition-colors disabled:opacity-50 ${
+                        gw.enabled === true ? 'bg-green-500' : 'bg-slate-300 dark:bg-slate-600'
+                      }`}
+                    >
+                      <span
+                        className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                          gw.enabled === true ? 'translate-x-[22px]' : 'translate-x-0.5'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                ))}
                 <p className="pt-1 text-xs text-slate-500">
-                  Card details never touch tengaPOS, payments run on the providers' hosted pages
-                  and webhooks activate plans automatically. Collected payments show on <b>Billing &amp; Revenue</b>.
+                  A gateway only appears at the till when it's on here <b>and</b> the vendor saved their own
+                  credentials under Settings → Payments. Disabling hides it instantly for every shop —
+                  pending sessions still complete. Card details never touch tengaPOS; collected payments show
+                  on <b>Billing &amp; Revenue</b>.
                 </p>
               </div>
             </div>

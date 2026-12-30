@@ -58,20 +58,26 @@ export default function PaymentReturn() {
   const [timedOut, setTimedOut] = useState(false)
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- no reference means nothing to poll
     if (!reference) { setStatus('failed'); return }
 
     let count = 0
     let timer
+    // Which gateway this session went through -- the session state var is a
+    // stale closure inside this loop, so track it separately for the
+    // fallback poll below.
+    let provider = 'paynow'
 
     const poll = async () => {
       try {
         const { data } = await supabase
           .from('payment_sessions')
-          .select('reference, paynow_reference, amount, status, order_data, created_at')
+          .select('reference, paynow_reference, amount, status, order_data, created_at, provider')
           .eq('reference', reference)
           .single()
 
         if (data) {
+          provider = data.provider || 'paynow'
           setSession(data)
           setStatus(data.status)
           if (data.status !== 'pending') return // done
@@ -82,14 +88,15 @@ export default function PaymentReturn() {
       if (count < MAX_POLLS) {
         timer = setTimeout(poll, POLL_INTERVAL)
       } else {
-        // The passive loop above only ever sees what Paynow's webhook has
-        // already written to payment_sessions -- if that webhook was ever
+        // The passive loop above only ever sees what the gateway's webhook
+        // has already written to payment_sessions -- if that webhook was ever
         // dropped in transit, this row would sit on "pending" forever with
-        // nothing to reconcile it, even though Paynow already knows the
-        // real outcome. One direct check via Paynow's own pollUrl before
-        // giving up closes that gap.
+        // nothing to reconcile it, even though the gateway already knows the
+        // real outcome. One direct check via the provider's poll function
+        // before giving up closes that gap.
         try {
-          const { data: pollResult } = await supabase.functions.invoke('paynow-poll-status', { body: { reference } })
+          const pollFn = provider === 'zeepay' ? 'zeepay-poll-status' : 'paynow-poll-status'
+          const { data: pollResult } = await supabase.functions.invoke(pollFn, { body: { reference } })
           if (pollResult?.status && pollResult.status !== 'pending') {
             setStatus(pollResult.status)
             setSession((s) => (s ? { ...s, status: pollResult.status } : s))
